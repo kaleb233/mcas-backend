@@ -54,12 +54,12 @@ object ImportSources {
             if ("flyway_schema_history" in tables) {
                 invalid("this is a server backup; restore it under Settings → Backups instead")
             }
-            val missing = Tables.all.map { it.name }.filter { it !in tables }
-            if (missing.size == Tables.all.size) invalid("no MCAS Tracker tables found")
+            val missing = Tables.app.map { it.name }.filter { it !in tables }
+            if (missing.size == Tables.app.size) invalid("no MCAS Tracker tables found")
             if (missing.isNotEmpty()) warnings += "missing tables: ${missing.joinToString()}"
 
             val data = LinkedHashMap<String, List<Row>>()
-            for (spec in Tables.all) {
+            for (spec in Tables.app) {
                 if (spec.name !in tables) continue
                 val raw = conn.query("SELECT * FROM ${spec.name}") { it.toMap() }
                 data[spec.name] = raw.mapNotNull { normalize(spec, it, warnings) }
@@ -94,7 +94,7 @@ object ImportSources {
 
         val warnings = mutableListOf<String>()
         val data = LinkedHashMap<String, List<Row>>()
-        for (spec in Tables.all) {
+        for (spec in Tables.app) {
             val text = entries["${spec.name}.csv"] ?: continue
             val records = Csv.parse(text)
             if (records.isEmpty()) continue

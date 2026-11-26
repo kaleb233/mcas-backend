@@ -26,12 +26,13 @@ class ExportService(
     fun writeAppCsvZip(out: OutputStream) {
         val files = db.read { conn ->
             val result = LinkedHashMap<String, String>()
-            for (spec in Tables.all) {
+            for (spec in Tables.app) {
+                val header = spec.appCsvHeader ?: continue
                 val rows = store.list(conn, spec, "deleted = 0")
                 if (rows.isEmpty()) continue
-                val text = StringBuilder(Csv.formatRecord(spec.appCsvHeader)).append('\n')
+                val text = StringBuilder(Csv.formatRecord(header)).append('\n')
                 for (row in rows) {
-                    val values = spec.appCsvHeader.map { column ->
+                    val values = header.map { column ->
                         if (column == "synced") "false" else Csv.formatValue(row.data[column])
                     }
                     text.append(Csv.formatRecord(values)).append('\n')

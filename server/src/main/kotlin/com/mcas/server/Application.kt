@@ -10,6 +10,7 @@ import com.mcas.server.backup.BackupService
 import com.mcas.server.config.AppConfig
 import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
+import com.mcas.server.db.Seeds
 import com.mcas.server.db.SettingsStore
 import com.mcas.server.db.ValueException
 import com.mcas.server.importexport.ExportService
@@ -60,12 +61,15 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val backups = BackupService(db, config.backupDir, config.zone, clock)
     val imports = ImportService(db, store, backups)
     val exports = ExportService(db, store, config.tmpDir, config.version)
-    val days = DayService(db, store)
+    val days = DayService(db, store, config.zone)
     val entries = EntryService(db, store)
 
     fun start(): Services {
         db.start()
-        db.write { SettingsStore.ensureEpoch(it) }
+        db.write {
+            SettingsStore.ensureEpoch(it)
+            Seeds.ensure(it, store)
+        }
         config.tmpDir.toFile().deleteRecursively()
         Files.createDirectories(config.tmpDir)
         return this

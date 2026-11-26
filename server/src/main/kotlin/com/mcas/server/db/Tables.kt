@@ -1,6 +1,7 @@
 package com.mcas.server.db
 
-enum class ColType { TEXT, INT, REAL, BOOL }
+/** JSON_LIST: a set of ids stored as a JSON array in a TEXT column, compared as a set. */
+enum class ColType { TEXT, INT, REAL, BOOL, JSON_LIST }
 
 data class Col(
     val name: String,
@@ -17,16 +18,19 @@ class TableSpec(
     val name: String,
     val cols: List<Col>,
     val fks: List<Fk> = emptyList(),
-    /** Exact header of the app's CSV export v1 (including the unused `synced` flag). */
-    val appCsvHeader: List<String>,
+    /** Exact header of the app's CSV export v1 (including the unused `synced` flag); null for server-only tables. */
+    val appCsvHeader: List<String>? = null,
 ) {
     val colByName: Map<String, Col> = cols.associateBy { it.name }
     val colNames: List<String> = cols.map { it.name }
     val appColNames: Set<String> = cols.filter { it.inApp }.map { it.name }.toSet()
     val isCatalog: Boolean get() = name in CATALOGS
 
+    /** Table exists in the Android app's schema v1, i.e. phone backups carry it. */
+    val fromApp: Boolean get() = appCsvHeader != null
+
     companion object {
-        val CATALOGS = setOf("containers", "food_items", "tags", "medication_defs")
+        val CATALOGS = setOf("containers", "food_items", "tags", "medication_defs", "symptom_defs")
     }
 }
 
@@ -50,6 +54,7 @@ object Tables {
         Col(name, ColType.REAL, nullable, null, inApp)
     private fun bool(name: String, default: Boolean, inApp: Boolean = true) =
         Col(name, ColType.BOOL, false, default, inApp)
+    private fun jsonList(name: String) = Col(name, ColType.JSON_LIST, false, emptyList<String>(), inApp = false)
 
     val containers = TableSpec(
         name = "containers",
@@ -72,13 +77,24 @@ object Tables {
         appCsvHeader = listOf("id", "name", "isProteinRich", "isHistamineRich", "category", "createdAt", "updatedAt", "synced"),
     )
 
+    val symptomDefs = TableSpec(
+        name = "symptom_defs",
+        cols = listOf(
+            id(), text("seedKey", nullable = true, inApp = false), text("name", nullable = true, inApp = false),
+            text("organSystem", default = "OTHER", inApp = false), int("sortOrder", default = 0L, inApp = false),
+            bool("isActive", true, inApp = false), created(), updated(),
+        ),
+    )
+
     val tags = TableSpec(
         name = "tags",
         cols = listOf(
             id(), text("name"), text("category", default = "OTHER"), text("color", nullable = true), int("sortOrder", default = 0L),
             bool("isActive", true, inApp = false),
+            text("symptomDefId", nullable = true, inApp = false),
             created(), updated(),
         ),
+        fks = listOf(Fk("symptomDefId", "symptom_defs")),
         appCsvHeader = listOf("id", "name", "category", "color", "sortOrder", "createdAt", "updatedAt", "synced"),
     )
 
@@ -110,7 +126,9 @@ object Tables {
         cols = listOf(
             id(), text("date"), real("weightMorningKg", true), real("weightEveningKg", true), int("energyLevel", true),
             int("sleepStartTime", true), int("firstDrinkTime", true), int("urinVolumeMl", true), real("urinSG", true),
-            text("comment", nullable = true), created(), updated(),
+            text("comment", nullable = true),
+            Col("symptomFree", ColType.BOOL, nullable = true, inApp = false),
+            created(), updated(),
         ),
         appCsvHeader = listOf(
             "id", "date", "weightMorningKg", "weightEveningKg", "energyLevel", "sleepStartTime", "firstDrinkTime",
@@ -155,11 +173,34 @@ object Tables {
         appCsvHeader = listOf("id", "date", "wakeTime", "drinkVolumeMl", "comment", "createdAt", "updatedAt", "synced"),
     )
 
-    /** Mirror tables in foreign-key-safe order (parents first). */
-    val all: List<TableSpec> = listOf(
-        containers, foodItems, tags, medicationDefs,
-        drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
+    val episodes = TableSpec(
+        name = "episodes",
+        cols = listOf(
+            id(), text("date"), int("startTime"), int("endTime", nullable = true), int("grade", default = 1L),
+            jsonList("suspectedFoodIds"), jsonList("suspectedTagIds"), text("comment", nullable = true),
+            created(), updated(),
+        ),
     )
+
+    val symptomEntries = TableSpec(
+        name = "symptom_entries",
+        cols = listOf(
+            id(), text("date"), int("timestamp"), bool("timeApprox", false), text("symptomDefId"),
+            int("severity", default = 2L), int("durationMin", nullable = true), text("episodeId", nullable = true),
+            text("comment", nullable = true), created(), updated(),
+        ),
+        fks = listOf(Fk("symptomDefId", "symptom_defs"), Fk("episodeId", "episodes")),
+    )
+
+    /** All synced tables in foreign-key-safe order (parents first). */
+    val all: List<TableSpec> = listOf(
+        containers, foodItems, symptomDefs, tags, medicationDefs,
+        drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
+        episodes, symptomEntries,
+    )
+
+    /** Tables that exist in the app's schema v1 – the only ones phone backups can import or replace. */
+    val app: List<TableSpec> = all.filter { it.fromApp }
 
     const val MEAL_FOODS = "meal_food_cross_ref"
     const val FOOD_IDS = "foodIds"

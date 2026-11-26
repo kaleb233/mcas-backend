@@ -69,7 +69,7 @@ class ImportService(
         if (mode != ImportMode.MERGE || force) return
         val last = SettingsStore.get(conn, SettingsStore.LAST_IMPORT_BACKUP_TIME)?.toLongOrNull() ?: return
         var olderRows = 0
-        for (spec in Tables.all) {
+        for (spec in Tables.app) {
             for (row in source.tables[spec.name].orEmpty()) {
                 val id = canonicalId(spec, row) ?: continue
                 val base = loadBase(conn, spec.name, id) ?: continue
@@ -96,11 +96,11 @@ class ImportService(
         val conflicts = mutableListOf<ImportConflictDto>()
         val statsByTable = LinkedHashMap<String, Stats>()
 
-        val incomingIds: Map<String, Set<String>> = Tables.all.associate { spec ->
+        val incomingIds: Map<String, Set<String>> = Tables.app.associate { spec ->
             spec.name to source.tables[spec.name].orEmpty().mapNotNull { canonicalId(spec, it) }.toSet()
         }
 
-        for (spec in Tables.all) {
+        for (spec in Tables.app) {
             val stats = Stats()
             statsByTable[spec.name] = stats
             val seen = HashSet<String>()

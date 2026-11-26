@@ -69,6 +69,7 @@ object Csv {
     /** Formats a column value like the app does: booleans as true/false, numbers via toString. */
     fun formatValue(value: Any?): String? = when (value) {
         null -> null
+        is List<*> -> com.mcas.server.db.Values.toDb(value) as String
         is Double -> if (value == Math.floor(value) && !value.isInfinite() && kotlin.math.abs(value) < 1e15) {
             value.toLong().toString() + ".0"
         } else {

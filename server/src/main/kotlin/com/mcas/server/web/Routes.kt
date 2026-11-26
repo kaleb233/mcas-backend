@@ -15,6 +15,9 @@ import com.mcas.server.api.MedicationEntryInput
 import com.mcas.server.api.NightEntryInput
 import com.mcas.server.api.PasswordChangeInput
 import com.mcas.server.api.TagInput
+import com.mcas.server.api.SymptomDefInput
+import com.mcas.server.api.SymptomEntryInput
+import com.mcas.server.api.EpisodeInput
 import com.mcas.server.api.UserDto
 import com.mcas.server.api.Validation
 import com.mcas.server.api.badRequest
@@ -134,12 +137,29 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
         crud(s.entries, "/medication-entries", Tables.medicationEntries, s.entries::createMedicationEntry, s.entries::updateMedicationEntry)
         crud(s.entries, "/day-tags", Tables.dayTags, s.entries::createDayTag, s.entries::updateDayTag)
         crud(s.entries, "/night-entries", Tables.nightEntries, s.entries::createNightEntry, s.entries::updateNightEntry)
+        crud(s.entries, "/symptom-entries", Tables.symptomEntries, s.entries::createSymptomEntry, s.entries::updateSymptomEntry)
+        crud(s.entries, "/episodes", Tables.episodes, s.entries::createEpisode, s.entries::updateEpisode)
+
+        get("/episodes") {
+            val today = LocalDate.now(s.config.zone)
+            val to = call.request.queryParameters["to"]?.let { Validation.date(it, "to") } ?: today.toString()
+            val from = call.request.queryParameters["from"]?.let { Validation.date(it, "from") }
+                ?: LocalDate.parse(to).minusDays(365).toString()
+            call.respond(withContext(Dispatchers.IO) { s.days.episodes(from, to) })
+        }
+
+        get("/timeline") {
+            val from = call.request.queryParameters["from"]?.toLongOrNull() ?: badRequest("validation", "from (epoch ms) is required")
+            val to = call.request.queryParameters["to"]?.toLongOrNull() ?: badRequest("validation", "to (epoch ms) is required")
+            call.respond(withContext(Dispatchers.IO) { s.days.timeline(from, to) })
+        }
 
         get("/catalog") { call.respond(withContext(Dispatchers.IO) { s.entries.catalog() }) }
         crud(s.entries, "/containers", Tables.containers, s.entries::createContainer, s.entries::updateContainer)
         crud(s.entries, "/foods", Tables.foodItems, s.entries::createFood, s.entries::updateFood)
         crud(s.entries, "/tags", Tables.tags, s.entries::createTag, s.entries::updateTag)
         crud(s.entries, "/medications", Tables.medicationDefs, s.entries::createMedicationDef, s.entries::updateMedicationDef)
+        crud(s.entries, "/symptoms", Tables.symptomDefs, s.entries::createSymptomDef, s.entries::updateSymptomDef)
 
         get("/history/{table}/{id}") {
             call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })

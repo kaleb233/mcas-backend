@@ -1,13 +1,31 @@
 package com.mcas.server.api
 
+import com.mcas.server.analysis.EpisodeSpan
+import com.mcas.server.analysis.NightNormalization
+import com.mcas.server.analysis.ReactionEvent
+import com.mcas.server.analysis.ReactionSource
+import com.mcas.server.analysis.Reactions
 import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.query
+import java.sql.Connection
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-class DayService(private val db: Database, private val store: RowStore) {
+/** What the reaction logic needs for a date range, loaded in one go. */
+data class ReactionInputs(
+    val events: List<ReactionEvent>,
+    val episodes: List<EpisodeSpan>,
+    /** Day-level symptom observations: entries of any severity and all SYMPTOM tags (timed or not). */
+    val symptomsByDate: Map<String, List<Pair<String, Int>>>,
+    /** Dates that have a SYMPTOM tag without time (only usable at day level). */
+    val untimedSymptomDates: Set<String>,
+)
+
+class DayService(private val db: Database, private val store: RowStore, private val zone: ZoneId) {
 
     fun detail(date: String): DayDetailDto = db.read { conn ->
         fun where() = "deleted = 0 AND date = ?"
@@ -19,6 +37,8 @@ class DayService(private val db: Database, private val store: RowStore) {
             medications = store.list(conn, Tables.medicationEntries, where(), listOf(date), "timestamp").map { it.toMedicationEntryDto() },
             dayTags = store.list(conn, Tables.dayTags, where(), listOf(date), "COALESCE(timestamp, 0)").map { it.toDayTagDto() },
             nightEntries = store.list(conn, Tables.nightEntries, where(), listOf(date), "wakeTime").map { it.toNightEntryDto() },
+            symptoms = store.list(conn, Tables.symptomEntries, where(), listOf(date), "timestamp").map { it.toSymptomEntryDto() },
+            episodes = store.list(conn, Tables.episodes, where(), listOf(date), "startTime").map { it.toEpisodeDto() },
         )
     }
 
@@ -79,11 +99,18 @@ class DayService(private val db: Database, private val store: RowStore) {
                 from, to,
             ) { rs -> tags.getOrPut(rs.getString(1)) { LinkedHashSet() }.add(rs.getString(2)) }
 
+            val inputs = reactionInputs(conn, from, to)
+            val reactionsByDate = Reactions.cluster(inputs.events, inputs.episodes).groupingBy { it.date }.eachCount()
+            val maxGrade = inputs.episodes.groupBy { it.date }.mapValues { (_, list) -> list.maxOf { it.grade } }
+
             val dates = sortedSetOf<String>().apply {
                 addAll(logs.keys); addAll(fluidDay.keys); addAll(fluidNight.keys); addAll(mealCount.keys)
-                addAll(meds.keys); addAll(tags.keys); addAll(nightWakes.keys)
+                addAll(meds.keys); addAll(tags.keys); addAll(nightWakes.keys); addAll(inputs.symptomsByDate.keys)
+                addAll(inputs.episodes.map { it.date })
             }
-            dates.map { date ->
+            dates.filter { it in from..to }.map { date ->
+                val timedReactions = reactionsByDate[date] ?: 0
+                val reactionCount = if (timedReactions == 0 && date in inputs.untimedSymptomDates) 1 else timedReactions
                 DaySummaryDto(
                     date = date,
                     dailyLog = logs[date],
@@ -94,8 +121,171 @@ class DayService(private val db: Database, private val store: RowStore) {
                     medications = meds[date].orEmpty(),
                     tagIds = tags[date]?.toList().orEmpty(),
                     nightWakeCount = nightWakes[date] ?: 0,
+                    symptomBurden = burden(inputs.symptomsByDate[date].orEmpty()),
+                    reactionCount = reactionCount,
+                    maxEpisodeGrade = maxGrade[date],
                 )
             }
+        }
+    }
+
+    /** Reactions with what belongs to them, newest first. */
+    fun episodes(from: String, to: String): List<EpisodeSummaryDto> = db.read { conn ->
+        val episodes = store.list(conn, Tables.episodes, "deleted = 0 AND date BETWEEN ? AND ?", listOf(from, to), "startTime DESC")
+        episodes.map { stored ->
+            val episode = stored.toEpisodeDto()
+            val end = (episode.endTime ?: (episode.startTime + Reactions.OPEN_EPISODE_MS)) + Reactions.EPISODE_TAIL_MS
+            val symptoms = conn.query(
+                """
+                SELECT id, symptomDefId FROM symptom_entries
+                WHERE deleted = 0 AND (episodeId = ? OR (timestamp BETWEEN ? AND ?))
+                ORDER BY timestamp
+                """.trimIndent(),
+                episode.id, episode.startTime - Reactions.EPISODE_LEAD_MS, end,
+            ) { it.getString(1) to it.getString(2) }
+            val medications = conn.query(
+                "SELECT id FROM medication_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",
+                episode.startTime - 30 * 60 * 1000, end,
+            ) { it.getString(1) }
+            EpisodeSummaryDto(
+                episode = episode,
+                symptomEntryIds = symptoms.map { it.first },
+                symptomDefIds = symptoms.map { it.second }.distinct(),
+                medicationEntryIds = medications,
+            )
+        }
+    }
+
+    /** Everything that happened between two instants, e.g. the 72 h before a reaction. */
+    fun timeline(fromTs: Long, toTs: Long): TimelineDto {
+        if (toTs < fromTs) badRequest("validation", "to must not be before from")
+        if (toTs - fromTs > 15L * 24 * Reactions.HOUR) badRequest("validation", "range too large (max 15 days)")
+        val fromDate = Instant.ofEpochMilli(fromTs).atZone(zone).toLocalDate().minusDays(1).toString()
+        val toDate = Instant.ofEpochMilli(toTs).atZone(zone).toLocalDate().plusDays(1).toString()
+        return db.read { conn ->
+            fun timed(column: String) = "deleted = 0 AND $column BETWEEN ? AND ?"
+            val shifted = HashSet<String>()
+            val nights = store.list(conn, Tables.nightEntries, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromDate, toDate), "wakeTime")
+                .map { stored ->
+                    val dto = stored.toNightEntryDto()
+                    val corrected = NightNormalization.correctedWakeTime(dto.wakeTime, dto.createdAt)
+                    if (corrected != null) {
+                        shifted += dto.id
+                        dto.copy(wakeTime = corrected)
+                    } else {
+                        dto
+                    }
+                }
+                .filter { it.wakeTime in fromTs..toTs }
+                .sortedBy { it.wakeTime }
+            TimelineDto(
+                fromTs = fromTs,
+                toTs = toTs,
+                meals = store.list(conn, Tables.mealEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp").map { it.toMealDto() },
+                drinks = store.list(conn, Tables.drinkEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp").map { it.toDrinkDto() },
+                medications = store.list(conn, Tables.medicationEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp")
+                    .map { it.toMedicationEntryDto() },
+                dayTags = store.list(
+                    conn,
+                    Tables.dayTags,
+                    "deleted = 0 AND ((timestamp BETWEEN ? AND ?) OR (timestamp IS NULL AND date BETWEEN ? AND ?))",
+                    listOf(fromTs, toTs, fromDate, toDate),
+                    "COALESCE(timestamp, 0)",
+                ).map { it.toDayTagDto() },
+                nightEntries = nights,
+                symptoms = store.list(conn, Tables.symptomEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp")
+                    .map { it.toSymptomEntryDto() },
+                episodes = store.list(
+                    conn,
+                    Tables.episodes,
+                    "deleted = 0 AND startTime <= ? AND COALESCE(endTime, startTime) >= ?",
+                    listOf(toTs, fromTs),
+                    "startTime",
+                ).map { it.toEpisodeDto() },
+                dailyLogs = store.list(conn, Tables.dailyLogs, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromDate, toDate))
+                    .map { it.toDailyLogDto() },
+                shiftedNightIds = nights.map { it.id }.filter { it in shifted },
+            )
+        }
+    }
+
+    companion object {
+        /** Σ over organ systems of the highest severity in that system. */
+        fun burden(observations: List<Pair<String, Int>>): Int =
+            observations.groupBy({ it.first }, { it.second }).values.sumOf { it.max() }
+
+        /**
+         * Reaction inputs for dates [from]..[to]: symptom entries (severity ≥ [minSeverity] become
+         * events), episodes and SYMPTOM tags. Tags logged live (timestamp within 2 min of createdAt)
+         * are timed events at the logging time, flagged approximate; back-dated or untimed tags only
+         * count at day level.
+         */
+        fun reactionInputs(conn: Connection, from: String, to: String, minSeverity: Int = 2): ReactionInputs {
+            val events = mutableListOf<ReactionEvent>()
+            val symptomsByDate = HashMap<String, MutableList<Pair<String, Int>>>()
+            val untimed = HashSet<String>()
+
+            conn.query(
+                """
+                SELECT e.id, e.date, e.timestamp, e.severity, e.timeApprox, e.episodeId, d.organSystem
+                FROM symptom_entries e JOIN symptom_defs d ON d.id = e.symptomDefId
+                WHERE e.deleted = 0 AND e.date BETWEEN ? AND ?
+                """.trimIndent(),
+                from, to,
+            ) { rs ->
+                val date = rs.getString(2)
+                val severity = rs.getInt(4)
+                val organ = rs.getString(7)
+                symptomsByDate.getOrPut(date) { mutableListOf() } += organ to severity
+                if (severity >= minSeverity) {
+                    events += ReactionEvent(
+                        time = rs.getLong(3),
+                        date = date,
+                        source = ReactionSource.SYMPTOM,
+                        severity = severity,
+                        organSystem = organ,
+                        refId = rs.getString(1),
+                        episodeId = rs.getString(6),
+                        approximate = rs.getInt(5) != 0,
+                    )
+                }
+            }
+
+            conn.query(
+                """
+                SELECT t.id, t.date, t.timestamp, t.createdAt, COALESCE(d.organSystem, 'OTHER')
+                FROM day_tags t
+                JOIN tags g ON g.id = t.tagId
+                LEFT JOIN symptom_defs d ON d.id = g.symptomDefId
+                WHERE t.deleted = 0 AND g.category = 'SYMPTOM' AND t.date BETWEEN ? AND ?
+                """.trimIndent(),
+                from, to,
+            ) { rs ->
+                val date = rs.getString(2)
+                val organ = rs.getString(5)
+                symptomsByDate.getOrPut(date) { mutableListOf() } += organ to 2
+                val timestamp = rs.getLong(3).takeUnless { rs.wasNull() }
+                val createdAt = rs.getLong(4)
+                if (timestamp != null && kotlin.math.abs(timestamp - createdAt) <= 2 * 60 * 1000) {
+                    events += ReactionEvent(timestamp, date, ReactionSource.TAG, 2, organ, rs.getString(1), approximate = true)
+                } else {
+                    untimed += date
+                }
+            }
+
+            val episodes = conn.query(
+                "SELECT id, date, startTime, endTime, grade FROM episodes WHERE deleted = 0 AND date BETWEEN ? AND ?",
+                from, to,
+            ) { rs ->
+                EpisodeSpan(
+                    id = rs.getString(1),
+                    date = rs.getString(2),
+                    start = rs.getLong(3),
+                    end = rs.getLong(4).takeUnless { rs.wasNull() },
+                    grade = rs.getInt(5),
+                )
+            }
+            return ReactionInputs(events, episodes, symptomsByDate, untimed)
         }
     }
 }

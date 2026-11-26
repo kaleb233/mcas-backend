@@ -36,6 +36,7 @@ export interface CatalogDto {
   foods: FoodDto[];
   tags: TagDto[];
   medications: MedicationDefDto[];
+  symptoms: SymptomDefDto[];
 }
 
 export interface ContainerDto {
@@ -73,6 +74,7 @@ export interface TagDto {
   color: string | null;
   sortOrder: number;
   isActive: boolean;
+  symptomDefId: string | null;
   rev: number;
   createdAt: number;
   updatedAt: number;
@@ -94,6 +96,18 @@ export interface MedicationDefDto {
   updatedAt: number;
 }
 
+export interface SymptomDefDto {
+  id: string;
+  seedKey: string | null;
+  name: string | null;
+  organSystem: string;
+  sortOrder: number;
+  isActive: boolean;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DayDetailDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -102,6 +116,8 @@ export interface DayDetailDto {
   medications: MedicationEntryDto[];
   dayTags: DayTagDto[];
   nightEntries: NightEntryDto[];
+  symptoms: SymptomEntryDto[];
+  episodes: EpisodeDto[];
 }
 
 export interface DailyLogDto {
@@ -115,6 +131,7 @@ export interface DailyLogDto {
   urinVolumeMl: number | null;
   urinSG: number | null;
   comment: string | null;
+  symptomFree: boolean | null;
   rev: number;
   createdAt: number;
   updatedAt: number;
@@ -180,6 +197,35 @@ export interface NightEntryDto {
   updatedAt: number;
 }
 
+export interface SymptomEntryDto {
+  id: string;
+  date: string;
+  timestamp: number;
+  timeApprox: boolean;
+  symptomDefId: string;
+  severity: number;
+  durationMin: number | null;
+  episodeId: string | null;
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface EpisodeDto {
+  id: string;
+  date: string;
+  startTime: number;
+  endTime: number | null;
+  grade: number;
+  suspectedFoodIds: string[];
+  suspectedTagIds: string[];
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DaySummaryDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -190,6 +236,9 @@ export interface DaySummaryDto {
   medications: DayMedicationDto[];
   tagIds: string[];
   nightWakeCount: number;
+  symptomBurden: number;
+  reactionCount: number;
+  maxEpisodeGrade: number | null;
 }
 
 export interface DayMedicationDto {
@@ -225,6 +274,7 @@ export interface TagInput {
   color?: string | null;
   sortOrder?: number;
   isActive?: boolean;
+  symptomDefId?: string | null;
   baseRev?: number | null;
 }
 
@@ -325,4 +375,56 @@ export interface ImportConflictDto {
   id: string;
   kind: string;
   fields: string[];
+}
+
+export interface SymptomDefInput {
+  name?: string | null;
+  organSystem?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+  baseRev?: number | null;
+}
+
+export interface SymptomEntryInput {
+  date: string;
+  timestamp: number;
+  timeApprox?: boolean;
+  symptomDefId: string;
+  severity?: number;
+  durationMin?: number | null;
+  episodeId?: string | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface EpisodeInput {
+  date: string;
+  startTime: number;
+  endTime?: number | null;
+  grade?: number;
+  suspectedFoodIds?: string[];
+  suspectedTagIds?: string[];
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface EpisodeSummaryDto {
+  episode: EpisodeDto;
+  symptomEntryIds: string[];
+  symptomDefIds: string[];
+  medicationEntryIds: string[];
+}
+
+export interface TimelineDto {
+  fromTs: number;
+  toTs: number;
+  meals: MealDto[];
+  drinks: DrinkDto[];
+  medications: MedicationEntryDto[];
+  dayTags: DayTagDto[];
+  nightEntries: NightEntryDto[];
+  symptoms: SymptomEntryDto[];
+  episodes: EpisodeDto[];
+  dailyLogs: DailyLogDto[];
+  shiftedNightIds: string[];
 }

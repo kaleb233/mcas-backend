@@ -1,5 +1,6 @@
 package com.mcas.server.db
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -7,6 +8,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 typealias Row = Map<String, Any?>
@@ -20,6 +23,13 @@ object Values {
             return if (col.nullable) null else col.default ?: throw ValueException("${col.name} is required")
         }
         return when (col.type) {
+            ColType.JSON_LIST -> when (value) {
+                is List<*> -> value.filterNotNull().map { it.toString() }.distinct().sorted()
+                is String -> runCatching {
+                    Json.parseToJsonElement(value).jsonArray.map { it.jsonPrimitive.content }.distinct().sorted()
+                }.getOrElse { throw ValueException("${col.name}: not a JSON list") }
+                else -> throw ValueException("${col.name}: unsupported value")
+            }
             ColType.TEXT -> value.toString()
             ColType.INT -> when (value) {
                 is Number -> value.toLong()
@@ -84,6 +94,9 @@ object Values {
     }
 
     fun rowToJson(row: Row): JsonObject = JsonObject(row.mapValues { toJson(it.value) })
+
+    /** Value as written to a column: lists become JSON array text. */
+    fun toDb(value: Any?): Any? = if (value is List<*>) toJson(value).toString() else value
 
     /** Decodes a snapshot written by [rowToJson]; numbers come back as Long or Double. */
     fun jsonToRow(json: JsonObject): Row = json.mapValues { (_, element) -> fromJson(element) }

@@ -12,6 +12,7 @@ import com.mcas.server.db.queryOne
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import java.sql.Connection
@@ -47,6 +48,15 @@ class EntryService(private val db: Database, private val store: RowStore) {
     fun updateNightEntry(id: String, input: NightEntryInput) =
         update(Tables.nightEntries, id, input.baseRev, nightValues(input)) { it.toNightEntryDto() }
 
+    fun createSymptomEntry(input: SymptomEntryInput) =
+        create(Tables.symptomEntries, symptomEntryValues(input)) { it.toSymptomEntryDto() }
+    fun updateSymptomEntry(id: String, input: SymptomEntryInput) =
+        update(Tables.symptomEntries, id, input.baseRev, symptomEntryValues(input)) { it.toSymptomEntryDto() }
+
+    fun createEpisode(input: EpisodeInput) = create(Tables.episodes, episodeValues(input)) { it.toEpisodeDto() }
+    fun updateEpisode(id: String, input: EpisodeInput) =
+        update(Tables.episodes, id, input.baseRev, episodeValues(input)) { it.toEpisodeDto() }
+
     fun delete(spec: TableSpec, id: String, baseRev: Long?) {
         db.write { conn ->
             requireCurrent(conn, spec, id, baseRev)
@@ -54,7 +64,18 @@ class EntryService(private val db: Database, private val store: RowStore) {
                 val uses = usageCount(conn, spec, id)
                 if (uses > 0) conflict("in_use", "still used by $uses entries; archive it instead")
             }
+            if (spec === Tables.episodes) detachSymptoms(conn, id)
             store.tombstone(conn, spec, id, SOURCE)
+        }
+    }
+
+    /** Symptoms of a deleted reaction stay, they just no longer belong to it. */
+    private fun detachSymptoms(conn: Connection, episodeId: String) {
+        for (entry in store.list(conn, Tables.symptomEntries, "deleted = 0 AND episodeId = ?", listOf(episodeId))) {
+            val data = LinkedHashMap(entry.data)
+            data["episodeId"] = null
+            data["updatedAt"] = maxOf(store.now(), entry.updatedAt + 1)
+            store.put(conn, Tables.symptomEntries, data, SOURCE)
         }
     }
 
@@ -69,6 +90,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         "urinVolumeMl" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", 0, 10_000) },
         "urinSG" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", 1.0, 1.05) },
         "comment" to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", 5000) },
+        "symptomFree" to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
     )
 
     /** Sets only the given fields of the day's check-in (JSON null clears a field). */
@@ -108,6 +130,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
             foods = store.list(conn, Tables.foodItems, "deleted = 0", orderBy = "name COLLATE NOCASE").map { it.toFoodDto() },
             tags = store.list(conn, Tables.tags, "deleted = 0", orderBy = order).map { it.toTagDto() },
             medications = store.list(conn, Tables.medicationDefs, "deleted = 0", orderBy = order).map { it.toMedicationDefDto() },
+            symptoms = store.list(conn, Tables.symptomDefs, "deleted = 0", orderBy = "organSystem, sortOrder, COALESCE(name, seedKey) COLLATE NOCASE")
+                .map { it.toSymptomDefDto() },
         )
     }
 
@@ -124,6 +148,14 @@ class EntryService(private val db: Database, private val store: RowStore) {
     fun createMedicationDef(input: MedicationDefInput) = create(Tables.medicationDefs, medicationDefValues(input)) { it.toMedicationDefDto() }
     fun updateMedicationDef(id: String, input: MedicationDefInput) =
         update(Tables.medicationDefs, id, input.baseRev, medicationDefValues(input)) { it.toMedicationDefDto() }
+
+    fun createSymptomDef(input: SymptomDefInput) =
+        create(Tables.symptomDefs, symptomDefValues(input, builtIn = false)) { it.toSymptomDefDto() }
+
+    fun updateSymptomDef(id: String, input: SymptomDefInput): SymptomDefDto {
+        val builtIn = db.read { conn -> store.get(conn, Tables.symptomDefs, id)?.data?.get("seedKey") != null }
+        return update(Tables.symptomDefs, id, input.baseRev, symptomDefValues(input, builtIn)) { it.toSymptomDefDto() }
+    }
 
     fun history(table: String, id: String): List<ChangeLogDto> {
         val spec = Tables.byName(table) ?: notFound("table $table")
@@ -204,7 +236,42 @@ class EntryService(private val db: Database, private val store: RowStore) {
         "color" to Validation.text(input.color, "color", 20),
         "sortOrder" to input.sortOrder,
         "isActive" to input.isActive,
+        "symptomDefId" to input.symptomDefId,
     )
+
+    private fun symptomDefValues(input: SymptomDefInput, builtIn: Boolean): Row = mapOf(
+        "name" to Validation.text(input.name, "name", 100, required = !builtIn),
+        "organSystem" to Validation.oneOf(input.organSystem, "organSystem", Validation.ORGAN_SYSTEMS),
+        "sortOrder" to input.sortOrder,
+        "isActive" to input.isActive,
+    )
+
+    private fun symptomEntryValues(input: SymptomEntryInput): Row = mapOf(
+        "date" to Validation.date(input.date),
+        "timestamp" to Validation.timestamp(input.timestamp, "timestamp"),
+        "timeApprox" to input.timeApprox,
+        "symptomDefId" to input.symptomDefId,
+        "severity" to Validation.range(input.severity.toLong(), "severity", 1, 3),
+        "durationMin" to Validation.range(input.durationMin?.toLong(), "durationMin", 1, 14 * 24 * 60),
+        "episodeId" to input.episodeId,
+        "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
+    )
+
+    private fun episodeValues(input: EpisodeInput): Row {
+        val start = Validation.timestamp(input.startTime, "startTime")
+        val end = input.endTime?.let { Validation.timestamp(it, "endTime") }
+        if (end != null && end < start) badRequest("validation", "endTime must not be before startTime")
+        if (input.suspectedFoodIds.size > 50 || input.suspectedTagIds.size > 50) badRequest("validation", "too many suspects")
+        return mapOf(
+            "date" to Validation.date(input.date),
+            "startTime" to start,
+            "endTime" to end,
+            "grade" to Validation.range(input.grade.toLong(), "grade", 1, 4),
+            "suspectedFoodIds" to input.suspectedFoodIds.distinct().sorted(),
+            "suspectedTagIds" to input.suspectedTagIds.distinct().sorted(),
+            "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
+        )
+    }
 
     private fun medicationDefValues(input: MedicationDefInput): Row = mapOf(
         "name" to Validation.text(input.name, "name", 100, required = true),
@@ -265,6 +332,15 @@ class EntryService(private val db: Database, private val store: RowStore) {
             val alive = conn.queryOne("SELECT 1 FROM food_items WHERE id = ? AND deleted = 0", foodId) { true } == true
             if (!alive) badRequest("validation", "food $foodId does not exist")
         }
+        val listRefs = mapOf("suspectedFoodIds" to "food_items", "suspectedTagIds" to "tags")
+        for ((column, table) in listRefs) {
+            @Suppress("UNCHECKED_CAST")
+            val ids = values[column] as? List<String> ?: continue
+            for (ref in ids) {
+                val alive = conn.queryOne("SELECT 1 FROM $table WHERE id = ? AND deleted = 0", ref) { true } == true
+                if (!alive) badRequest("validation", "$column: $ref does not exist")
+            }
+        }
     }
 
     private fun usageCount(conn: Connection, spec: TableSpec, id: String): Long {
@@ -274,6 +350,9 @@ class EntryService(private val db: Database, private val store: RowStore) {
             Tables.medicationDefs -> "SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?"
             Tables.foodItems ->
                 "SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 AND x.foodItemId = ?"
+            Tables.symptomDefs ->
+                "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
+                    "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"
             else -> return 0
         }
         return conn.queryOne(sql, id) { it.getLong(1) } ?: 0L

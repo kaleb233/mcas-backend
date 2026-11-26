@@ -20,7 +20,7 @@ class DatabaseTest {
         listOf("meal_food_cross_ref", "change_log", "import_base", "users", "sessions", "settings").forEach {
             assertTrue(it in tables, "missing $it")
         }
-        assertEquals("1", services.db.schemaVersion)
+        assertEquals("2", services.db.schemaVersion)
     }
 
     @Test
