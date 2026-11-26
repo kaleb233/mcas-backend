@@ -6,26 +6,30 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–2a)
+## Was es heute kann (Phase 0–2)
 
 - **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen und Reaktionen – auch per Tastatur (`1`–`7`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
 - **Reaktionen** – Schübe mit Beginn/Ende und Grad 1–4, **Vorgeschichte** der 24/48/72 Stunden davor (Mahlzeiten mit Histamin-/Liberator-/Reste-Markierung, Tags, Medikamente, Schlaf) mit Verdachts-Auslösern per Klick und ab Grad 3 die **Notfall-Labor-Checkliste** (Tryptase-Zeitfenster, Basiswert, Urin)
+- **Analyse** – welche Lebensmittel, Eigenschaften (histaminreich, Liberator, DAO-Hemmer), Zubereitungen und Tags gehen Reaktionen häufiger voraus als vergleichbare Mahlzeiten zur selben Tageszeit? Mit Rohzahlen („23 von 25, erwartet 5“), Unsicherheitsbereich, Latenzprofil (0–2 h bis 72 h), Warnung bei gemeinsam gegessenen Kandidaten und einem Zufallstest, der Fehlalarme auf etwa 5 % begrenzt. Dazu gute vs. schlechte Tage (Stress, Schlaf, wenig getrunken …) und Zusammenhänge zwischen Tageswerten. Nach schweren Reaktionen heißt es „mit Arzt besprechen“ statt „austesten“ – Methode in [docs/analysis.md](docs/analysis.md)
+- **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktuelle Hinweise der Analyse, letzte Reaktionen
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
 - **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
-- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
+- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern)
 - **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: Trigger-Analyse, Übersicht, Austest-Protokolle, Sync mit der App, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: Austest-Protokolle, neue App als Client dieses Servers, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
 
-| Reaktionen | Trends |
+| Analyse | Übersicht |
 |---|---|
-| ![Reaktionen](docs/screenshots/reactions.png) | ![Trends](docs/screenshots/trends.png) |
-| **Tabelle** | **Dunkel** |
-| ![Tabelle](docs/screenshots/table.png) | ![Tagebuch dunkel](docs/screenshots/journal-dark.png) |
+| ![Analyse](docs/screenshots/analysis.png) | ![Übersicht](docs/screenshots/overview.png) |
+| **Reaktionen** | **Zusammenhänge** |
+| ![Reaktionen](docs/screenshots/reactions.png) | ![Zusammenhänge](docs/screenshots/correlations.png) |
+| **Tabelle** | **Trends** |
+| ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
 ## Installation
 
@@ -112,13 +116,13 @@ UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'
 
 Testdaten (`fixtures/`) erzeugt `python3 fixtures/make_fixture.py` – ein App-Backup mit 120 Tagen realistischer Daten.
 
-Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Geplantes Sync-Protokoll: [docs/sync-protocol.md](docs/sync-protocol.md).
+Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Analyse-Methodik: [docs/analysis.md](docs/analysis.md). Sync-Entwurf (pausiert): [docs/sync-protocol.md](docs/sync-protocol.md).
 
 ## Roadmap
 
 - [x] **Phase 0** – Fundament: Container, Login, Backups, CI mit Multi-Arch-Image
 - [x] **Phase 1** – Daten rein & sehen: Import/Export, Tagebuch, Tabelle, Trends, Kataloge
-- [ ] **Phase 2** – Analyse-Kern: ~~Symptome & Reaktionen~~ (fertig), Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen, Übersicht
-- [ ] **Phase 3** – App-Härtung + Sync mit der Android-App (Koppeln per QR-Code)
+- [x] **Phase 2** – Analyse-Kern: Symptome & Reaktionen, Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen, Übersicht
+- [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App)
 - [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle

@@ -24,7 +24,9 @@ server/src/main/kotlin/com/mcas/server/
 ├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool), Tables (Registry), RowStore (Writes + change_log),
 │                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), Seeds (Symptom-Katalog),
 │                         SettingsStore, Jdbc-Helfer
-├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h)
+├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h),
+│                         AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
+│                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs)
 ├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (Import heute, Sync in Phase 3)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
 ├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
@@ -69,6 +71,16 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   seines `symptomDefId`, ohne Zuordnung unter OTHER.
 - Nacht-Normalisierung nur in Lese-Sichten: Aufwach-Zeit 22–26 h vor `createdAt` → +24 h (Alt-Bug der App).
 
+## Analyse (Methodik verbindlich in `docs/analysis.md`)
+
+- Vergleich in Zellen Uhrzeit-Slot × ~4-Wochen-Block × Phase (kurz nach Reaktion ja/nein); kleine Zellen werden je
+  Slot/Phase gepoolt. Mahlzeiten während einer aktiven Reaktion zählen nicht.
+- Entscheidung: CMH-z gegen das 95. Perzentil des Maximums über Tages-Verschiebungen (nur über **beobachtete** Tage
+  verschieben – sonst verschlucken Lücken Reaktionen und die Schwelle fällt). `verdächtig` = z > Schwelle, O ≥ 3, n ≥ 5.
+- Null-Kalibrierung ist ein Test (`AnalysisTest`): Änderungen an der Methode müssen ihn bestehen (≤ 10 % Fehlalarme).
+- Nie den Verträglichkeits-Status automatisch setzen; keine „schützend“-Listen; Grad ≥ 3 / Atemwege / Kreislauf im
+  Fenster → „mit Arzt besprechen“ (unabhängig von den gewählten Quellen).
+
 ## Konventionen
 
 - Sprache im Code: Englisch. UI-Texte nur über `web/src/i18n/de.ts` **und** `en.ts` (en ist gegen de typisiert).
@@ -91,8 +103,11 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 1 – Import/Export mit 3-Wege-Abgleich, Tagebuch, Tabelle, Trends, Kataloge
 - [ ] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup → Feedback
 - [x] Phase 2a – Symptome & Reaktionen (Katalog mit Seeds, Episoden, Vorgeschichte, Notfall-Labor-Checkliste)
-- [ ] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
-- [ ] Phase 3a – App-Härtung (eigenes App-Release: Schema-Export, v5-IDs, Archiv statt Löschen, kein REPLACE)
-- [ ] Phase 3b – Sync (Regeln in `docs/sync-protocol.md` sind verbindlich), Swagger/OpenAPI-Doku
+- [x] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
+- [ ] Phase 3 – **Neu (Nutzer, 26.11.2026, noch nicht endgültig):** Die Android-App wird voraussichtlich neu als
+      Client dieses Backends geschrieben. Dann entfallen App-Härtung (3a) und Outbox-Sync (3b); stattdessen
+      Geräte-Token, OpenAPI-Doku und eine API, die für einen mobilen Client (ggf. mit Offline-Warteschlange) taugt.
+      Die alte App bleibt nur Datenquelle (Import). Neue Tabellen müssen nicht Room-kompatibel sein;
+      `docs/sync-protocol.md` ist bis dahin nur Referenz.
 - [ ] Phase 4 – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
