@@ -1,0 +1,273 @@
+package com.mcas.server.analysis
+
+import com.mcas.server.api.DayService
+import com.mcas.server.db.Tables
+import com.mcas.server.db.query
+import java.sql.Connection
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+data class FoodInfo(
+    val id: String,
+    val name: String,
+    val histamine: Boolean,
+    val liberator: Boolean,
+    val daoBlocker: Boolean,
+    val tolerance: String,
+)
+
+data class TagInfo(val id: String, val name: String, val category: String)
+
+data class MedicationInfo(val id: String, val name: String, val asNeeded: Boolean)
+
+data class MealObs(val id: String, val day: Int, val time: Long, val foods: List<String>, val preparation: String?)
+
+/** A non-symptom tag on a day; [time] is null for untimed tags. */
+data class TagObs(val id: String, val tagId: String, val day: Int, val time: Long?)
+
+data class MedObs(val id: String, val medicationId: String, val day: Int, val time: Long)
+
+data class DayLog(
+    val energy: Int?,
+    val symptomFree: Boolean?,
+    val sleepStart: Long?,
+    val weightMorning: Double?,
+    val urineSg: Double?,
+    val urineVolume: Int?,
+)
+
+/**
+ * Everything the analyses need for a date range, indexed by day (0 = [from]). Days outside the
+ * range count as unobserved, so windows reaching past the range are never assessed.
+ */
+class AnalysisData(
+    val zone: ZoneId,
+    val from: LocalDate,
+    val to: LocalDate,
+    /** Analysis end: windows reaching past this instant are incomplete. */
+    val now: Long,
+    /** Local midnight of each day, plus the midnight after [to] (size = days + 1). */
+    val dayStart: LongArray,
+    val foods: Map<String, FoodInfo>,
+    val tags: Map<String, TagInfo>,
+    val medications: Map<String, MedicationInfo>,
+    val meals: List<MealObs>,
+    val tagObs: List<TagObs>,
+    val meds: List<MedObs>,
+    val logs: Map<Int, DayLog>,
+    /** Fluid per day in ml, null without any drink entry. */
+    val fluid: Array<Int?>,
+    /** Wake-ups in the night before a day (by corrected wake time, 18:00 to 12:00). */
+    val nightWakes: IntArray,
+    val events: List<ReactionEvent>,
+    val episodes: List<EpisodeSpan>,
+    val untimedSymptomDays: BooleanArray,
+    val observed: BooleanArray,
+    /** Burden per day (Σ of the worst severity per organ system), null on unobserved days. */
+    val burden: Array<Int?>,
+    /** First day with a symptom entry: from then on outcomes are measured differently. */
+    val firstSymptomEntryDay: Int?,
+) {
+    val days: Int get() = dayStart.size - 1
+
+    fun date(day: Int): LocalDate = from.plusDays(day.toLong())
+
+    /** Day index of an instant; -1 before the range, [days] after it. */
+    fun dayOf(time: Long): Int {
+        if (time < dayStart[0]) return -1
+        var lo = 0
+        var hi = dayStart.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi + 1) ushr 1
+            if (dayStart[mid] <= time) lo = mid else hi = mid - 1
+        }
+        return lo
+    }
+
+    fun isObserved(day: Int) = day in 0 until days && observed[day]
+
+    /** Reactions from the chosen sources; symptoms count from [minSeverity]. */
+    fun reactions(sources: Set<ReactionSource>, minSeverity: Int): List<Reaction> {
+        val chosen = events.filter { event ->
+            event.source in sources && (event.source != ReactionSource.SYMPTOM || event.severity >= minSeverity)
+        }
+        val spans = if (ReactionSource.EPISODE in sources) episodes else emptyList()
+        return Reactions.cluster(chosen, spans).filter { it.start >= dayStart[0] && it.start < dayStart[days] }
+    }
+
+    /** Minutes after 18:00 on the evening before [day] (robust to the app's date bug after midnight). */
+    fun bedtimeMinutes(day: Int): Double? {
+        if (day <= 0 || day >= days) return null
+        val sleep = logs[day - 1]?.sleepStart ?: return null
+        val evening = dayStart[day - 1] + 18 * Reactions.HOUR
+        return Math.floorMod(sleep - evening, 24 * Reactions.HOUR) / 60_000.0
+    }
+
+    /** Days whose reactions are only known at day level (untimed SYMPTOM tags), if tags count. */
+    fun untimedDays(sources: Set<ReactionSource>): BooleanArray =
+        if (ReactionSource.TAG in sources) untimedSymptomDays else BooleanArray(days)
+
+    /** The same data with other reaction events (used to simulate "no trigger" scenarios). */
+    fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
+        zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
+        events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay,
+    )
+
+    companion object {
+        const val MIN_MEALS_FOR_OBSERVED = 2
+
+        fun load(conn: Connection, zone: ZoneId, from: LocalDate, to: LocalDate, now: Long): AnalysisData {
+            val days = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
+            require(days >= 1)
+            val dayStart = LongArray(days + 1) { from.plusDays(it.toLong()).atStartOfDay(zone).toInstant().toEpochMilli() }
+            fun dayIndex(date: String): Int = ChronoUnit.DAYS.between(from, LocalDate.parse(date)).toInt()
+            val fromS = from.toString()
+            val toS = to.toString()
+
+            val foods = conn.query(
+                "SELECT id, name, isHistamineRich, histamineLevel, isLiberator, isDaoBlocker, tolerance FROM food_items WHERE deleted = 0",
+            ) { rs ->
+                val level = rs.getInt(4).takeUnless { rs.wasNull() }
+                val histamine = if (level != null) level >= 2 else rs.getInt(3) != 0
+                FoodInfo(rs.getString(1), rs.getString(2), histamine, rs.getInt(5) != 0, rs.getInt(6) != 0, rs.getString(7) ?: "UNKNOWN")
+            }.associateBy { it.id }
+
+            val tags = conn.query("SELECT id, name, category FROM tags WHERE deleted = 0") { rs ->
+                TagInfo(rs.getString(1), rs.getString(2), rs.getString(3))
+            }.associateBy { it.id }
+
+            val medications = conn.query("SELECT id, name, asNeeded FROM medication_defs WHERE deleted = 0") { rs ->
+                MedicationInfo(rs.getString(1), rs.getString(2), rs.getInt(3) != 0)
+            }.associateBy { it.id }
+
+            val mealFoods = HashMap<String, MutableList<String>>()
+            conn.query(
+                """
+                SELECT x.mealEntryId, x.foodItemId FROM ${Tables.MEAL_FOODS} x
+                JOIN meal_entries m ON m.id = x.mealEntryId
+                WHERE m.deleted = 0 AND m.date BETWEEN ? AND ?
+                """.trimIndent(),
+                fromS, toS,
+            ) { rs -> if (rs.getString(2) in foods) mealFoods.getOrPut(rs.getString(1)) { mutableListOf() } += rs.getString(2) }
+
+            val meals = conn.query(
+                "SELECT id, date, timestamp, preparation FROM meal_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
+                fromS, toS,
+            ) { rs ->
+                MealObs(rs.getString(1), dayIndex(rs.getString(2)), rs.getLong(3), mealFoods[rs.getString(1)].orEmpty().sorted(), rs.getString(4))
+            }
+
+            val symptomTagDays = BooleanArray(days)
+            val tagObs = ArrayList<TagObs>()
+            conn.query(
+                "SELECT id, tagId, date, timestamp FROM day_tags WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY COALESCE(timestamp, 0)",
+                fromS, toS,
+            ) { rs ->
+                val tag = tags[rs.getString(2)] ?: return@query
+                val day = dayIndex(rs.getString(3))
+                if (tag.category == "SYMPTOM") {
+                    symptomTagDays[day] = true
+                } else {
+                    tagObs += TagObs(rs.getString(1), tag.id, day, rs.getLong(4).takeUnless { rs.wasNull() })
+                }
+            }
+
+            val meds = conn.query(
+                "SELECT id, medicationDefId, date, timestamp FROM medication_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
+                fromS, toS,
+            ) { rs -> MedObs(rs.getString(1), rs.getString(2), dayIndex(rs.getString(3)), rs.getLong(4)) }
+
+            val logs = HashMap<Int, DayLog>()
+            conn.query(
+                """
+                SELECT date, energyLevel, symptomFree, sleepStartTime, weightMorningKg, urinSG, urinVolumeMl
+                FROM daily_logs WHERE deleted = 0 AND date BETWEEN ? AND ?
+                """.trimIndent(),
+                fromS, toS,
+            ) { rs ->
+                fun int(i: Int) = rs.getInt(i).takeUnless { rs.wasNull() }
+                fun long(i: Int) = rs.getLong(i).takeUnless { rs.wasNull() }
+                fun double(i: Int) = rs.getDouble(i).takeUnless { rs.wasNull() }
+                logs[dayIndex(rs.getString(1))] = DayLog(
+                    energy = int(2),
+                    symptomFree = int(3)?.let { it != 0 },
+                    sleepStart = long(4),
+                    weightMorning = double(5),
+                    urineSg = double(6),
+                    urineVolume = int(7),
+                )
+            }
+
+            val fluid = arrayOfNulls<Int>(days)
+            conn.query(
+                "SELECT date, SUM(volumeMl) FROM drink_entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date",
+                fromS, toS,
+            ) { rs -> fluid[dayIndex(rs.getString(1))] = rs.getInt(2) }
+
+            val nightWakes = IntArray(days)
+            conn.query(
+                "SELECT date, wakeTime, createdAt, drinkVolumeMl FROM night_entries WHERE deleted = 0 AND date BETWEEN ? AND ?",
+                from.minusDays(1).toString(), to.plusDays(1).toString(),
+            ) { rs ->
+                val date = LocalDate.parse(rs.getString(1))
+                val wake = rs.getLong(2)
+                val corrected = NightNormalization.correctedWakeTime(wake, rs.getLong(3)) ?: wake
+                // The night before a day runs from 18:00 the evening before until noon.
+                val shifted = corrected + 6 * Reactions.HOUR
+                val day = dayStart.indexOfLast { it <= shifted }
+                if (day in 0 until days && shifted - dayStart[day] < 18 * Reactions.HOUR) nightWakes[day]++
+                val volume = rs.getInt(4).takeUnless { rs.wasNull() } ?: return@query
+                val entryDay = ChronoUnit.DAYS.between(from, date).toInt()
+                if (entryDay in 0 until days) fluid[entryDay] = (fluid[entryDay] ?: 0) + volume
+            }
+
+            val inputs = DayService.reactionInputs(conn, fromS, toS, minSeverity = 1)
+            val untimed = BooleanArray(days)
+            inputs.untimedSymptomDates.forEach { date -> dayIndex(date).takeIf { it in 0 until days }?.let { untimed[it] = true } }
+
+            val firstSymptomEntry = conn.query(
+                "SELECT MIN(date) FROM symptom_entries WHERE deleted = 0 AND date BETWEEN ? AND ?",
+                fromS, toS,
+            ) { it.getString(1) }.firstOrNull()?.let(::dayIndex)
+
+            val mealsPerDay = IntArray(days)
+            meals.forEach { mealsPerDay[it.day]++ }
+            val episodeDays = BooleanArray(days)
+            inputs.episodes.forEach { dayIndex(it.date).takeIf { d -> d in 0 until days }?.let { d -> episodeDays[d] = true } }
+            val observed = BooleanArray(days) { day ->
+                val log = logs[day]
+                (mealsPerDay[day] >= MIN_MEALS_FOR_OBSERVED && log != null) ||
+                    inputs.symptomsByDate.containsKey(from.plusDays(day.toLong()).toString()) ||
+                    episodeDays[day] || symptomTagDays[day] || log?.symptomFree == true
+            }
+            val burden = Array(days) { day ->
+                if (!observed[day]) null
+                else DayService.burden(inputs.symptomsByDate[from.plusDays(day.toLong()).toString()].orEmpty())
+            }
+
+            return AnalysisData(
+                zone = zone,
+                from = from,
+                to = to,
+                now = now,
+                dayStart = dayStart,
+                foods = foods,
+                tags = tags,
+                medications = medications,
+                meals = meals,
+                tagObs = tagObs,
+                meds = meds,
+                logs = logs,
+                fluid = fluid,
+                nightWakes = nightWakes,
+                events = inputs.events,
+                episodes = inputs.episodes,
+                untimedSymptomDays = untimed,
+                observed = observed,
+                burden = burden,
+                firstSymptomEntryDay = firstSymptomEntry,
+            )
+        }
+    }
+}

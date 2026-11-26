@@ -1,6 +1,7 @@
 package com.mcas.server.web
 
 import com.mcas.server.Services
+import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.api.ApiException
 import com.mcas.server.api.ContainerInput
 import com.mcas.server.api.CredentialsInput
@@ -153,6 +154,35 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
             val to = call.request.queryParameters["to"]?.toLongOrNull() ?: badRequest("validation", "to (epoch ms) is required")
             call.respond(withContext(Dispatchers.IO) { s.days.timeline(from, to) })
         }
+
+        route("/analysis") {
+            fun ApplicationCall.analysisParams() = request.queryParameters.let { q ->
+                s.analysis.params(q["from"], q["to"], q["window"], q["sources"], q["minSeverity"], q["days"])
+            }
+            get("/triggers") {
+                val params = withContext(Dispatchers.IO) { call.analysisParams() }
+                call.respond(withContext(Dispatchers.IO) { s.analysis.triggers(params) })
+            }
+            get("/triggers/{key}") {
+                val params = withContext(Dispatchers.IO) { call.analysisParams() }
+                call.respond(withContext(Dispatchers.IO) { s.analysis.trigger(call.parameters["key"]!!, params) })
+            }
+            get("/days") {
+                val outcome = when (call.request.queryParameters["outcome"] ?: "reaction") {
+                    "reaction" -> DayOutcome.REACTION
+                    "energy" -> DayOutcome.ENERGY
+                    else -> badRequest("validation", "outcome must be reaction or energy")
+                }
+                val params = withContext(Dispatchers.IO) { call.analysisParams() }
+                call.respond(withContext(Dispatchers.IO) { s.analysis.days(params, outcome) })
+            }
+            get("/correlations") {
+                val params = withContext(Dispatchers.IO) { call.analysisParams() }
+                call.respond(withContext(Dispatchers.IO) { s.analysis.correlations(params) })
+            }
+            get("/foods") { call.respond(withContext(Dispatchers.IO) { s.analysis.foods() }) }
+        }
+        get("/overview") { call.respond(withContext(Dispatchers.IO) { s.analysis.overview() }) }
 
         get("/catalog") { call.respond(withContext(Dispatchers.IO) { s.entries.catalog() }) }
         crud(s.entries, "/containers", Tables.containers, s.entries::createContainer, s.entries::updateContainer)

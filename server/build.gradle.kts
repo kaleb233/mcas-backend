@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.flyway.core)
     implementation(libs.password4j)
     implementation(libs.logback.classic)
+    implementation(libs.commons.math3)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)

@@ -1,6 +1,12 @@
 package com.mcas.server.typegen
 
 import com.mcas.server.api.BackupDto
+import com.mcas.server.api.CorrelationReportDto
+import com.mcas.server.api.DayReportDto
+import com.mcas.server.api.FoodStatsDto
+import com.mcas.server.api.OverviewDto
+import com.mcas.server.api.TriggerDetailDto
+import com.mcas.server.api.TriggerReportDto
 import com.mcas.server.api.CatalogDto
 import com.mcas.server.api.ChangeLogDto
 import com.mcas.server.api.ContainerInput
@@ -41,7 +47,8 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     DrinkInput.serializer(), MealInput.serializer(), MedicationEntryInput.serializer(), DayTagInput.serializer(),
     NightEntryInput.serializer(), ChangeLogDto.serializer(), BackupDto.serializer(), ImportReportDto.serializer(),
     SymptomDefInput.serializer(), SymptomEntryInput.serializer(), EpisodeInput.serializer(), EpisodeSummaryDto.serializer(),
-    TimelineDto.serializer(),
+    TimelineDto.serializer(), TriggerReportDto.serializer(), TriggerDetailDto.serializer(), DayReportDto.serializer(),
+    CorrelationReportDto.serializer(), FoodStatsDto.serializer(), OverviewDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

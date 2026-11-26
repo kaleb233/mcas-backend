@@ -428,3 +428,203 @@ export interface TimelineDto {
   dailyLogs: DailyLogDto[];
   shiftedNightIds: string[];
 }
+
+export interface TriggerReportDto {
+  from: string;
+  to: string;
+  days: number;
+  observedDays: number;
+  window: string;
+  sources: string[];
+  minSeverity: number;
+  reactions: number;
+  approximateReactions: number;
+  tested: number;
+  threshold: number | null;
+  shifts: number;
+  chanceWatch: number;
+  blocks: AnalysisBlockDto[];
+  candidates: TriggerCandidateDto[];
+}
+
+export interface AnalysisBlockDto {
+  from: string;
+  to: string;
+  reason: string;
+  refId: string | null;
+}
+
+export interface TriggerCandidateDto {
+  key: string;
+  kind: string;
+  refId: string;
+  exposures: number;
+  n: number;
+  notAssessable: number;
+  observed: number;
+  expected: number;
+  ratio: number | null;
+  ratioLow: number | null;
+  ratioHigh: number | null;
+  z: number;
+  category: string;
+  excessRiskUpper: number | null;
+  latency: LatencyBinDto[];
+  sameMeal: CoExposureDto[];
+  before: CoExposureDto[];
+  without: WithoutDto | null;
+  severe: boolean;
+  masked: number;
+  lastSeen: string | null;
+  medianLatencyMin: number | null;
+}
+
+export interface LatencyBinDto {
+  window: string;
+  n: number;
+  observed: number;
+  expected: number;
+}
+
+export interface CoExposureDto {
+  key: string;
+  count: number;
+  share: number;
+}
+
+export interface WithoutDto {
+  key: string;
+  n: number;
+  observed: number;
+  expected: number;
+  ratio: number | null;
+}
+
+export interface TriggerDetailDto {
+  candidate: TriggerCandidateDto;
+  window: string;
+  threshold: number | null;
+  occurrences: TriggerOccurrenceDto[];
+}
+
+export interface TriggerOccurrenceDto {
+  time: number;
+  date: string;
+  mealId: string | null;
+  dayTagId: string | null;
+  foodIds: string[];
+  status: string;
+  recent: boolean;
+  expected: number | null;
+  reactionStart: number | null;
+  reactionDate: string | null;
+  delayMin: number | null;
+  severity: number | null;
+  grade: number | null;
+  organSystems: string[];
+  approximate: boolean;
+  episodeId: string | null;
+}
+
+export interface DayReportDto {
+  from: string;
+  to: string;
+  outcome: string;
+  sources: string[];
+  minSeverity: number;
+  days: number;
+  badDays: number;
+  tested: number;
+  threshold: number | null;
+  shifts: number;
+  chanceWatch: number;
+  features: DayFeatureDto[];
+}
+
+export interface DayFeatureDto {
+  key: string;
+  kind: string;
+  refId: string;
+  lag: number;
+  n: number;
+  notAssessable: number;
+  observed: number;
+  expected: number;
+  ratio: number | null;
+  ratioLow: number | null;
+  ratioHigh: number | null;
+  z: number;
+  category: string;
+  excessRiskUpper: number | null;
+}
+
+export interface CorrelationReportDto {
+  from: string;
+  to: string;
+  series: string[];
+  outcomes: string[];
+  pairs: CorrelationDto[];
+}
+
+export interface CorrelationDto {
+  x: string;
+  y: string;
+  lag: number;
+  n: number;
+  nEff: number;
+  rho: number;
+  low: number;
+  high: number;
+  robust: boolean;
+}
+
+export interface FoodStatsDto {
+  from: string;
+  to: string;
+  window: string;
+  foods: FoodStatDto[];
+}
+
+export interface FoodStatDto {
+  foodId: string;
+  eaten: number;
+  lastEaten: string | null;
+  n: number;
+  observed: number;
+  expected: number;
+  ratio: number | null;
+  category: string;
+  severe: boolean;
+}
+
+export interface OverviewDto {
+  today: string;
+  kpis: KpiDto[];
+  sparkDates: string[];
+  spark: Record<string, (number | null)[]>;
+  recentReactions: RecentReactionDto[];
+  hints: TriggerCandidateDto[];
+  hintsFrom: string | null;
+  hintsTo: string | null;
+  hintsTested: number;
+  hasData: boolean;
+}
+
+export interface KpiDto {
+  key: string;
+  aggregate: string;
+  last7: number | null;
+  previous7: number | null;
+  last30: number | null;
+}
+
+export interface RecentReactionDto {
+  start: number;
+  date: string;
+  episodeId: string | null;
+  grade: number | null;
+  maxSeverity: number;
+  organSystems: string[];
+  approximate: boolean;
+  events: number;
+}
