@@ -89,7 +89,39 @@ test('onboarding, import, journal, table, trends and catalogs', async ({ page })
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('row', { name: /Tomate/ })).toContainText('meiden');
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('row', { name: /Tomate/ })).toContainText('verdächtig');
   await shot(page, '06-foods');
+
+  await page.getByRole('link', { name: 'Analyse', exact: true }).click();
+  await expect(page.getByText(/Reaktionen · \d+ beobachtete Tage/)).toBeVisible({ timeout: 30_000 });
+  const tomato = page.locator('.mcas-card', { has: page.getByRole('heading', { name: 'Tomate', exact: true }) });
+  await expect(tomato.getByText('verdächtig')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Lachs/ }).first()).toContainText('mit Arzt besprechen');
+  await page.waitForTimeout(300);
+  await shot(page, '09-analysis');
+  await tomato.getByRole('button', { name: 'Alle Vorkommen' }).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByText('bewertet').first()).toBeVisible();
+  await expect(drawer.getByText(/Reaktion nach/).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await shot(page, '09b-analysis-occurrences');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Gute & schlechte Tage' }).click();
+  await expect(page.getByText('Stress', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await shot(page, '10-analysis-days');
+
+  await page.getByRole('tab', { name: 'Zusammenhänge' }).click();
+  await expect(page.getByRole('heading', { name: 'Stärkste Zusammenhänge' })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await shot(page, '11-analysis-correlations');
+
+  await page.getByRole('link', { name: 'Übersicht', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Hinweise der Analyse' })).toBeVisible();
+  await expect(page.getByText('Tomate', { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(300);
+  await shot(page, '12-overview');
 
   await page.goto('/settings?tab=appearance');
   await page.getByText('Dunkel').click();

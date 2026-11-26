@@ -17,11 +17,15 @@ import {
 import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useSaveCatalogItem } from '../../api/hooks';
-import type { FoodDto } from '../../api/types.gen';
+import { useCatalog, useFoodStats, useSaveCatalogItem } from '../../api/hooks';
+import type { FoodDto, FoodStatDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
+import { currentLocale } from '../../i18n';
+import { formatPercent } from '../../lib/analysis';
 import { TOLERANCE_COLORS } from '../../lib/colors';
+import { formatDateShort } from '../../lib/dates';
 import { useModalItem } from '../../lib/useModalItem';
+import { EvidenceBadge, SevereBadge } from '../analysis/parts';
 import { CatalogActions, runSave } from './CatalogShared';
 
 const CATEGORIES = ['MEAT', 'FISH', 'DAIRY', 'GRAIN', 'VEGETABLE', 'FRUIT', 'SWEET', 'OTHER'] as const;
@@ -30,6 +34,9 @@ const TOLERANCES = ['UNKNOWN', 'SAFE', 'DOSE_DEPENDENT', 'AVOID', 'TESTING'] as 
 export function FoodsPage() {
   const { t } = useTranslation();
   const catalog = useCatalog();
+  const stats = useFoodStats();
+  const locale = currentLocale();
+  const statsByFood = useMemo(() => new Map((stats.data?.foods ?? []).map((stat) => [stat.foodId, stat])), [stats.data]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
@@ -79,7 +86,16 @@ export function FoodsPage() {
             {t('foods.count', { count: foods.length })}
           </Text>
         </Group>
-        <Table.ScrollContainer minWidth={720}>
+        {stats.data && (
+          <Text size="xs" c="dimmed" mb="xs">
+            {t('foods.statsHint', {
+              from: formatDateShort(stats.data.from, locale),
+              to: formatDateShort(stats.data.to, locale),
+              window: stats.data.window.replace('-', '–'),
+            })}
+          </Text>
+        )}
+        <Table.ScrollContainer minWidth={980}>
           <Table highlightOnHover verticalSpacing="xs">
             <Table.Thead>
               <Table.Tr>
@@ -88,6 +104,10 @@ export function FoodsPage() {
                 <Table.Th>{t('foods.histamineLevel')}</Table.Th>
                 <Table.Th>{t('foods.flags')}</Table.Th>
                 <Table.Th>{t('foods.tolerance')}</Table.Th>
+                <Table.Th ta="right">{t('foods.eaten')}</Table.Th>
+                <Table.Th>{t('foods.lastEaten')}</Table.Th>
+                <Table.Th>{t('foods.afterwards')}</Table.Th>
+                <Table.Th>{t('foods.evidence')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -116,6 +136,7 @@ export function FoodsPage() {
                       {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
                     </Badge>
                   </Table.Td>
+                  <FoodStatCells stat={statsByFood.get(food.id)} locale={locale} />
                 </Table.Tr>
               ))}
             </Table.Tbody>
@@ -125,6 +146,48 @@ export function FoodsPage() {
       <Modal opened={editing.opened} onClose={editing.close} onExitTransitionEnd={editing.onExitTransitionEnd} title={<Text fw={700}>{t('foods.title')}</Text>} size="lg">
         {editing.item !== null && <FoodForm food={editing.item === 'new' ? undefined : editing.item} onClose={editing.close} />}
       </Modal>
+    </>
+  );
+}
+
+function FoodStatCells({ stat, locale }: { stat?: FoodStatDto; locale: string }) {
+  const { t } = useTranslation();
+  if (!stat) {
+    return (
+      <>
+        <Table.Td ta="right">0</Table.Td>
+        <Table.Td>–</Table.Td>
+        <Table.Td>–</Table.Td>
+        <Table.Td miw={160} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Table.Td ta="right" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {stat.eaten}
+      </Table.Td>
+      <Table.Td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{stat.lastEaten ? formatDateShort(stat.lastEaten, locale) : '–'}</Table.Td>
+      <Table.Td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+        {stat.n > 0 ? (
+          <>
+            <Text size="sm">
+              {stat.observed}/{stat.n} · {formatPercent(stat.observed / stat.n, locale)}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {t('analysis.expected', { value: formatPercent(stat.expected / stat.n, locale) })}
+            </Text>
+          </>
+        ) : (
+          '–'
+        )}
+      </Table.Td>
+      <Table.Td miw={160}>
+        <Stack gap={4} align="flex-start">
+          {stat.n > 0 || stat.category === 'NOT_ASSESSABLE' ? <EvidenceBadge category={stat.category} size="xs" /> : null}
+          {stat.severe && <SevereBadge />}
+        </Stack>
+      </Table.Td>
     </>
   );
 }
