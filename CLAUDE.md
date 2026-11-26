@@ -22,15 +22,18 @@ server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
 ├── config/AppConfig.kt   Umgebungsvariablen (MCAS_*, TZ, PUID/PGID nur im Entrypoint)
 ├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool), Tables (Registry), RowStore (Writes + change_log),
-│                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), SettingsStore, Jdbc-Helfer
+│                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), Seeds (Symptom-Katalog),
+│                         SettingsStore, Jdbc-Helfer
+├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h)
 ├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (Import heute, Sync in Phase 3)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
-├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht), EntryService (CRUD, Kataloge, PATCH)
+├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
+│                         EntryService (CRUD, Kataloge, PATCH)
 ├── auth/AuthService      Setup/Login/Sessions/Rate-Limit
 ├── backup/               BackupService (VACUUM INTO, Aufbewahrung, Restore), BackupScheduler
 ├── web/                  Plugins (Security-Header, CSRF, authenticated{}), Routes (/api), WebRoutes (SPA)
 └── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts
-server/src/main/resources/db/migration/V1__core.sql
+server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -38,8 +41,14 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 ## Datenmodell & Regeln (wichtig!)
 
 - Spiegeltabellen = Room-Schema v1 der App, **gleiche Tabellen- und Spaltennamen (camelCase)**, plus `rev`, `deleted`, `updatedBy`, `origin`.
-  Server-Erweiterungen: food_items (isActive, histamineLevel, isLiberator, isDaoBlocker, tolerance, notes), tags.isActive,
-  meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients).
+  Server-Erweiterungen: food_items (isActive, histamineLevel, isLiberator, isDaoBlocker, tolerance, notes), tags (isActive,
+  symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
+- Server-eigene Tabellen (V2, gleiche Konventionen, sync-fähig): `symptom_defs`, `symptom_entries`, `episodes`.
+  Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen).
+- `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
+  `Tables.app`** – sonst tombstonet ein Ersetzen-Import die Server-Tabellen. Gesamtexport/Backup nutzen `Tables.all`.
+- Symptom-Seeds: ID = UUIDv5(Namespace `4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f`, `"symptom:<seedKey>"`), `name = null` →
+  lokalisierter Name (`symptoms.<seedKey>` in i18n). Eingefügt nur, wenn die ID fehlt (auch nicht als Tombstone).
 - **Nie hart löschen** – immer `RowStore.tombstone`. Kataloge: archivieren (`isActive=false`); Löschen nur wenn unbenutzt.
 - **Jeder Schreibzugriff über `RowStore.put`** innerhalb `db.write { }` → schreibt `change_log` (dessen Key = neue `rev`).
 - `daily_logs`: ID ist **immer** `Ids.dailyLogId(date)` (UUIDv5, Namespace `9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34` – die App muss denselben nutzen).
@@ -48,6 +57,17 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Web-PUT/DELETE brauchen `baseRev` → 409 `stale` bei Abweichung. DailyLog wird feldweise per PATCH geändert.
 - Import-Abgleich: Basis = `import_base` (letzter Handy-Stand je Zeile); nur Spalten der Quelle werden verglichen.
 - Neue Migration = neue Datei `V<n>__name.sql`; bestehende nie ändern. Tabellen-Umbau nur als Java-Migration ohne Transaktion.
+
+## Reaktionen (Basis der Analyse)
+
+- Ereignisse: Symptom-Einträge ab Schwere 2 (`timestamp` = Beginn, nicht Erfassung), Episoden-Beginn und SYMPTOM-Tags,
+  die live erfasst wurden (|timestamp − createdAt| ≤ 2 min, gelten als „Zeit ungefähr“). Nachgetragene SYMPTOM-Tags
+  zählen nur auf Tagesebene.
+- Cluster (`Reactions.cluster`): Episoden schlucken Ereignisse von 1 h vor Beginn bis 2 h nach Ende (offen = 6 h);
+  sonst gehört ein Ereignis zur laufenden Reaktion, wenn es ≤ 2 h nach dem vorherigen kommt, max. 6 h ab Beginn.
+- Symptomlast eines Tages = Σ über Organsysteme der Max-Schwere. Ein SYMPTOM-Tag zählt als Schwere 2 im Organsystem
+  seines `symptomDefId`, ohne Zuordnung unter OTHER.
+- Nacht-Normalisierung nur in Lese-Sichten: Aufwach-Zeit 22–26 h vor `createdAt` → +24 h (Alt-Bug der App).
 
 ## Konventionen
 
@@ -70,7 +90,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 0 – Fundament (Container, Auth, Backups, CI)
 - [x] Phase 1 – Import/Export mit 3-Wege-Abgleich, Tagebuch, Tabelle, Trends, Kataloge
 - [ ] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup → Feedback
-- [ ] Phase 2 – Symptome/Episoden (sync-fähig entwerfen!), Trigger-Analyse, gute/schlechte Tage, Korrelationen
+- [x] Phase 2a – Symptome & Reaktionen (Katalog mit Seeds, Episoden, Vorgeschichte, Notfall-Labor-Checkliste)
+- [ ] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
 - [ ] Phase 3a – App-Härtung (eigenes App-Release: Schema-Export, v5-IDs, Archiv statt Löschen, kein REPLACE)
 - [ ] Phase 3b – Sync (Regeln in `docs/sync-protocol.md` sind verbindlich), Swagger/OpenAPI-Doku
 - [ ] Phase 4 – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis

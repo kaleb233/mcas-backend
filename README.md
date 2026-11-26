@@ -6,22 +6,26 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–1)
+## Was es heute kann (Phase 0–2a)
 
-- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Symptom-Tags), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags und Nacht-Einträgen – auch per Tastatur (`1`–`5`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
-- **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar
-- **Trends** – Energie, Symptom-Tags, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
+- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen und Reaktionen – auch per Tastatur (`1`–`7`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
+- **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
+- **Reaktionen** – Schübe mit Beginn/Ende und Grad 1–4, **Vorgeschichte** der 24/48/72 Stunden davor (Mahlzeiten mit Histamin-/Liberator-/Reste-Markierung, Tags, Medikamente, Schlaf) mit Verdachts-Auslösern per Klick und ab Grad 3 die **Notfall-Labor-Checkliste** (Tryptase-Zeitfenster, Basiswert, Urin)
+- **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
+- **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
 - **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern)
 - **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: Symptome & Reaktionen, Trigger-Analyse, Austest-Protokolle, Sync mit der App, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: Trigger-Analyse, Übersicht, Austest-Protokolle, Sync mit der App, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
 
-| Tabelle | Trends |
+| Reaktionen | Trends |
 |---|---|
-| ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
+| ![Reaktionen](docs/screenshots/reactions.png) | ![Trends](docs/screenshots/trends.png) |
+| **Tabelle** | **Dunkel** |
+| ![Tabelle](docs/screenshots/table.png) | ![Tagebuch dunkel](docs/screenshots/journal-dark.png) |
 
 ## Installation
 
@@ -114,7 +118,7 @@ Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Geplantes 
 
 - [x] **Phase 0** – Fundament: Container, Login, Backups, CI mit Multi-Arch-Image
 - [x] **Phase 1** – Daten rein & sehen: Import/Export, Tagebuch, Tabelle, Trends, Kataloge
-- [ ] **Phase 2** – Analyse-Kern: Symptome & Reaktionen, Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen
+- [ ] **Phase 2** – Analyse-Kern: ~~Symptome & Reaktionen~~ (fertig), Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen, Übersicht
 - [ ] **Phase 3** – App-Härtung + Sync mit der Android-App (Koppeln per QR-Code)
 - [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
