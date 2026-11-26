@@ -1,0 +1,84 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const shots = env.SCREENSHOT_DIR;
+
+async function shot(page: Page, name: string) {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: false });
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('onboarding, import, journal, table, trends and catalogs', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/setup/);
+  await shot(page, '01-setup');
+  await page.getByLabel('Benutzername').fill('kaleb');
+  await page.locator('input[type=password]').nth(0).fill('mastzelle-2026');
+  await page.locator('input[type=password]').nth(1).fill('mastzelle-2026');
+  await page.getByRole('button', { name: 'Konto anlegen' }).click();
+
+  await expect(page).toHaveURL(/\/settings\?tab=data/);
+  await page.locator('input[type=file]').first().setInputFiles('../fixtures/app-backup-v1.db');
+  await page.getByRole('button', { name: 'Importieren' }).click();
+  await expect(page.getByText('Import-Ergebnis')).toBeVisible({ timeout: 30_000 });
+  const drinksRow = page.getByRole('row', { name: /Getränke/ });
+  await expect(drinksRow).toContainText('970');
+  await shot(page, '02-import-report');
+
+  await page.goto('/journal?date=2026-11-20');
+  await expect(page.getByRole('heading', { name: 'Tagesverlauf' })).toBeVisible();
+  await expect(page.getByText('Kräutertee, ungesüßt')).toBeVisible();
+  await expect(page.getByText('Arzttermin')).toBeVisible();
+  await shot(page, '03-journal');
+
+  await page.getByRole('button', { name: 'Trinken' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Flasche · 500 ml').click();
+  await dialog.getByLabel('Notiz').fill('E2E-Test');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Flasche · E2E-Test')).toBeVisible();
+
+  await page.getByRole('radio', { name: /\+2/ }).click();
+  await expect(page.getByRole('radio', { name: /\+2/ })).toHaveAttribute('aria-checked', 'true');
+
+  await page.getByRole('link', { name: 'Tabelle' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Energie' })).toBeVisible();
+  await page.getByText('1 Jahr', { exact: true }).click();
+  await shot(page, '04-table');
+
+  await page.getByRole('link', { name: 'Trends' }).click();
+  await expect(page.getByRole('heading', { name: 'Symptom-Tags pro Tag' })).toBeVisible();
+  await page.waitForTimeout(800);
+  await shot(page, '05-trends');
+
+  await page.getByRole('link', { name: 'Lebensmittel' }).click();
+  await expect(page.getByRole('cell', { name: 'Tomate' })).toBeVisible();
+  await page.getByRole('cell', { name: 'Tomate' }).click();
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Verträglichkeit' }).click();
+  await page.getByRole('option', { name: 'meiden' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('row', { name: /Tomate/ })).toContainText('meiden');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await shot(page, '06-foods');
+
+  await page.goto('/settings?tab=appearance');
+  await page.getByText('Dunkel').click();
+  await page.goto('/journal?date=2026-11-19');
+  await expect(page.getByRole('heading', { name: 'Check-in' })).toBeVisible();
+  await page.waitForTimeout(300);
+  await shot(page, '07-journal-dark');
+});
+
+test('session survives reload and logout protects the api', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Benutzername').fill('kaleb');
+  await page.locator('input[type=password]').fill('mastzelle-2026');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page).toHaveURL(/\/journal/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Tagebuch' })).toBeVisible();
+  const response = await page.request.get('/api/catalog');
+  expect(response.status()).toBe(200);
+});

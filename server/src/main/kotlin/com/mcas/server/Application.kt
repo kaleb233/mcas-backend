@@ -1,0 +1,138 @@
+package com.mcas.server
+
+import com.mcas.server.api.ApiException
+import com.mcas.server.api.DayService
+import com.mcas.server.api.EntryService
+import com.mcas.server.api.ErrorDto
+import com.mcas.server.auth.AuthService
+import com.mcas.server.backup.BackupScheduler
+import com.mcas.server.backup.BackupService
+import com.mcas.server.config.AppConfig
+import com.mcas.server.db.Database
+import com.mcas.server.db.RowStore
+import com.mcas.server.db.SettingsStore
+import com.mcas.server.db.ValueException
+import com.mcas.server.importexport.ExportService
+import com.mcas.server.importexport.ImportService
+import com.mcas.server.web.CsrfProtection
+import com.mcas.server.web.SecurityHeaders
+import com.mcas.server.web.apiRoutes
+import com.mcas.server.web.publicRoutes
+import com.mcas.server.web.webRoutes
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.plugins.compression.Compression
+import io.ktor.server.plugins.compression.gzip
+import io.ktor.server.plugins.compression.matchContentType
+import io.ktor.server.plugins.compression.minimumSize
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.path
+import io.ktor.server.response.respond
+import io.ktor.server.routing.routing
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
+import org.slf4j.event.Level
+import java.nio.file.Files
+
+@OptIn(ExperimentalSerializationApi::class)
+val AppJson = Json {
+    encodeDefaults = true
+    explicitNulls = true
+    ignoreUnknownKeys = true
+}
+
+/** Wires all services; one instance per running server (tests create their own). */
+class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMillis) {
+    val db = Database(config.dbFile)
+    val store = RowStore(clock)
+    val auth = AuthService(db, clock)
+    val backups = BackupService(db, config.backupDir, config.zone, clock)
+    val imports = ImportService(db, store, backups)
+    val exports = ExportService(db, store, config.tmpDir, config.version)
+    val days = DayService(db, store)
+    val entries = EntryService(db, store)
+
+    fun start(): Services {
+        db.start()
+        db.write { SettingsStore.ensureEpoch(it) }
+        config.tmpDir.toFile().deleteRecursively()
+        Files.createDirectories(config.tmpDir)
+        return this
+    }
+
+    fun close() = db.close()
+}
+
+fun main() {
+    val log = LoggerFactory.getLogger("com.mcas.server")
+    val config = AppConfig.fromEnv()
+    log.info("MCAS Tracker Server {} starting (data: {}, web: {}, zone: {})", config.version, config.dataDir, config.webDir, config.zone)
+    val services = Services(config).start()
+    val server = embeddedServer(Netty, port = config.port, host = config.host) {
+        mcasModule(services, startScheduler = true)
+    }
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            server.stop(1_000, 5_000)
+            services.close()
+        },
+    )
+    server.start(wait = true)
+}
+
+fun Application.mcasModule(services: Services, startScheduler: Boolean = false) {
+    val log = LoggerFactory.getLogger("com.mcas.server.http")
+    val config = services.config
+
+    install(ContentNegotiation) { json(AppJson) }
+    install(Compression) {
+        gzip {
+            minimumSize(1024)
+            matchContentType(ContentType.Application.Json, ContentType.Text.Any, ContentType.Application.JavaScript)
+        }
+    }
+    install(CallLogging) {
+        level = Level.INFO
+        filter { it.request.path().startsWith("/api/") }
+    }
+    if (config.trustProxy) install(XForwardedHeaders)
+    install(StatusPages) {
+        exception<ApiException> { call, e ->
+            call.respond(e.status, ErrorDto(e.code, e.message, e.details))
+        }
+        exception<ValueException> { call, e ->
+            call.respond(HttpStatusCode.BadRequest, ErrorDto("validation", e.message))
+        }
+        exception<BadRequestException> { call, e ->
+            val cause = generateSequence<Throwable>(e) { it.cause }.firstOrNull { it is SerializationException }
+            call.respond(HttpStatusCode.BadRequest, ErrorDto("bad_request", cause?.message ?: e.message))
+        }
+        exception<Throwable> { call, e ->
+            log.error("Unhandled error on {}", call.request.path(), e)
+            call.respond(HttpStatusCode.InternalServerError, ErrorDto("internal", "internal server error"))
+        }
+    }
+    install(SecurityHeaders)
+    install(CsrfProtection)
+
+    routing {
+        publicRoutes(services)
+        apiRoutes(services)
+        webRoutes(config.webDir)
+    }
+
+    if (startScheduler && config.autoBackups) {
+        BackupScheduler(services.backups, config.backupTime, config.zone).start(this)
+    }
+}

@@ -1,0 +1,460 @@
+package com.mcas.server.api
+
+import com.mcas.server.db.Stored
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+// ---- Catalogs ----------------------------------------------------------------------------
+
+@Serializable
+data class ContainerDto(
+    val id: String,
+    val name: String,
+    val volumeMl: Int,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class FoodDto(
+    val id: String,
+    val name: String,
+    val category: String,
+    val isProteinRich: Boolean,
+    val isHistamineRich: Boolean,
+    val isActive: Boolean,
+    val histamineLevel: Int?,
+    val isLiberator: Boolean,
+    val isDaoBlocker: Boolean,
+    val tolerance: String,
+    val notes: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class TagDto(
+    val id: String,
+    val name: String,
+    val category: String,
+    val color: String?,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class MedicationDefDto(
+    val id: String,
+    val name: String,
+    val unit: String,
+    val defaultDose: Double?,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val kind: String?,
+    val asNeeded: Boolean,
+    val brand: String?,
+    val excipients: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class CatalogDto(
+    val containers: List<ContainerDto>,
+    val foods: List<FoodDto>,
+    val tags: List<TagDto>,
+    val medications: List<MedicationDefDto>,
+)
+
+@Serializable
+data class ContainerInput(
+    val name: String,
+    val volumeMl: Int,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class FoodInput(
+    val name: String,
+    val category: String = "OTHER",
+    val isProteinRich: Boolean = false,
+    val isHistamineRich: Boolean = false,
+    val isActive: Boolean = true,
+    val histamineLevel: Int? = null,
+    val isLiberator: Boolean = false,
+    val isDaoBlocker: Boolean = false,
+    val tolerance: String = "UNKNOWN",
+    val notes: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class TagInput(
+    val name: String,
+    val category: String = "OTHER",
+    val color: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class MedicationDefInput(
+    val name: String,
+    val unit: String = "mg",
+    val defaultDose: Double? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val kind: String? = null,
+    val asNeeded: Boolean = false,
+    val brand: String? = null,
+    val excipients: String? = null,
+    val baseRev: Long? = null,
+)
+
+// ---- Entries -----------------------------------------------------------------------------
+
+@Serializable
+data class DrinkDto(
+    val id: String,
+    val date: String,
+    val timestamp: Long,
+    val containerId: String?,
+    val volumeMl: Int,
+    val isNight: Boolean,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class MealDto(
+    val id: String,
+    val date: String,
+    val timestamp: Long,
+    val size: String,
+    val preparation: String?,
+    val comment: String?,
+    val foodIds: List<String>,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class MedicationEntryDto(
+    val id: String,
+    val date: String,
+    val timestamp: Long,
+    val medicationDefId: String,
+    val dose: Double?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class DayTagDto(
+    val id: String,
+    val date: String,
+    val tagId: String,
+    val timestamp: Long?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class NightEntryDto(
+    val id: String,
+    val date: String,
+    val wakeTime: Long,
+    val drinkVolumeMl: Int?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class DailyLogDto(
+    val id: String,
+    val date: String,
+    val weightMorningKg: Double?,
+    val weightEveningKg: Double?,
+    val energyLevel: Int?,
+    val sleepStartTime: Long?,
+    val firstDrinkTime: Long?,
+    val urinVolumeMl: Int?,
+    val urinSG: Double?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class DrinkInput(
+    val date: String,
+    val timestamp: Long,
+    val containerId: String? = null,
+    val volumeMl: Int,
+    val isNight: Boolean = false,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class MealInput(
+    val date: String,
+    val timestamp: Long,
+    val size: String = "LARGE",
+    val preparation: String? = null,
+    val comment: String? = null,
+    val foodIds: List<String> = emptyList(),
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class MedicationEntryInput(
+    val date: String,
+    val timestamp: Long,
+    val medicationDefId: String,
+    val dose: Double? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class DayTagInput(
+    val date: String,
+    val tagId: String,
+    val timestamp: Long? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class NightEntryInput(
+    val date: String,
+    val wakeTime: Long,
+    val drinkVolumeMl: Int? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+// ---- Days --------------------------------------------------------------------------------
+
+@Serializable
+data class DayDetailDto(
+    val date: String,
+    val dailyLog: DailyLogDto?,
+    val drinks: List<DrinkDto>,
+    val meals: List<MealDto>,
+    val medications: List<MedicationEntryDto>,
+    val dayTags: List<DayTagDto>,
+    val nightEntries: List<NightEntryDto>,
+)
+
+@Serializable
+data class DayMedicationDto(
+    val medicationDefId: String,
+    val dose: Double?,
+)
+
+@Serializable
+data class DaySummaryDto(
+    val date: String,
+    val dailyLog: DailyLogDto?,
+    /** Drinks logged as day drinks. */
+    val fluidDayMl: Int,
+    /** Night drinks: drinks flagged isNight plus drink volumes of night wake entries. */
+    val fluidNightMl: Int,
+    val mealCount: Int,
+    val foodIds: List<String>,
+    val medications: List<DayMedicationDto>,
+    val tagIds: List<String>,
+    val nightWakeCount: Int,
+)
+
+// ---- History, info, auth -----------------------------------------------------------------
+
+@Serializable
+data class ChangeLogDto(
+    val rev: Long,
+    val op: String,
+    val source: String,
+    val at: Long,
+    val snapshot: JsonObject,
+)
+
+@Serializable
+data class InfoDto(
+    val name: String,
+    val version: String,
+    val schemaVersion: String,
+    val timeZone: String,
+    val needsSetup: Boolean,
+    val serverTime: Long,
+)
+
+@Serializable
+data class CredentialsInput(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class PasswordChangeInput(
+    val currentPassword: String,
+    val newPassword: String,
+)
+
+@Serializable
+data class UserDto(
+    val id: String,
+    val username: String,
+)
+
+// ---- Backups, import ---------------------------------------------------------------------
+
+@Serializable
+data class BackupDto(
+    val name: String,
+    val kind: String,
+    val sizeBytes: Long,
+    val createdAt: Long,
+)
+
+@Serializable
+data class TableImportStatsDto(
+    val table: String,
+    val inserted: Int,
+    val updated: Int,
+    val unchanged: Int,
+    val deleted: Int,
+    val skipped: Int,
+)
+
+@Serializable
+data class ImportConflictDto(
+    val table: String,
+    val id: String,
+    val kind: String,
+    val fields: List<String>,
+)
+
+@Serializable
+data class ImportReportDto(
+    val format: String,
+    val mode: String,
+    val backupTime: Long,
+    val tables: List<TableImportStatsDto>,
+    val conflicts: List<ImportConflictDto>,
+    val warnings: List<String>,
+    val preImportBackup: String?,
+)
+
+// ---- Mappers -----------------------------------------------------------------------------
+
+private fun Stored.str(key: String) = data[key] as String
+private fun Stored.strOrNull(key: String) = data[key] as String?
+private fun Stored.long(key: String) = (data[key] as Number).toLong()
+private fun Stored.longOrNull(key: String) = (data[key] as Number?)?.toLong()
+private fun Stored.int(key: String) = (data[key] as Number).toInt()
+private fun Stored.intOrNull(key: String) = (data[key] as Number?)?.toInt()
+private fun Stored.doubleOrNull(key: String) = (data[key] as Number?)?.toDouble()
+private fun Stored.bool(key: String) = data[key] as Boolean
+
+fun Stored.toContainerDto() = ContainerDto(
+    id, str("name"), int("volumeMl"), int("sortOrder"), bool("isActive"), rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toFoodDto() = FoodDto(
+    id = id,
+    name = str("name"),
+    category = str("category"),
+    isProteinRich = bool("isProteinRich"),
+    isHistamineRich = bool("isHistamineRich"),
+    isActive = bool("isActive"),
+    histamineLevel = intOrNull("histamineLevel"),
+    isLiberator = bool("isLiberator"),
+    isDaoBlocker = bool("isDaoBlocker"),
+    tolerance = str("tolerance"),
+    notes = strOrNull("notes"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toTagDto() = TagDto(
+    id, str("name"), str("category"), strOrNull("color"), int("sortOrder"), bool("isActive"), rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toMedicationDefDto() = MedicationDefDto(
+    id = id,
+    name = str("name"),
+    unit = str("unit"),
+    defaultDose = doubleOrNull("defaultDose"),
+    sortOrder = int("sortOrder"),
+    isActive = bool("isActive"),
+    kind = strOrNull("kind"),
+    asNeeded = bool("asNeeded"),
+    brand = strOrNull("brand"),
+    excipients = strOrNull("excipients"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toDrinkDto() = DrinkDto(
+    id, str("date"), long("timestamp"), strOrNull("containerId"), int("volumeMl"), bool("isNight"), strOrNull("comment"),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toMealDto() = MealDto(
+    id, str("date"), long("timestamp"), str("size"), strOrNull("preparation"), strOrNull("comment"), foodIds.orEmpty(),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toMedicationEntryDto() = MedicationEntryDto(
+    id, str("date"), long("timestamp"), str("medicationDefId"), doubleOrNull("dose"), strOrNull("comment"),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toDayTagDto() = DayTagDto(
+    id, str("date"), str("tagId"), longOrNull("timestamp"), strOrNull("comment"), rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toNightEntryDto() = NightEntryDto(
+    id, str("date"), long("wakeTime"), intOrNull("drinkVolumeMl"), strOrNull("comment"), rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toDailyLogDto() = DailyLogDto(
+    id = id,
+    date = str("date"),
+    weightMorningKg = doubleOrNull("weightMorningKg"),
+    weightEveningKg = doubleOrNull("weightEveningKg"),
+    energyLevel = intOrNull("energyLevel"),
+    sleepStartTime = longOrNull("sleepStartTime"),
+    firstDrinkTime = longOrNull("firstDrinkTime"),
+    urinVolumeMl = intOrNull("urinVolumeMl"),
+    urinSG = doubleOrNull("urinSG"),
+    comment = strOrNull("comment"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)

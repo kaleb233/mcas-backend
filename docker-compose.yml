@@ -1,0 +1,20 @@
+# MCAS Tracker Server – one container, one volume.
+#   docker compose up -d      → http://<host>:8420
+# The image is private: run `docker login ghcr.io` once (see README).
+services:
+  mcas:
+    image: ghcr.io/kaleb233/mcas-backend:latest
+    # build: .                # alternative: build the image from this repository
+    container_name: mcas-tracker
+    restart: unless-stopped
+    ports:
+      - "8420:8420"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: Europe/Berlin
+      # PUID: "1000"                 # owner of ./data on the host
+      # PGID: "1000"
+      # MCAS_BACKUP_TIME: "03:30"    # nightly backup (local time)
+      # MCAS_TRUST_PROXY: "true"     # behind a reverse proxy that sets X-Forwarded-*
+      # MCAS_SECURE_COOKIES: "true"  # only send the session cookie over HTTPS
