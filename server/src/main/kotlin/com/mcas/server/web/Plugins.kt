@@ -1,0 +1,90 @@
+package com.mcas.server.web
+
+import com.mcas.server.api.ApiException
+import com.mcas.server.api.UserDto
+import com.mcas.server.auth.AuthService
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+import io.ktor.util.AttributeKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+const val CSRF_HEADER = "X-Requested-With"
+const val CSRF_VALUE = "mcas"
+
+private const val CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
+    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+val SecurityHeaders = createApplicationPlugin("SecurityHeaders") {
+    onCall { call ->
+        with(call.response.headers) {
+            append("X-Content-Type-Options", "nosniff")
+            append("X-Frame-Options", "DENY")
+            append("Referrer-Policy", "no-referrer")
+            append("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            append("Content-Security-Policy", CSP)
+        }
+    }
+}
+
+/**
+ * Cookie-authenticated API calls that change state must carry `X-Requested-With: mcas`.
+ * Browsers never send that header cross-site without a CORS preflight, which the server
+ * does not allow, so forged form posts from other sites are rejected.
+ */
+val CsrfProtection = createApplicationPlugin("CsrfProtection") {
+    onCall { call ->
+        val method = call.request.httpMethod
+        if (method == HttpMethod.Get || method == HttpMethod.Head || method == HttpMethod.Options) return@onCall
+        if (!call.request.path().startsWith("/api/")) return@onCall
+        if (call.request.headers[CSRF_HEADER] != CSRF_VALUE) {
+            throw ApiException(HttpStatusCode.Forbidden, "csrf", "missing $CSRF_HEADER header")
+        }
+    }
+}
+
+class SessionUser(val user: UserDto, val token: String)
+
+val SessionUserKey = AttributeKey<SessionUser>("mcasSessionUser")
+
+val ApplicationCall.sessionUser: SessionUser
+    get() = attributes.getOrNull(SessionUserKey) ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+
+class RequireSessionConfig {
+    lateinit var auth: AuthService
+}
+
+private val RequireSession = createRouteScopedPlugin("RequireSession", ::RequireSessionConfig) {
+    val auth = pluginConfig.auth
+    onCall { call ->
+        val token = call.request.cookies[AuthService.COOKIE]
+        val user = withContext(Dispatchers.IO) { auth.authenticate(token) }
+            ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+        call.attributes.put(SessionUserKey, SessionUser(user, token!!))
+    }
+}
+
+private object AuthenticatedSelector : RouteSelector() {
+    override suspend fun evaluate(context: RoutingResolveContext, segmentIndex: Int): RouteSelectorEvaluation =
+        RouteSelectorEvaluation.Transparent
+
+    override fun toString(): String = "(authenticated)"
+}
+
+/** Routes inside require a valid session cookie; the user is available as [sessionUser]. */
+fun Route.authenticated(auth: AuthService, build: Route.() -> Unit): Route {
+    val route = createChild(AuthenticatedSelector)
+    route.install(RequireSession) { this.auth = auth }
+    route.build()
+    return route
+}

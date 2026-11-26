@@ -1,0 +1,103 @@
+package com.mcas.server.typegen
+
+import com.mcas.server.api.BackupDto
+import com.mcas.server.api.CatalogDto
+import com.mcas.server.api.ChangeLogDto
+import com.mcas.server.api.ContainerInput
+import com.mcas.server.api.CredentialsInput
+import com.mcas.server.api.DayDetailDto
+import com.mcas.server.api.DaySummaryDto
+import com.mcas.server.api.DayTagInput
+import com.mcas.server.api.DrinkInput
+import com.mcas.server.api.ErrorDto
+import com.mcas.server.api.FoodInput
+import com.mcas.server.api.ImportReportDto
+import com.mcas.server.api.InfoDto
+import com.mcas.server.api.MealInput
+import com.mcas.server.api.MedicationDefInput
+import com.mcas.server.api.MedicationEntryInput
+import com.mcas.server.api.NightEntryInput
+import com.mcas.server.api.PasswordChangeInput
+import com.mcas.server.api.TagInput
+import com.mcas.server.api.UserDto
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PolymorphicKind
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.SerialKind
+import kotlinx.serialization.descriptors.StructureKind
+
+/** Every DTO the web app talks to; nested DTOs are picked up automatically. */
+val apiTypeRoots: List<KSerializer<*>> = listOf(
+    InfoDto.serializer(), UserDto.serializer(), CredentialsInput.serializer(), PasswordChangeInput.serializer(),
+    ErrorDto.serializer(), CatalogDto.serializer(), DayDetailDto.serializer(), DaySummaryDto.serializer(),
+    ContainerInput.serializer(), FoodInput.serializer(), TagInput.serializer(), MedicationDefInput.serializer(),
+    DrinkInput.serializer(), MealInput.serializer(), MedicationEntryInput.serializer(), DayTagInput.serializer(),
+    NightEntryInput.serializer(), ChangeLogDto.serializer(), BackupDto.serializer(), ImportReportDto.serializer(),
+)
+
+/** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */
+@OptIn(ExperimentalSerializationApi::class)
+object TypeScriptGenerator {
+    fun generate(roots: List<KSerializer<*>> = apiTypeRoots): String {
+        val interfaces = LinkedHashMap<String, String>()
+
+        fun typeName(descriptor: SerialDescriptor): String = descriptor.serialName.removeSuffix("?").substringAfterLast('.')
+
+        fun tsType(descriptor: SerialDescriptor): String {
+            val name = descriptor.serialName.removeSuffix("?")
+            val base = when {
+                name == "kotlinx.serialization.json.JsonObject" -> "Record<string, unknown>"
+                name.startsWith("kotlinx.serialization.json.") -> "unknown"
+                else -> when (descriptor.kind) {
+                    PrimitiveKind.STRING, PrimitiveKind.CHAR -> "string"
+                    PrimitiveKind.BOOLEAN -> "boolean"
+                    PrimitiveKind.INT, PrimitiveKind.LONG, PrimitiveKind.SHORT, PrimitiveKind.BYTE,
+                    PrimitiveKind.FLOAT, PrimitiveKind.DOUBLE -> "number"
+                    StructureKind.LIST -> {
+                        val element = tsType(descriptor.getElementDescriptor(0))
+                        if (element.contains('|')) "($element)[]" else "$element[]"
+                    }
+                    StructureKind.MAP -> "Record<string, ${tsType(descriptor.getElementDescriptor(1))}>"
+                    SerialKind.ENUM -> (0 until descriptor.elementsCount).joinToString(" | ") { "\"${descriptor.getElementName(it)}\"" }
+                    StructureKind.CLASS, StructureKind.OBJECT -> {
+                        declare(descriptor, interfaces, ::tsType, ::typeName)
+                        typeName(descriptor)
+                    }
+                    is PolymorphicKind -> "unknown"
+                    else -> "unknown"
+                }
+            }
+            return if (descriptor.isNullable) "$base | null" else base
+        }
+
+        roots.forEach { tsType(it.descriptor) }
+        return buildString {
+            append("// Generated from the server's Kotlin DTOs (TypeScriptGenerator.kt). Do not edit by hand.\n")
+            append("// Regenerate: UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'\n")
+            interfaces.values.forEach { append('\n').append(it) }
+        }
+    }
+
+    private fun declare(
+        descriptor: SerialDescriptor,
+        interfaces: MutableMap<String, String>,
+        tsType: (SerialDescriptor) -> String,
+        typeName: (SerialDescriptor) -> String,
+    ) {
+        val name = typeName(descriptor)
+        if (name in interfaces) return
+        interfaces[name] = ""
+        val body = buildString {
+            append("export interface ").append(name).append(" {\n")
+            for (i in 0 until descriptor.elementsCount) {
+                val optional = if (descriptor.isElementOptional(i)) "?" else ""
+                append("  ").append(descriptor.getElementName(i)).append(optional).append(": ")
+                    .append(tsType(descriptor.getElementDescriptor(i))).append(";\n")
+            }
+            append("}\n")
+        }
+        interfaces[name] = body
+    }
+}
