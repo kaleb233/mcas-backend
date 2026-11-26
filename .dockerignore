@@ -1,0 +1,14 @@
+.git
+.github
+.gradle
+.idea
+.kotlin
+**/build
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+data
+fixtures
+docs
+*.md
