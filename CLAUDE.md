@@ -104,6 +104,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [ ] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup → Feedback
 - [x] Phase 2a – Symptome & Reaktionen (Katalog mit Seeds, Episoden, Vorgeschichte, Notfall-Labor-Checkliste)
 - [x] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
+- [ ] Phase 2c – KI-Auswertung (optional): beliebiger OpenAI-kompatibler Endpunkt (OpenAI, Anthropic, Gemini, Mistral,
+      OpenRouter oder lokal: Ollama, LM Studio, llama.cpp, vLLM). Analyse erklären, Fragen an die Daten, Freitext-
+      Vorschläge, Entwürfe. Opt-in, datensparsam, KI schreibt nie selbst, rechnet nie selbst – Konzept in `docs/ai.md`
 - [ ] Phase 3 – **Neu (Nutzer, 26.11.2026, noch nicht endgültig):** Die Android-App wird voraussichtlich neu als
       Client dieses Backends geschrieben. Dann entfallen App-Härtung (3a) und Outbox-Sync (3b); stattdessen
       Geräte-Token, OpenAPI-Doku und eine API, die für einen mobilen Client (ggf. mit Offline-Warteschlange) taugt.

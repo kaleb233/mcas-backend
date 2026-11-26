@@ -21,7 +21,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: Austest-Protokolle, neue App als Client dieses Servers, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), Austest-Protokolle, neue App als Client dieses Servers, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
@@ -123,6 +123,7 @@ Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Analyse-Me
 - [x] **Phase 0** – Fundament: Container, Login, Backups, CI mit Multi-Arch-Image
 - [x] **Phase 1** – Daten rein & sehen: Import/Export, Tagebuch, Tabelle, Trends, Kataloge
 - [x] **Phase 2** – Analyse-Kern: Symptome & Reaktionen, Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen, Übersicht
+- [ ] **KI-Auswertung (optional)** – eigenen OpenAI-kompatiblen Endpunkt anbinden, ob großer Anbieter oder lokales Modell (Ollama, LM Studio …): Analyse in Alltagssprache erklären, Fragen an die eigenen Daten, Vorschläge aus Notizen, Entwürfe für Arztbericht und Austests – Konzept in [docs/ai.md](docs/ai.md)
 - [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App)
 - [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
