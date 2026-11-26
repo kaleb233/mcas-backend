@@ -1,0 +1,92 @@
+html,
+body {
+  background: var(--mantine-color-body);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'tnum' 1;
+}
+
+.mcas-card {
+  background: var(--mcas-card);
+  border: 1px solid var(--mcas-outline-variant);
+  border-radius: var(--mantine-radius-lg);
+}
+
+.mcas-muted {
+  color: var(--mcas-on-surface-variant);
+}
+
+.mcas-heatmap-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: var(--mantine-radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  border: 2px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  transition: transform 120ms ease;
+}
+
+.mcas-heatmap-cell:hover {
+  transform: scale(1.06);
+}
+
+.mcas-heatmap-cell[data-today='true'] {
+  border-color: var(--mantine-primary-color-filled);
+}
+
+.mcas-heatmap-cell[data-selected='true'] {
+  outline: 3px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
+
+.mcas-heatmap-cell[data-future='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.mcas-symptom-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d32f2f;
+  box-shadow: 0 0 0 1.5px var(--mcas-card);
+}
+
+.mcas-timeline-item {
+  border-radius: var(--mantine-radius-md);
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.mcas-timeline-item:hover {
+  background: var(--mcas-surface-container);
+}
+
+.mcas-table-cell-editable {
+  cursor: text;
+  border-radius: 6px;
+  padding: 2px 6px;
+  min-height: 24px;
+}
+
+.mcas-table-cell-editable:hover {
+  background: var(--mcas-surface-container-high);
+}
+
+@media print {
+  .mantine-AppShell-navbar,
+  .mantine-AppShell-header {
+    display: none !important;
+  }
+}

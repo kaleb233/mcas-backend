@@ -1,0 +1,212 @@
+import {
+  Badge,
+  Button,
+  Group,
+  Modal,
+  Paper,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
+import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCatalog, useSaveCatalogItem } from '../../api/hooks';
+import type { FoodDto } from '../../api/types.gen';
+import { PageHeader } from '../../components/PageHeader';
+import { TOLERANCE_COLORS } from '../../lib/colors';
+import { useModalItem } from '../../lib/useModalItem';
+import { CatalogActions, runSave } from './CatalogShared';
+
+const CATEGORIES = ['MEAT', 'FISH', 'DAIRY', 'GRAIN', 'VEGETABLE', 'FRUIT', 'SWEET', 'OTHER'] as const;
+const TOLERANCES = ['UNKNOWN', 'SAFE', 'DOSE_DEPENDENT', 'AVOID', 'TESTING'] as const;
+
+export function FoodsPage() {
+  const { t } = useTranslation();
+  const catalog = useCatalog();
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const editing = useModalItem<FoodDto | 'new'>();
+
+  const foods = useMemo(
+    () =>
+      (catalog.data?.foods ?? []).filter(
+        (food) =>
+          (showArchived || food.isActive) &&
+          (!category || food.category === category) &&
+          food.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+    [catalog.data, query, category, showArchived],
+  );
+
+  return (
+    <>
+      <PageHeader
+        title={t('foods.title')}
+        subtitle={t('foods.subtitle')}
+        right={
+          <Button leftSection={<IconPlus size={18} />} onClick={() => editing.open('new')}>
+            {t('common.newItem')}
+          </Button>
+        }
+      />
+      <Paper className="mcas-card" p="md">
+        <Group mb="md" gap="sm" wrap="wrap">
+          <TextInput
+            leftSection={<IconSearch size={16} />}
+            placeholder={t('foods.search')}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            w={240}
+          />
+          <Select
+            placeholder={t('common.category')}
+            data={CATEGORIES.map((value) => ({ value, label: t(`foodCategory.${value}`) }))}
+            value={category}
+            onChange={setCategory}
+            clearable
+            w={200}
+          />
+          <Switch label={t('common.showArchived')} checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} />
+          <Text size="sm" c="dimmed" ml="auto">
+            {t('foods.count', { count: foods.length })}
+          </Text>
+        </Group>
+        <Table.ScrollContainer minWidth={720}>
+          <Table highlightOnHover verticalSpacing="xs">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('common.name')}</Table.Th>
+                <Table.Th>{t('common.category')}</Table.Th>
+                <Table.Th>{t('foods.histamineLevel')}</Table.Th>
+                <Table.Th>{t('foods.flags')}</Table.Th>
+                <Table.Th>{t('foods.tolerance')}</Table.Th>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {foods.map((food) => (
+                <Table.Tr key={food.id} style={{ cursor: 'pointer', opacity: food.isActive ? 1 : 0.55 }} onClick={() => editing.open(food)}>
+                  <Table.Td fw={600}>
+                    {food.name}
+                    {!food.isActive && (
+                      <Badge ml={6} size="xs" variant="outline" color="gray">
+                        {t('common.archived')}
+                      </Badge>
+                    )}
+                  </Table.Td>
+                  <Table.Td>{t(`foodCategory.${food.category}`, { defaultValue: food.category })}</Table.Td>
+                  <Table.Td>{food.histamineLevel ?? '–'}</Table.Td>
+                  <Table.Td>
+                    <Group gap={4}>
+                      {food.isHistamineRich && <Badge size="xs" color="red" variant="light">{t('foods.histamineRich')}</Badge>}
+                      {food.isLiberator && <Badge size="xs" color="orange" variant="light">{t('foods.liberator')}</Badge>}
+                      {food.isDaoBlocker && <Badge size="xs" color="grape" variant="light">{t('foods.daoBlocker')}</Badge>}
+                      {food.isProteinRich && <Badge size="xs" color="blue" variant="light">{t('foods.proteinRich')}</Badge>}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td>
+                    <Badge color={TOLERANCE_COLORS[food.tolerance] ?? 'gray'} variant="light">
+                      {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
+                    </Badge>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      </Paper>
+      <Modal opened={editing.opened} onClose={editing.close} onExitTransitionEnd={editing.onExitTransitionEnd} title={<Text fw={700}>{t('foods.title')}</Text>} size="lg">
+        {editing.item !== null && <FoodForm food={editing.item === 'new' ? undefined : editing.item} onClose={editing.close} />}
+      </Modal>
+    </>
+  );
+}
+
+function FoodForm({ food, onClose }: { food?: FoodDto; onClose: () => void }) {
+  const { t } = useTranslation();
+  const save = useSaveCatalogItem('foods');
+  const [name, setName] = useState(food?.name ?? '');
+  const [category, setCategory] = useState<string>(food?.category ?? 'OTHER');
+  const [histamine, setHistamine] = useState<string>(food?.histamineLevel === null || food?.histamineLevel === undefined ? '' : String(food.histamineLevel));
+  const [flags, setFlags] = useState({
+    isProteinRich: food?.isProteinRich ?? false,
+    isHistamineRich: food?.isHistamineRich ?? false,
+    isLiberator: food?.isLiberator ?? false,
+    isDaoBlocker: food?.isDaoBlocker ?? false,
+  });
+  const [tolerance, setTolerance] = useState<string>(food?.tolerance ?? 'UNKNOWN');
+  const [notes, setNotes] = useState(food?.notes ?? '');
+  const [active, setActive] = useState(food?.isActive ?? true);
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void runSave(
+          () =>
+            save.mutateAsync({
+              id: food?.id,
+              input: {
+                name,
+                category,
+                histamineLevel: histamine === '' ? null : Number(histamine),
+                ...flags,
+                tolerance,
+                notes: notes.trim() || null,
+                isActive: active,
+                baseRev: food?.rev ?? null,
+              },
+            }),
+          onClose,
+        );
+      }}
+    >
+      <Stack>
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <TextInput label={t('common.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} required data-autofocus />
+          <Select
+            label={t('common.category')}
+            data={CATEGORIES.map((value) => ({ value, label: t(`foodCategory.${value}`) }))}
+            value={category}
+            onChange={(value) => setCategory(value ?? 'OTHER')}
+            allowDeselect={false}
+          />
+        </SimpleGrid>
+        <Stack gap={4}>
+          <Text size="sm" fw={500}>
+            {t('foods.histamineLevel')}
+          </Text>
+          <SegmentedControl
+            value={histamine}
+            onChange={setHistamine}
+            data={[{ value: '', label: t('foods.histamineUnknown') }, ...['0', '1', '2', '3'].map((value) => ({ value, label: value }))]}
+          />
+        </Stack>
+        <SimpleGrid cols={2} spacing="xs">
+          <Switch label={t('foods.histamineRich')} checked={flags.isHistamineRich} onChange={(e) => setFlags({ ...flags, isHistamineRich: e.currentTarget.checked })} />
+          <Switch label={t('foods.liberator')} checked={flags.isLiberator} onChange={(e) => setFlags({ ...flags, isLiberator: e.currentTarget.checked })} />
+          <Switch label={t('foods.daoBlocker')} checked={flags.isDaoBlocker} onChange={(e) => setFlags({ ...flags, isDaoBlocker: e.currentTarget.checked })} />
+          <Switch label={t('foods.proteinRich')} checked={flags.isProteinRich} onChange={(e) => setFlags({ ...flags, isProteinRich: e.currentTarget.checked })} />
+        </SimpleGrid>
+        <Select
+          label={t('foods.tolerance')}
+          description={t('foods.toleranceHint')}
+          data={TOLERANCES.map((value) => ({ value, label: t(`tolerance.${value}`) }))}
+          value={tolerance}
+          onChange={(value) => setTolerance(value ?? 'UNKNOWN')}
+          allowDeselect={false}
+        />
+        <Textarea label={t('foods.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={2} />
+        <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
+        <CatalogActions kind="foods" item={food} busy={save.isPending} onClose={onClose} />
+      </Stack>
+    </form>
+  );
+}

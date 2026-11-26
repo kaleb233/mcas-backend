@@ -1,0 +1,163 @@
+import { Badge, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { IconCup, IconPill, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { CatalogDto, DayDetailDto } from '../../api/types.gen';
+import { TAG_CATEGORY_COLORS } from '../../lib/colors';
+import { timeOf } from '../../lib/dates';
+import type { EditTarget } from './EntryModal';
+
+interface Item {
+  key: string;
+  time: number;
+  icon: ReactNode;
+  color: string;
+  title: ReactNode;
+  details?: ReactNode;
+  target: EditTarget;
+}
+
+export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog: CatalogDto; onEdit: (target: EditTarget) => void }) {
+  const { t } = useTranslation();
+  const containers = new Map(catalog.containers.map((c) => [c.id, c]));
+  const foods = new Map(catalog.foods.map((f) => [f.id, f]));
+  const meds = new Map(catalog.medications.map((m) => [m.id, m]));
+  const tags = new Map(catalog.tags.map((tag) => [tag.id, tag]));
+
+  const items: Item[] = [
+    ...day.drinks.map((drink) => ({
+      key: `d-${drink.id}`,
+      time: drink.timestamp,
+      icon: <IconCup size={18} />,
+      color: 'blue',
+      title: `${drink.volumeMl} ml`,
+      details: [drink.containerId ? containers.get(drink.containerId)?.name : null, drink.isNight ? t('trends.night') : null, drink.comment]
+        .filter(Boolean)
+        .join(' · '),
+      target: { kind: 'drink', entry: drink } as EditTarget,
+    })),
+    ...day.meals.map((meal) => ({
+      key: `m-${meal.id}`,
+      time: meal.timestamp,
+      icon: <IconToolsKitchen2 size={18} />,
+      color: 'orange',
+      title: (
+        <Group gap={6}>
+          <span>{meal.foodIds.map((id) => foods.get(id)?.name ?? '?').join(', ') || t('journal.meal')}</span>
+          {meal.preparation && (
+            <Badge size="xs" variant="light" color={meal.preparation === 'LEFTOVER' ? 'red' : 'gray'}>
+              {t(`entry.preparations.${meal.preparation}`)}
+            </Badge>
+          )}
+        </Group>
+      ),
+      details: [t(`entry.sizes.${meal.size}`, { defaultValue: meal.size }), meal.comment].filter(Boolean).join(' · '),
+      target: { kind: 'meal', entry: meal } as EditTarget,
+    })),
+    ...day.medications.map((entry) => {
+      const med = meds.get(entry.medicationDefId);
+      return {
+        key: `x-${entry.id}`,
+        time: entry.timestamp,
+        icon: <IconPill size={18} />,
+        color: 'grape',
+        title: `${med?.name ?? '?'}${entry.dose !== null ? ` ${entry.dose.toLocaleString()} ${med?.unit ?? ''}` : ''}`,
+        details: entry.comment ?? undefined,
+        target: { kind: 'medication', entry } as EditTarget,
+      };
+    }),
+    ...day.dayTags
+      .filter((tag) => tag.timestamp !== null)
+      .map((dayTag) => {
+        const tag = tags.get(dayTag.tagId);
+        return {
+          key: `t-${dayTag.id}`,
+          time: dayTag.timestamp ?? 0,
+          icon: <IconTag size={18} />,
+          color: TAG_CATEGORY_COLORS[tag?.category ?? 'OTHER'] ?? 'gray',
+          title: tag?.name ?? '?',
+          details: [tag ? t(`tagCategory.${tag.category}`, { defaultValue: tag.category }) : null, dayTag.comment].filter(Boolean).join(' · '),
+          target: { kind: 'tag', entry: dayTag } as EditTarget,
+        };
+      }),
+    ...day.nightEntries.map((night) => ({
+      key: `n-${night.id}`,
+      time: night.wakeTime,
+      icon: <IconZzz size={18} />,
+      color: 'indigo',
+      title: `${t('journal.wokeUp')}${night.drinkVolumeMl ? ` · ${night.drinkVolumeMl} ml` : ''}`,
+      details: night.comment ?? undefined,
+      target: { kind: 'night', entry: night } as EditTarget,
+    })),
+  ].sort((a, b) => a.time - b.time);
+
+  const untimed = day.dayTags.filter((tag) => tag.timestamp === null);
+
+  return (
+    <Paper className="mcas-card" p="lg">
+      <Stack gap="sm">
+        <Title order={4}>{t('journal.timeline')}</Title>
+        {untimed.length > 0 && (
+          <Group gap="xs">
+            <Text size="sm" c="dimmed">
+              {t('journal.untimedTags')}:
+            </Text>
+            {untimed.map((dayTag) => {
+              const tag = tags.get(dayTag.tagId);
+              return (
+                <Badge
+                  key={dayTag.id}
+                  variant="light"
+                  color={TAG_CATEGORY_COLORS[tag?.category ?? 'OTHER']}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => onEdit({ kind: 'tag', entry: dayTag })}
+                >
+                  {tag?.name ?? '?'}
+                </Badge>
+              );
+            })}
+          </Group>
+        )}
+        {items.length === 0 && untimed.length === 0 && (
+          <Text c="dimmed" py="md">
+            {t('journal.emptyDay')}
+          </Text>
+        )}
+        <Stack gap={2}>
+          {items.map((item) => (
+            <Group
+              key={item.key}
+              className="mcas-timeline-item"
+              gap="sm"
+              p={8}
+              wrap="nowrap"
+              onClick={() => onEdit(item.target)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') onEdit(item.target);
+              }}
+            >
+              <Text size="sm" fw={600} w={44} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {timeOf(item.time)}
+              </Text>
+              <ThemeIcon variant="light" color={item.color} radius="xl" size={32}>
+                {item.icon}
+              </ThemeIcon>
+              <Stack gap={0} style={{ minWidth: 0 }}>
+                <Text size="sm" fw={600} component="div">
+                  {item.title}
+                </Text>
+                {item.details && (
+                  <Text size="xs" c="dimmed" truncate>
+                    {item.details}
+                  </Text>
+                )}
+              </Stack>
+            </Group>
+          ))}
+        </Stack>
+      </Stack>
+    </Paper>
+  );
+}

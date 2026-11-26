@@ -1,0 +1,178 @@
+import { Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, Title, useComputedColorScheme } from '@mantine/core';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCatalog, useDays } from '../../api/hooks';
+import { EChart, type ChartOption } from '../../components/EChart';
+import { PageHeader } from '../../components/PageHeader';
+import { currentLocale } from '../../i18n';
+import { energyColor } from '../../lib/colors';
+import { dateRange, formatDateShort, shiftDate, today } from '../../lib/dates';
+import { average, movingAverage, round } from '../../lib/stats';
+
+type Range = '30' | '90' | '180' | '365';
+
+export function TrendsPage() {
+  const { t } = useTranslation();
+  const dark = useComputedColorScheme('light') === 'dark';
+  const [range, setRange] = useState<Range>('90');
+  const to = today();
+  const from = shiftDate(to, -Number(range) + 1);
+  const days = useDays(from, to);
+  const catalog = useCatalog();
+  const locale = currentLocale();
+
+  const series = useMemo(() => {
+    const byDate = new Map((days.data ?? []).map((d) => [d.date, d]));
+    const symptomTags = new Set(catalog.data?.tags.filter((tag) => tag.category === 'SYMPTOM').map((tag) => tag.id) ?? []);
+    const dates = dateRange(from, to);
+    const pick = <T,>(fn: (d: NonNullable<ReturnType<typeof byDate.get>>) => T | null) =>
+      dates.map((date) => {
+        const d = byDate.get(date);
+        return d ? fn(d) : null;
+      });
+    return {
+      labels: dates.map((d) => formatDateShort(d, locale)),
+      energy: pick((d) => d.dailyLog?.energyLevel ?? null),
+      fluidDay: pick((d) => d.fluidDayMl || null),
+      fluidNight: pick((d) => d.fluidNightMl || null),
+      fluidTotal: pick((d) => d.fluidDayMl + d.fluidNightMl || null),
+      weightMorning: pick((d) => d.dailyLog?.weightMorningKg ?? null),
+      weightEvening: pick((d) => d.dailyLog?.weightEveningKg ?? null),
+      urineSg: pick((d) => d.dailyLog?.urinSG ?? null),
+      urineVolume: pick((d) => d.dailyLog?.urinVolumeMl ?? null),
+      symptoms: dates.map((date) => byDate.get(date)?.tagIds.filter((id) => symptomTags.has(id)).length ?? 0),
+      wakes: pick((d) => d.nightWakeCount || null),
+    };
+  }, [days.data, catalog.data, from, to, locale]);
+
+  const base = (extra: Partial<ChartOption> = {}): ChartOption => ({
+    grid: { left: 44, right: 16, top: 30, bottom: 30 },
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, right: 0, textStyle: { fontSize: 11 } },
+    xAxis: { type: 'category', data: series.labels, axisLabel: { fontSize: 10 } },
+    ...extra,
+  });
+
+  const avgColor = dark ? '#58dbc6' : '#006b5e';
+
+  const energyOption = base({
+    yAxis: { type: 'value', min: -3, max: 3, interval: 1 },
+    series: [
+      {
+        name: t('trends.energy'),
+        type: 'bar',
+        itemStyle: { color: energyColor(1, dark) },
+        data: series.energy.map((value) => (value === null ? null : { value, itemStyle: { color: energyColor(value, dark) } })),
+        barMaxWidth: 10,
+      },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.energy).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor }, connectNulls: true },
+    ],
+  });
+
+  const fluidOption = base({
+    yAxis: { type: 'value', name: 'ml', nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: t('trends.day'), type: 'bar', stack: 'fluid', data: series.fluidDay, itemStyle: { color: dark ? '#58dbc6' : '#006b5e' }, barMaxWidth: 10 },
+      { name: t('trends.night'), type: 'bar', stack: 'fluid', data: series.fluidNight, itemStyle: { color: dark ? '#aacbe3' : '#426278' }, barMaxWidth: 10 },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.fluidTotal).map((v) => round(v, 0)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: '#f9a825' }, itemStyle: { color: '#f9a825' }, connectNulls: true },
+    ],
+  });
+
+  const weightOption = base({
+    yAxis: { type: 'value', scale: true, name: 'kg', nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: t('trends.morning'), type: 'line', data: series.weightMorning, connectNulls: true, symbolSize: 4 },
+      { name: t('trends.evening'), type: 'line', data: series.weightEvening, connectNulls: true, symbolSize: 4 },
+    ],
+  });
+
+  const urineOption = base({
+    yAxis: [
+      { type: 'value', min: 1.0, max: 1.03, name: t('trends.sg'), nameTextStyle: { fontSize: 10 }, axisLabel: { formatter: (v: number) => v.toFixed(3) } },
+      { type: 'value', name: 'ml', nameTextStyle: { fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: t('trends.sg'), type: 'line', data: series.urineSg, connectNulls: true, symbolSize: 4 },
+      { name: t('trends.volume'), type: 'bar', yAxisIndex: 1, data: series.urineVolume, barMaxWidth: 8, itemStyle: { opacity: 0.5 } },
+    ],
+  });
+
+  const symptomOption = base({
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [
+      { name: t('trends.symptomTags'), type: 'bar', data: series.symptoms, itemStyle: { color: '#d32f2f' }, barMaxWidth: 10 },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.symptoms).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor } },
+    ],
+  });
+
+  const wakeOption = base({
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [{ name: t('trends.nightWakes'), type: 'bar', data: series.wakes, itemStyle: { color: dark ? '#aacbe3' : '#426278' }, barMaxWidth: 10 }],
+  });
+
+  const weights = series.weightMorning.filter((v): v is number => v !== null);
+  const kpis = [
+    { label: t('trends.avgEnergy'), value: round(average(series.energy), 1)?.toLocaleString(locale) ?? '–' },
+    { label: t('trends.avgFluid'), value: `${round(average(series.fluidTotal), 0)?.toLocaleString(locale) ?? '–'} ml` },
+    { label: t('trends.symptomDays'), value: String(series.symptoms.filter((n) => n > 0).length) },
+    {
+      label: t('trends.weightChange'),
+      value: weights.length >= 2 ? `${(weights[weights.length - 1] - weights[0] > 0 ? '+' : '')}${round(weights[weights.length - 1] - weights[0], 1)?.toLocaleString(locale)} kg` : '–',
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title={t('trends.title')}
+        subtitle={t('trends.subtitle')}
+        right={
+          <SegmentedControl
+            value={range}
+            onChange={(value) => setRange(value as Range)}
+            data={[
+              { value: '30', label: t('table.range30') },
+              { value: '90', label: t('table.range90') },
+              { value: '180', label: '180' },
+              { value: '365', label: t('table.range365') },
+            ]}
+          />
+        }
+      />
+      <Stack gap="lg">
+        <SimpleGrid cols={{ base: 2, md: 4 }} spacing="md">
+          {kpis.map((kpi) => (
+            <Paper key={kpi.label} className="mcas-card" p="md">
+              <Text size="xs" c="dimmed">
+                {kpi.label}
+              </Text>
+              <Text fw={700} size="xl">
+                {kpi.value}
+              </Text>
+            </Paper>
+          ))}
+        </SimpleGrid>
+        {(days.data?.length ?? 0) === 0 && !days.isLoading && <Text c="dimmed">{t('trends.noData')}</Text>}
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
+          <ChartCard title={t('trends.energy')} option={energyOption} />
+          <ChartCard title={t('trends.symptomTags')} option={symptomOption} />
+          <ChartCard title={t('trends.fluid')} option={fluidOption} />
+          <ChartCard title={t('trends.nightWakes')} option={wakeOption} />
+          <ChartCard title={t('trends.weight')} option={weightOption} />
+          <ChartCard title={t('trends.urine')} option={urineOption} />
+        </SimpleGrid>
+      </Stack>
+    </>
+  );
+}
+
+function ChartCard({ title, option }: { title: string; option: ChartOption }) {
+  return (
+    <Paper className="mcas-card" p="md">
+      <Group justify="space-between" mb="xs">
+        <Title order={5}>{title}</Title>
+      </Group>
+      <EChart option={option} height={240} />
+    </Paper>
+  );
+}
