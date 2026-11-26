@@ -41,25 +41,69 @@ Cloud-Anbieter oder lokal im Homelab.
   - Ein Modell auf dem Docker-Host ist über `host.docker.internal` erreichbar.
 - Aufrufe laufen nur **serverseitig** (Ktor-HTTP-Client). Der Browser sieht den API-Key nie.
 
-## Funktionen (Vorschlag, in dieser Reihenfolge)
+## Funktionen: wo sie andocken und was sie für MCAS bringen
 
-1. **Analyse erklären:**
-   - Kurze Zusammenfassung des Auslöser- bzw. Tage-Berichts: Was ist auffällig, was ist wahrscheinlich Zufall, was
-     sollte man weiter beobachten oder gezielt austesten?
-   - Alle Zahlen kommen aus der Statistik-Engine. Die KI rechnet nicht selbst.
-2. **Fragen an die eigenen Daten** (Chat):
-   - Beispiele: „Was war vor meinen letzten drei Schüben?“, „Wie oft kam Flush nach Restaurantbesuchen?“.
-   - Antworten entstehen über lesende Werkzeuge: Zeitfenster/Timeline, Tagesdetails, Analyseberichte, Katalog.
-   - Jede Antwort verlinkt die Tage und Einträge, auf die sie sich stützt.
-3. **Freitext auswerten:** Notizen und Kommentare nach möglichen Auslösern durchsuchen (Restaurant, Reste, Parfum,
-   Stress …). Daraus entstehen Vorschläge für Tags oder Zubereitung, die man einzeln bestätigt.
-4. **Entwürfe:**
-   - Text für den Arztbericht (Phase 4).
-   - Austest-Plan für einen Kandidaten auf „beobachten“, aber **nie** für Kandidaten mit „mit Arzt besprechen“.
-5. **Lebensmittel-Eigenschaften vorschlagen** (Histamin-Einschätzung, Liberator, DAO-Hemmer) für neu angelegte
-   Lebensmittel. Das bleibt ein Vorschlag, maßgeblich sind die eigene Liste und die Ärztin bzw. der Arzt.
-6. **Später mit der neuen App:** Erfassen per Sprache oder Freitext („Mittag Reis mit Hähnchen, danach Flush“).
-   Daraus werden strukturierte Einträge, die man vor dem Speichern bestätigt.
+Grundsatz: **Die Statistik entscheidet, die KI erklärt und schlägt vor.** Alles, was sich deterministisch berechnen
+lässt (Datenlücken, Zeitfenster, Kennzahlen), rechnet der Server selbst. Die KI formuliert, verknüpft und fasst zusammen.
+Die Funktionen sind in drei Stufen geplant.
+
+### Stufe 1 – erklären, was die Daten schon zeigen
+
+Dafür reicht ein kleines lokales Modell, Tool-Calling ist nicht nötig.
+
+| # | Funktion | Wo | Was sie leistet | Gesendet wird |
+|---|---|---|---|---|
+| 1 | **Analyse erklären** | Analyse, Button „Erklären“ | 5–8 Sätze zum Auslöser- oder Tage-Bericht. Was ist auffällig, was kann Zufall sein („≈ X zufällig auf beobachten“), was hängt zusammen („ohne Tomate …“). Am Ende ein nächster Schritt: weiter erfassen, Austest oder Arzt. | Bericht (Kandidaten mit Zahlen, Kategorien, Hinweisen) |
+| 2 | **Schub-Nachbesprechung** | Reaktionen, je Reaktion | Liest die Vorgeschichte (72 h) im Licht der Analyse: Was davon ist in deinen Daten schon auffällig, was ist neu? Kamen mehrere kleine Auslöser zusammen („Fass läuft über“: histaminreich + Reste + Stress + wenig Schlaf)? Ab Grad 3 kommt die Labor-Checkliste mit konkreter Uhrzeit, z. B. „Tryptase bis 16:30 abnehmen lassen“; diese Uhrzeit berechnet der Server. | Vorgeschichte als Liste, Analyse-Kategorien der darin vorkommenden Kandidaten |
+| 3 | **Wochenrückblick** | Übersicht | Kurzer Text: 7 Tage gegen Vorwoche, Reaktionen nach Organsystem, neue Hinweise der Analyse, auffällige Tage. Auf Wunsch einmal pro Woche automatisch, aber nur mit lokalem Profil. | Übersicht-Kennzahlen, Reaktionsliste, Hinweise |
+| 4 | **Datenqualität** | Übersicht und Analyse | Zeigt, was die Analyse blind macht: Tage, die nicht als beobachtet zählen, Symptom-Tags ohne Uhrzeit, Mahlzeiten ohne Lebensmittel oder Zubereitung, fehlender Check-in „symptomfrei“. Daraus wird ein konkreter Tipp für die nächste Woche. **Die Erkennung läuft ohne KI**, die KI formuliert nur. | Zählwerte der Lücken |
+
+### Stufe 2 – Vorschläge, die man einzeln bestätigt
+
+| # | Funktion | Wo | Was sie leistet | Gesendet wird |
+|---|---|---|---|---|
+| 5 | **Notizen → Auslöser** | Tagebuch, Check-in-Notiz und Kommentare | Findet Auslöser, die nur im Freitext stehen: „Restaurant“ → Zubereitung auswärts, „Reste von gestern“ → Reste, „Stress im Büro“, „Hitze“, „Sport“, „Alkohol“, „Infekt“, „Parfum“. Sie erscheinen als Vorschlags-Chips; ein Klick legt den Tag bzw. die Zubereitung an. So landen sie in der Analyse. | Notiztexte des gewählten Zeitraums (nur mit Schalter „Freitexte senden“) |
+| 6 | **Lebensmittel-Eigenschaften** | Lebensmittel, beim Anlegen | Schlägt Histamin-Einschätzung (0–3), Liberator und DAO-Hemmer mit Sicherheitsgrad vor („Listen widersprechen sich hier“). Findet Dubletten („Kaese“ ↔ „Käse“) zum Zusammenführen. Setzt nie den Verträglichkeits-Status. | Name und Kategorie des Lebensmittels |
+| 7 | **Hilfsstoff-Check** | Medikamente | Hilfsstoff-Liste aus dem Beipackzettel einfügen. Die KI markiert Stoffe, auf die MCAS-Betroffene oft reagieren: Azofarbstoffe, Benzoate, Sulfite, Laktose, Polyethylenglykol. Dazu kommt der Abgleich mit den eigenen Daten, ob Reaktionen nach dem Start des Präparats häufiger wurden; diesen Vorher-nachher-Vergleich rechnet die Statistik. Nur ein Hinweis, keine Empfehlung zum Absetzen. | Hilfsstoff-Text, Reaktionszahlen vor und nach dem Start |
+
+### Stufe 3 – Gespräch und Entwürfe
+
+Dafür braucht es Tool-Calling, also ein größeres lokales Modell oder einen Cloud-Anbieter.
+
+| # | Funktion | Wo | Was sie leistet |
+|---|---|---|---|
+| 8 | **Frag deine Daten** | Chat-Panel, auch über Strg+K | „Was war vor meinen letzten drei Schüben?“, „Wie oft kam Flush nach auswärts essen?“, „Seit wann schlafe ich schlechter?“. Die Antworten stützen sich auf lesende Werkzeuge (Zeitfenster, Tagesdetail, Berichte, Katalog) und verlinken die Tage und Einträge, auf die sie sich beziehen. |
+| 9 | **Arzttermin vorbereiten** | Berichte (Phase 4) | Fasst die Zeit seit dem letzten Tag „Arzttermin“ oder einem gewählten Datum zusammen: Symptome nach Organsystem, Reaktionen mit Grad und Akut-Medikation, Medikamentenwechsel, Laborwerte, Auslöser-Hinweise. Dazu kommt eine Liste „Fragen an die Ärztin“. Der Bericht selbst ist deterministisch, die KI schreibt den Fließtext. |
+| 10 | **Austest-Assistent** | Austesten (Phase 4) | Nur für Kandidaten auf „beobachten“. Prüft Vorbedingungen aus den Daten: 3 stabile Tage, keine neuen Medikamente, sonst nur bekannte Lebensmittel. Schlägt Stufen und ein Beobachtungsfenster von 72 h vor und fasst das Ergebnis danach zusammen. Bei „mit Arzt besprechen“ ist die Funktion gesperrt. |
+| 11 | **Notfallausweis-Text** | Berichte (Phase 4) | Formulierungsvorschläge aus Profil, bekannten Auslösern, Hilfsstoff-Unverträglichkeiten und Notfallmedikation. Man bearbeitet sie selbst. |
+
+### Später, mit der neuen App
+
+- **Erfassen per Sprache oder Freitext:**
+  - Beispiel: „Mittag Reis mit Hähnchen, danach leichter Flush.“
+  - Daraus werden eine Mahlzeit und ein Symptom-Eintrag zum Bestätigen.
+  - Die Spracherkennung läuft auf dem Gerät, die KI zerlegt nur den Text.
+- **Foto-Erfassung** mit multimodalem Modell:
+  - Aus der Zutatenliste einer Verpackung werden Lebensmittel und E-Nummern vorgeschlagen.
+  - Fotos von Hautreaktionen werden nur angehängt, **nie bewertet**.
+
+### Bewusst nicht geplant
+
+- Diagnosen.
+- Dosis- oder Therapieempfehlungen.
+- Automatisch gesetzter Verträglichkeits-Status.
+- „Schützend“-Aussagen.
+- Senden ohne ausdrückliche Aktion.
+- Wetter/Pollen und Zyklus (bewusst draußen gelassen).
+
+### Reihenfolge
+
+1. **Stufe 1:** wenig Risiko und sofort nützlich. Die Datenqualität (4) kommt ohne KI schon vorher.
+2. **Stufe 2.**
+3. **Stufe 3:** zusammen mit den Modulen aus Phase 4 (Austesten, Berichte).
+
+Lokale Modelle mit 7–8 Milliarden Parametern reichen für Stufe 1–2. Für Stufe 3 braucht es Modelle mit verlässlichem
+Tool-Calling.
 
 ## Leitplanken (verbindlich)
 
@@ -107,4 +151,7 @@ Cloud-Anbieter oder lokal im Homelab.
 - Fake-Endpunkt im Test: ein kleiner Ktor-Server, der Chat Completions inkl. Streaming und Tool-Calls nachbildet.
 - Geprüft werden: Key nie in Antworten oder Logs, Vorschau entspricht exakt dem Gesendeten, ohne Zustimmung keine
   Anfrage an Cloud-Profile, Schreibversuche über Werkzeuge werden abgewiesen.
-- Optional ein manueller Abnahmelauf gegen Ollama mit einem kleinen Modell.
+- Inhaltsprüfung der Erklärungen mit den Testdaten: Die Erklärung muss Tomate und Käse nennen und darf Haferflocken
+  nicht als Auslöser darstellen. Zahlen im Text müssen aus dem Bericht stammen. Im Test liefert der Fake-Endpunkt
+  feste Antworten; die Prüfung läuft auf dem Prompt (enthält er alle nötigen Fakten?) und auf der Ausgabe-Validierung.
+- Optional ein manueller Abnahmelauf gegen Ollama mit einem kleinen Modell, anhand einer Checkliste.
