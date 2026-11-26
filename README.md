@@ -123,7 +123,10 @@ Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Analyse-Me
 - [x] **Phase 0** – Fundament: Container, Login, Backups, CI mit Multi-Arch-Image
 - [x] **Phase 1** – Daten rein & sehen: Import/Export, Tagebuch, Tabelle, Trends, Kataloge
 - [x] **Phase 2** – Analyse-Kern: Symptome & Reaktionen, Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen, Übersicht
-- [ ] **KI-Auswertung (optional)** – eigenen OpenAI-kompatiblen Endpunkt anbinden, ob großer Anbieter oder lokales Modell (Ollama, LM Studio …): Analyse in Alltagssprache erklären, Fragen an die eigenen Daten, Vorschläge aus Notizen, Entwürfe für Arztbericht und Austests – Konzept in [docs/ai.md](docs/ai.md)
-- [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App)
-- [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
+- [ ] **Phase 2c – KI-Auswertung (optional)** – eigenen OpenAI-kompatiblen Endpunkt anbinden: große Anbieter (OpenAI, Anthropic, Gemini, Mistral, OpenRouter) oder lokal (Ollama, LM Studio, llama.cpp, vLLM). Opt-in, datensparsam, die KI rechnet und schreibt nie selbst – Konzept in [docs/ai.md](docs/ai.md)
+  - [ ] Stufe 1 – erklären: Analyse in Alltagssprache, Schub-Nachbesprechung (Vorgeschichte, „Fass läuft über“, Tryptase-Zeitfenster), Wochenrückblick, Datenqualität-Tipps
+  - [ ] Stufe 2 – Vorschläge zum Bestätigen: Auslöser aus Notizen, Lebensmittel-Eigenschaften und Dubletten, Hilfsstoff-Check bei Medikamenten
+  - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
+- [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App), später mit Erfassen per Sprache und Foto
+- [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis (mit KI-Stufe 3)
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle

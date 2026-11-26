@@ -115,4 +115,5 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
       Die alte App bleibt nur Datenquelle (Import). Neue Tabellen müssen nicht Room-kompatibel sein;
       `docs/sync-protocol.md` ist bis dahin nur Referenz.
 - [ ] Phase 4 – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
+      (zusammen mit KI-Stufe 3: Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
