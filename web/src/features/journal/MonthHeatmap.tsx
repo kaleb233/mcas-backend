@@ -74,7 +74,7 @@ export function MonthHeatmap({ month, selected, onSelect, onMonthChange }: Props
             const energy = summary?.dailyLog?.energyLevel;
             const background = energyColor(energy, dark);
             const future = date > todayIso;
-            const hasSymptoms = summary?.tagIds.some((id) => symptomTags.has(id)) ?? false;
+            const hasSymptoms = (summary?.reactionCount ?? 0) > 0 || (summary?.tagIds.some((id) => symptomTags.has(id)) ?? false);
             return (
               <Tooltip key={date} label={<DayTooltip summary={summary} />} disabled={!summary} withArrow openDelay={300}>
                 <Box

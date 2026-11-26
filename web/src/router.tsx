@@ -5,13 +5,14 @@ import { ComingSoonPage, type SoonFeature } from './components/ComingSoon';
 import { LoginPage, SetupPage } from './features/auth/AuthPages';
 import { FoodsPage } from './features/catalog/FoodsPage';
 import { MedicationsPage } from './features/catalog/MedicationsPage';
+import { ReactionsPage } from './features/reactions/ReactionsPage';
 import { JournalPage } from './features/journal/JournalPage';
 import { SettingsPage, type SettingsTab } from './features/settings/SettingsPage';
 import { TablePage } from './features/table/TablePage';
 
-const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night'];
+const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['overview', 'reactions', 'analysis', 'challenges', 'reports', 'labs', 'vitals'];
+const SOON: SoonFeature[] = ['overview', 'analysis', 'challenges', 'reports', 'labs', 'vitals'];
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -51,6 +52,7 @@ const trendsRoute = createRoute({
 });
 const foodsRoute = createRoute({ getParentRoute: () => appRoute, path: '/foods', component: FoodsPage });
 const medicationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/medications', component: MedicationsPage });
+const reactionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/reactions', component: ReactionsPage });
 
 export interface SettingsSearch {
   tab?: SettingsTab;
@@ -77,7 +79,17 @@ const soonRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  appRoute.addChildren([indexRoute, journalRoute, tableRoute, trendsRoute, foodsRoute, medicationsRoute, settingsRoute, soonRoute]),
+  appRoute.addChildren([
+    indexRoute,
+    journalRoute,
+    tableRoute,
+    trendsRoute,
+    foodsRoute,
+    medicationsRoute,
+    reactionsRoute,
+    settingsRoute,
+    soonRoute,
+  ]),
 ]);
 
 export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });

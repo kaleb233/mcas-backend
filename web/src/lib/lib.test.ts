@@ -45,3 +45,22 @@ describe('colors', () => {
     expect(formatSg(1.015)).toBe('1,015');
   });
 });
+
+describe('symptoms', () => {
+  it('cycles severity mild → moderate → severe → off', async () => {
+    const { nextSeverity } = await import('./symptoms');
+    expect([0, 1, 2, 3].map(nextSeverity)).toEqual([1, 2, 3, 0]);
+  });
+
+  it('computes burden as the sum of the worst severity per organ system', async () => {
+    const { burden } = await import('./symptoms');
+    expect(
+      burden([
+        { organSystem: 'SKIN', severity: 2 },
+        { organSystem: 'SKIN', severity: 3 },
+        { organSystem: 'GI', severity: 1 },
+      ]),
+    ).toBe(4);
+    expect(burden([])).toBe(0);
+  });
+});

@@ -16,28 +16,33 @@ import {
 import { TimeInput } from '@mantine/dates';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isApiError } from '../../api/client';
-import { useCatalog, useDeleteEntry, useSaveCatalogItem, useSaveEntry, type EntryKind } from '../../api/hooks';
+import { useCatalog, useSaveCatalogItem, useSaveEntry, type EntryKind } from '../../api/hooks';
 import type {
   CatalogDto,
   DayTagDto,
   DrinkDto,
+  EpisodeDto,
   MealDto,
   MedicationEntryDto,
   NightEntryDto,
+  SymptomEntryDto,
 } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
-import { formatDateShort, nightTimestamp, nowTime, shiftDate, timeOf, timestampAt, today } from '../../lib/dates';
+import { formatDateShort, nightTimestamp, shiftDate, timeOf, timestampAt } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { defaultTime, FormActions, useSubmit } from './formParts';
+import { EpisodeForm, SymptomForm } from './SymptomForms';
 
 export type EditTarget =
   | { kind: 'drink'; entry?: DrinkDto }
   | { kind: 'meal'; entry?: MealDto }
   | { kind: 'medication'; entry?: MedicationEntryDto }
   | { kind: 'tag'; entry?: DayTagDto }
-  | { kind: 'night'; entry?: NightEntryDto };
+  | { kind: 'night'; entry?: NightEntryDto }
+  | { kind: 'symptom'; entry?: SymptomEntryDto }
+  | { kind: 'episode'; entry?: EpisodeDto };
 
-interface FormProps<E> {
+export interface FormProps<E> {
   date: string;
   entry?: E;
   catalog: CatalogDto;
@@ -50,6 +55,8 @@ const TITLE_KEYS: Record<EntryKind, string> = {
   medication: 'journal.medication',
   tag: 'journal.tag',
   night: 'journal.night',
+  symptom: 'journal.symptom',
+  episode: 'journal.episode',
 };
 
 export function EntryModal({ date, target: requested, onClose }: { date: string; target: EditTarget | null; onClose: () => void }) {
@@ -80,69 +87,11 @@ export function EntryModal({ date, target: requested, onClose }: { date: string;
           )}
           {target.kind === 'tag' && <TagForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
           {target.kind === 'night' && <NightForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+          {target.kind === 'symptom' && <SymptomForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+          {target.kind === 'episode' && <EpisodeForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
         </div>
       )}
     </Modal>
-  );
-}
-
-function defaultTime(date: string): string {
-  return date === today() ? nowTime() : '12:00';
-}
-
-function useSubmit(onDone: () => void) {
-  return async (action: () => Promise<unknown>) => {
-    try {
-      await action();
-      onDone();
-    } catch (error) {
-      notifyError(error);
-      if (isApiError(error, 'stale')) onDone();
-    }
-  };
-}
-
-function FormActions({
-  kind,
-  entry,
-  busy,
-  onDone,
-}: {
-  kind: EntryKind;
-  entry?: { id: string; rev: number };
-  busy: boolean;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const remove = useDeleteEntry();
-  const [confirming, setConfirming] = useState(false);
-  const submit = useSubmit(onDone);
-  return (
-    <Group justify="space-between" mt="md">
-      {entry ? (
-        <Button
-          variant={confirming ? 'filled' : 'subtle'}
-          color="red"
-          loading={remove.isPending}
-          onClick={() => {
-            if (!confirming) return setConfirming(true);
-            void submit(() => remove.mutateAsync({ kind, id: entry.id, rev: entry.rev }));
-          }}
-        >
-          {confirming ? t('common.reallyDelete') : t('common.delete')}
-        </Button>
-      ) : (
-        <span />
-      )}
-      <Group gap="sm">
-        <Button variant="default" onClick={onDone}>
-          {t('common.cancel')}
-        </Button>
-        <Button type="submit" loading={busy}>
-          {t('common.save')}
-        </Button>
-      </Group>
-    </Group>
   );
 }
 

@@ -43,13 +43,41 @@ test('onboarding, import, journal, table, trends and catalogs', async ({ page })
   await page.getByRole('radio', { name: /\+2/ }).click();
   await expect(page.getByRole('radio', { name: /\+2/ })).toHaveAttribute('aria-checked', 'true');
 
+  await page.getByRole('button', { name: 'Symptom', exact: true }).click();
+  let entryDialog = page.getByRole('dialog');
+  await entryDialog.getByRole('button', { name: 'Flush / Rötung', exact: true }).click();
+  await entryDialog.getByRole('button', { name: 'Flush / Rötung · leicht' }).click();
+  await entryDialog.getByLabel('Beginn').fill('14:45');
+  await entryDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(entryDialog).toBeHidden();
+  await expect(page.getByText('Flush / Rötung · mittel')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Reaktion', exact: true }).click();
+  entryDialog = page.getByRole('dialog');
+  await entryDialog.getByLabel('Beginn').fill('14:30');
+  await entryDialog.getByLabel('Ende').fill('16:00');
+  await entryDialog.getByText('3', { exact: true }).click();
+  await expect(entryDialog.getByText('Notfall-Labor (mit Arzt abstimmen)')).toBeVisible();
+  await entryDialog.locator('label', { hasText: 'Lachs' }).first().click();
+  await entryDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(entryDialog).toBeHidden();
+  await expect(page.getByText('Grad 3 – schwer').first()).toBeVisible();
+  await shot(page, '03b-journal-reaction');
+
+  await page.getByRole('link', { name: 'Reaktionen' }).click();
+  await expect(page.getByRole('heading', { name: 'Vorgeschichte' })).toBeVisible();
+  await expect(page.getByText('Zucchini').first()).toBeVisible();
+  await expect(page.getByText('Notfall-Labor (mit Arzt abstimmen)')).toBeVisible();
+  await shot(page, '08-reactions');
+  await page.goto('/journal?date=2026-11-20');
+
   await page.getByRole('link', { name: 'Tabelle' }).click();
   await expect(page.getByRole('columnheader', { name: 'Energie' })).toBeVisible();
   await page.getByText('1 Jahr', { exact: true }).click();
   await shot(page, '04-table');
 
   await page.getByRole('link', { name: 'Trends' }).click();
-  await expect(page.getByRole('heading', { name: 'Symptom-Tags pro Tag' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Symptomlast & Reaktionen' })).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, '05-trends');
 

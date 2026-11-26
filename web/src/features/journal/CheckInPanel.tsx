@@ -1,4 +1,4 @@
-import { Group, NumberInput, Paper, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
+import { Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Text, Textarea, Title } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,12 +66,21 @@ export function CheckInPanel({ date, log }: { date: string; log: DailyLogDto | n
             </Text>
           )}
         </Group>
-        <Stack gap={6}>
-          <Text size="sm" fw={500}>
-            {t('journal.energy')}
-          </Text>
-          <EnergyPicker value={log?.energyLevel ?? null} onChange={(value) => save({ energyLevel: value })} />
-        </Stack>
+        <Group justify="space-between" align="flex-end" wrap="wrap" gap="md">
+          <Stack gap={6}>
+            <Text size="sm" fw={500}>
+              {t('journal.energy')}
+            </Text>
+            <EnergyPicker value={log?.energyLevel ?? null} onChange={(value) => save({ energyLevel: value })} />
+          </Stack>
+          <Switch
+            label={t('journal.symptomFree')}
+            description={t('journal.symptomFreeHint')}
+            checked={log?.symptomFree === true}
+            onChange={(e) => save({ symptomFree: e.currentTarget.checked ? true : null })}
+            maw={280}
+          />
+        </Group>
         <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
           <NumberInput
             label={t('journal.weightMorning')}
