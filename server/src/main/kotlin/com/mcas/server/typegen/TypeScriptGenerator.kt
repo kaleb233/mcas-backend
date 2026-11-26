@@ -20,6 +20,11 @@ import com.mcas.server.api.NightEntryInput
 import com.mcas.server.api.PasswordChangeInput
 import com.mcas.server.api.TagInput
 import com.mcas.server.api.UserDto
+import com.mcas.server.api.SymptomDefInput
+import com.mcas.server.api.SymptomEntryInput
+import com.mcas.server.api.EpisodeInput
+import com.mcas.server.api.EpisodeSummaryDto
+import com.mcas.server.api.TimelineDto
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
@@ -35,6 +40,8 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     ContainerInput.serializer(), FoodInput.serializer(), TagInput.serializer(), MedicationDefInput.serializer(),
     DrinkInput.serializer(), MealInput.serializer(), MedicationEntryInput.serializer(), DayTagInput.serializer(),
     NightEntryInput.serializer(), ChangeLogDto.serializer(), BackupDto.serializer(), ImportReportDto.serializer(),
+    SymptomDefInput.serializer(), SymptomEntryInput.serializer(), EpisodeInput.serializer(), EpisodeSummaryDto.serializer(),
+    TimelineDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

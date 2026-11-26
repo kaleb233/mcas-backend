@@ -44,6 +44,7 @@ data class TagDto(
     val color: String?,
     val sortOrder: Int,
     val isActive: Boolean,
+    val symptomDefId: String?,
     val rev: Long,
     val createdAt: Long,
     val updatedAt: Long,
@@ -67,11 +68,26 @@ data class MedicationDefDto(
 )
 
 @Serializable
+data class SymptomDefDto(
+    val id: String,
+    /** Set for built-in symptoms; the web app shows a localized name while [name] is null. */
+    val seedKey: String?,
+    val name: String?,
+    val organSystem: String,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
 data class CatalogDto(
     val containers: List<ContainerDto>,
     val foods: List<FoodDto>,
     val tags: List<TagDto>,
     val medications: List<MedicationDefDto>,
+    val symptoms: List<SymptomDefDto>,
 )
 
 @Serializable
@@ -103,6 +119,17 @@ data class TagInput(
     val name: String,
     val category: String = "OTHER",
     val color: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val symptomDefId: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class SymptomDefInput(
+    /** Null keeps the localized name of a built-in symptom; required for own symptoms. */
+    val name: String? = null,
+    val organSystem: String = "OTHER",
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val baseRev: Long? = null,
@@ -201,6 +228,39 @@ data class DailyLogDto(
     val urinVolumeMl: Int?,
     val urinSG: Double?,
     val comment: String?,
+    val symptomFree: Boolean?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class SymptomEntryDto(
+    val id: String,
+    val date: String,
+    /** Onset as entered by the user. */
+    val timestamp: Long,
+    val timeApprox: Boolean,
+    val symptomDefId: String,
+    val severity: Int,
+    val durationMin: Int?,
+    val episodeId: String?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class EpisodeDto(
+    val id: String,
+    val date: String,
+    val startTime: Long,
+    val endTime: Long?,
+    val grade: Int,
+    val suspectedFoodIds: List<String>,
+    val suspectedTagIds: List<String>,
+    val comment: String?,
     val rev: Long,
     val createdAt: Long,
     val updatedAt: Long,
@@ -256,6 +316,31 @@ data class NightEntryInput(
     val baseRev: Long? = null,
 )
 
+@Serializable
+data class SymptomEntryInput(
+    val date: String,
+    val timestamp: Long,
+    val timeApprox: Boolean = false,
+    val symptomDefId: String,
+    val severity: Int = 2,
+    val durationMin: Int? = null,
+    val episodeId: String? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class EpisodeInput(
+    val date: String,
+    val startTime: Long,
+    val endTime: Long? = null,
+    val grade: Int = 1,
+    val suspectedFoodIds: List<String> = emptyList(),
+    val suspectedTagIds: List<String> = emptyList(),
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
 // ---- Days --------------------------------------------------------------------------------
 
 @Serializable
@@ -267,6 +352,8 @@ data class DayDetailDto(
     val medications: List<MedicationEntryDto>,
     val dayTags: List<DayTagDto>,
     val nightEntries: List<NightEntryDto>,
+    val symptoms: List<SymptomEntryDto>,
+    val episodes: List<EpisodeDto>,
 )
 
 @Serializable
@@ -288,6 +375,35 @@ data class DaySummaryDto(
     val medications: List<DayMedicationDto>,
     val tagIds: List<String>,
     val nightWakeCount: Int,
+    /** Sum over organ systems of the highest symptom severity that day (SYMPTOM tags count as 2). */
+    val symptomBurden: Int,
+    /** Separate reactions that day after clustering (see analysis/Reactions.kt). */
+    val reactionCount: Int,
+    val maxEpisodeGrade: Int?,
+)
+
+@Serializable
+data class EpisodeSummaryDto(
+    val episode: EpisodeDto,
+    val symptomEntryIds: List<String>,
+    val symptomDefIds: List<String>,
+    val medicationEntryIds: List<String>,
+)
+
+@Serializable
+data class TimelineDto(
+    val fromTs: Long,
+    val toTs: Long,
+    val meals: List<MealDto>,
+    val drinks: List<DrinkDto>,
+    val medications: List<MedicationEntryDto>,
+    val dayTags: List<DayTagDto>,
+    val nightEntries: List<NightEntryDto>,
+    val symptoms: List<SymptomEntryDto>,
+    val episodes: List<EpisodeDto>,
+    val dailyLogs: List<DailyLogDto>,
+    /** Night entries whose wake time was shifted by +24 h (legacy app bug, see DayService). */
+    val shiftedNightIds: List<String>,
 )
 
 // ---- History, info, auth -----------------------------------------------------------------
@@ -401,7 +517,45 @@ fun Stored.toFoodDto() = FoodDto(
 )
 
 fun Stored.toTagDto() = TagDto(
-    id, str("name"), str("category"), strOrNull("color"), int("sortOrder"), bool("isActive"), rev, long("createdAt"), long("updatedAt"),
+    id, str("name"), str("category"), strOrNull("color"), int("sortOrder"), bool("isActive"), strOrNull("symptomDefId"),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
+fun Stored.toSymptomDefDto() = SymptomDefDto(
+    id, strOrNull("seedKey"), strOrNull("name"), str("organSystem"), int("sortOrder"), bool("isActive"),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
+@Suppress("UNCHECKED_CAST")
+private fun Stored.list(key: String) = (data[key] as? List<String>).orEmpty()
+
+fun Stored.toSymptomEntryDto() = SymptomEntryDto(
+    id = id,
+    date = str("date"),
+    timestamp = long("timestamp"),
+    timeApprox = bool("timeApprox"),
+    symptomDefId = str("symptomDefId"),
+    severity = int("severity"),
+    durationMin = intOrNull("durationMin"),
+    episodeId = strOrNull("episodeId"),
+    comment = strOrNull("comment"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toEpisodeDto() = EpisodeDto(
+    id = id,
+    date = str("date"),
+    startTime = long("startTime"),
+    endTime = longOrNull("endTime"),
+    grade = int("grade"),
+    suspectedFoodIds = list("suspectedFoodIds"),
+    suspectedTagIds = list("suspectedTagIds"),
+    comment = strOrNull("comment"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
 )
 
 fun Stored.toMedicationDefDto() = MedicationDefDto(
@@ -454,6 +608,7 @@ fun Stored.toDailyLogDto() = DailyLogDto(
     urinVolumeMl = intOrNull("urinVolumeMl"),
     urinSG = doubleOrNull("urinSG"),
     comment = strOrNull("comment"),
+    symptomFree = data["symptomFree"] as Boolean?,
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),

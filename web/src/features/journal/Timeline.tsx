@@ -1,10 +1,11 @@
 import { Badge, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconCup, IconPill, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCup, IconPill, IconStethoscope, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogDto, DayDetailDto } from '../../api/types.gen';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { timeOf } from '../../lib/dates';
+import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import type { EditTarget } from './EntryModal';
 
 interface Item {
@@ -23,6 +24,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
   const foods = new Map(catalog.foods.map((f) => [f.id, f]));
   const meds = new Map(catalog.medications.map((m) => [m.id, m]));
   const tags = new Map(catalog.tags.map((tag) => [tag.id, tag]));
+  const symptomDefs = new Map(catalog.symptoms.map((s) => [s.id, s]));
 
   const items: Item[] = [
     ...day.drinks.map((drink) => ({
@@ -80,6 +82,34 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
           target: { kind: 'tag', entry: dayTag } as EditTarget,
         };
       }),
+    ...day.symptoms.map((entry) => {
+      const def = symptomDefs.get(entry.symptomDefId);
+      return {
+        key: `s-${entry.id}`,
+        time: entry.timestamp,
+        icon: <IconStethoscope size={18} />,
+        color: ORGAN_COLORS[def?.organSystem ?? 'OTHER'] ?? 'gray',
+        title: `${symptomName(def, t)} · ${t(`symptom.severities.${entry.severity}`)}`,
+        details: [entry.timeApprox ? t('symptom.timeApprox') : null, def ? t(`organ.${def.organSystem}`) : null, entry.comment]
+          .filter(Boolean)
+          .join(' · '),
+        target: { kind: 'symptom', entry } as EditTarget,
+      };
+    }),
+    ...day.episodes.map((episode) => ({
+      key: `e-${episode.id}`,
+      time: episode.startTime,
+      icon: <IconAlertTriangle size={18} />,
+      color: GRADE_COLORS[episode.grade] ?? 'red',
+      title: t(`reaction.grades.${episode.grade}`),
+      details: [
+        `${timeOf(episode.startTime)}–${episode.endTime ? timeOf(episode.endTime) : t('reaction.ongoing')}`,
+        episode.comment,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      target: { kind: 'episode', entry: episode } as EditTarget,
+    })),
     ...day.nightEntries.map((night) => ({
       key: `n-${night.id}`,
       time: night.wakeTime,

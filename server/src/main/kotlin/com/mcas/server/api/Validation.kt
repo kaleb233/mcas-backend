@@ -10,6 +10,7 @@ object Validation {
     val TAG_CATEGORIES = setOf("TRIGGER", "ACTIVITY", "SYMPTOM", "ENVIRONMENT", "OTHER")
     val TOLERANCES = setOf("UNKNOWN", "SAFE", "DOSE_DEPENDENT", "AVOID", "TESTING")
     val MEDICATION_KINDS = setOf("H1", "H2", "STABILIZER", "LEUKOTRIENE", "EMERGENCY", "SUPPLEMENT", "OTHER")
+    val ORGAN_SYSTEMS = com.mcas.server.db.Seeds.ORGAN_SYSTEMS.toSet()
 
     fun date(value: String?, field: String = "date"): String {
         if (value == null) badRequest("validation", "$field is required")

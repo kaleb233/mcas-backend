@@ -30,7 +30,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError } from '../../api/client';
 import { keys, useBackups, useCatalog, useImport, useInfo, useMe, useSaveCatalogItem } from '../../api/hooks';
-import type { BackupDto, ContainerDto, ImportReportDto, TagDto } from '../../api/types.gen';
+import type { BackupDto, CatalogDto, ContainerDto, ImportReportDto, SymptomDefDto, TagDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale, setLanguage, type Language } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
@@ -38,6 +38,7 @@ import { formatDateTime } from '../../lib/dates';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import type { SettingsSearch } from '../../router';
 import { useModalItem } from '../../lib/useModalItem';
+import { ORGAN_COLORS, ORGAN_SYSTEMS, symptomName } from '../../lib/symptoms';
 import { CatalogActions, runSave } from '../catalog/CatalogShared';
 
 export type SettingsTab = 'data' | 'backups' | 'catalogs' | 'account' | 'appearance' | 'about';
@@ -398,6 +399,7 @@ function CatalogsTab() {
   const catalog = useCatalog();
   const container = useModalItem<ContainerDto | 'new'>();
   const tag = useModalItem<TagDto | 'new'>();
+  const symptom = useModalItem<SymptomDefDto | 'new'>();
 
   return (
     <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
@@ -443,11 +445,47 @@ function CatalogsTab() {
           </Table.Tbody>
         </Table>
       </Paper>
+      <Paper className="mcas-card" p="lg" style={{ gridColumn: '1 / -1' }}>
+        <Group justify="space-between" mb="sm">
+          <Title order={4}>{t('catalogs.symptoms')}</Title>
+          <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => symptom.open('new')}>
+            {t('common.newItem')}
+          </Button>
+        </Group>
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+          {ORGAN_SYSTEMS.map((organ) => {
+            const items = catalog.data?.symptoms.filter((s) => s.organSystem === organ) ?? [];
+            if (items.length === 0) return null;
+            return (
+              <Stack key={organ} gap={4}>
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+                  {t(`organ.${organ}`)}
+                </Text>
+                {items.map((item) => (
+                  <Badge
+                    key={item.id}
+                    variant={item.isActive ? 'light' : 'outline'}
+                    color={item.isActive ? ORGAN_COLORS[organ] : 'gray'}
+                    style={{ cursor: 'pointer', textTransform: 'none' }}
+                    onClick={() => symptom.open(item)}
+                    size="lg"
+                  >
+                    {symptomName(item, t)}
+                  </Badge>
+                ))}
+              </Stack>
+            );
+          })}
+        </SimpleGrid>
+      </Paper>
+      <Modal opened={symptom.opened} onClose={symptom.close} onExitTransitionEnd={symptom.onExitTransitionEnd} title={<Text fw={700}>{t('catalogs.symptoms')}</Text>}>
+        {symptom.item !== null && <SymptomDefForm item={symptom.item === 'new' ? undefined : symptom.item} onClose={symptom.close} />}
+      </Modal>
       <Modal opened={container.opened} onClose={container.close} onExitTransitionEnd={container.onExitTransitionEnd} title={<Text fw={700}>{t('catalogs.containers')}</Text>}>
         {container.item !== null && <ContainerForm item={container.item === 'new' ? undefined : container.item} onClose={container.close} />}
       </Modal>
       <Modal opened={tag.opened} onClose={tag.close} onExitTransitionEnd={tag.onExitTransitionEnd} title={<Text fw={700}>{t('catalogs.tags')}</Text>}>
-        {tag.item !== null && <TagForm item={tag.item === 'new' ? undefined : tag.item} onClose={tag.close} />}
+        {tag.item !== null && catalog.data && <TagForm item={tag.item === 'new' ? undefined : tag.item} catalog={catalog.data} onClose={tag.close} />}
       </Modal>
     </SimpleGrid>
   );
@@ -483,12 +521,13 @@ function ContainerForm({ item, onClose }: { item?: ContainerDto; onClose: () => 
   );
 }
 
-function TagForm({ item, onClose }: { item?: TagDto; onClose: () => void }) {
+function TagForm({ item, catalog, onClose }: { item?: TagDto; catalog: CatalogDto; onClose: () => void }) {
   const { t } = useTranslation();
   const save = useSaveCatalogItem('tags');
   const [name, setName] = useState(item?.name ?? '');
   const [category, setCategory] = useState<string>(item?.category ?? 'TRIGGER');
   const [active, setActive] = useState(item?.isActive ?? true);
+  const [symptomDefId, setSymptomDefId] = useState<string | null>(item?.symptomDefId ?? null);
   return (
     <form
       onSubmit={(event) => {
@@ -497,7 +536,15 @@ function TagForm({ item, onClose }: { item?: TagDto; onClose: () => void }) {
           () =>
             save.mutateAsync({
               id: item?.id,
-              input: { name, category, color: item?.color ?? null, sortOrder: item?.sortOrder ?? 0, isActive: active, baseRev: item?.rev ?? null },
+              input: {
+                name,
+                category,
+                color: item?.color ?? null,
+                sortOrder: item?.sortOrder ?? 0,
+                isActive: active,
+                symptomDefId: category === 'SYMPTOM' ? symptomDefId : null,
+                baseRev: item?.rev ?? null,
+              },
             }),
           onClose,
         );
@@ -512,8 +559,67 @@ function TagForm({ item, onClose }: { item?: TagDto; onClose: () => void }) {
           onChange={(value) => setCategory(value ?? 'OTHER')}
           allowDeselect={false}
         />
+        {category === 'SYMPTOM' && (
+          <Select
+            label={t('catalogs.mapsToSymptom')}
+            description={t('catalogs.mapsToSymptomHint')}
+            data={ORGAN_SYSTEMS.map((organ) => ({
+              group: t(`organ.${organ}`),
+              items: catalog.symptoms.filter((s) => s.organSystem === organ).map((s) => ({ value: s.id, label: symptomName(s, t) })),
+            })).filter((group) => group.items.length > 0)}
+            value={symptomDefId}
+            onChange={setSymptomDefId}
+            searchable
+            clearable
+          />
+        )}
         <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
         <CatalogActions kind="tags" item={item} busy={save.isPending} onClose={onClose} />
+      </Stack>
+    </form>
+  );
+}
+
+function SymptomDefForm({ item, onClose }: { item?: SymptomDefDto; onClose: () => void }) {
+  const { t } = useTranslation();
+  const save = useSaveCatalogItem('symptoms');
+  const builtIn = item?.seedKey != null;
+  const [name, setName] = useState(item?.name ?? '');
+  const [organ, setOrgan] = useState<string>(item?.organSystem ?? 'OTHER');
+  const [active, setActive] = useState(item?.isActive ?? true);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void runSave(
+          () =>
+            save.mutateAsync({
+              id: item?.id,
+              input: { name: name.trim() || null, organSystem: organ, sortOrder: item?.sortOrder ?? 0, isActive: active, baseRev: item?.rev ?? null },
+            }),
+          onClose,
+        );
+      }}
+    >
+      <Stack>
+        <TextInput
+          label={t('common.name')}
+          value={name}
+          onChange={(e) => setName(e.currentTarget.value)}
+          placeholder={builtIn ? symptomName({ name: null, seedKey: item?.seedKey ?? null }, t) : undefined}
+          description={builtIn ? t('catalogs.builtInHint') : undefined}
+          required={!builtIn}
+          data-autofocus
+        />
+        <Select
+          label={t('catalogs.organSystem')}
+          data={ORGAN_SYSTEMS.map((value) => ({ value, label: t(`organ.${value}`) }))}
+          value={organ}
+          onChange={(value) => setOrgan(value ?? 'OTHER')}
+          allowDeselect={false}
+        />
+        <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
+        <CatalogActions kind="symptoms" item={item} busy={save.isPending} onClose={onClose} />
       </Stack>
     </form>
   );

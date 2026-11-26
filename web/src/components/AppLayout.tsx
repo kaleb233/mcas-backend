@@ -91,7 +91,7 @@ export function AppLayout() {
       items: [
         { label: t('nav.journal'), icon: <IconBook2 size={18} />, to: '/journal' },
         { label: t('nav.table'), icon: <IconTable size={18} />, to: '/table' },
-        { label: t('nav.reactions'), icon: <IconAlertTriangle size={18} />, to: '/soon/reactions', soon: 'reactions' },
+        { label: t('nav.reactions'), icon: <IconAlertTriangle size={18} />, to: '/reactions' },
       ],
     },
     {
@@ -124,6 +124,8 @@ export function AppLayout() {
     { id: 'add-medication', label: `${t('journal.quickAdd')}: ${t('journal.medication')}`, leftSection: <IconPill size={18} />, onClick: () => quickAdd('medication') },
     { id: 'add-tag', label: `${t('journal.quickAdd')}: ${t('journal.tag')}`, leftSection: <IconTag size={18} />, onClick: () => quickAdd('tag') },
     { id: 'add-night', label: `${t('journal.quickAdd')}: ${t('journal.night')}`, leftSection: <IconZzz size={18} />, onClick: () => quickAdd('night') },
+    { id: 'add-symptom', label: `${t('journal.quickAdd')}: ${t('journal.symptom')}`, leftSection: <IconStethoscope size={18} />, onClick: () => quickAdd('symptom') },
+    { id: 'add-episode', label: `${t('journal.quickAdd')}: ${t('journal.episode')}`, leftSection: <IconAlertTriangle size={18} />, onClick: () => quickAdd('episode') },
     ...groups.flatMap((group) =>
       group.items.map((item) => ({
         id: `nav-${item.to}`,

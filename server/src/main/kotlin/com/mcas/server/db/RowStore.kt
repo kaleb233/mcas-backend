@@ -88,7 +88,7 @@ class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
         val rev = appendLog(conn, spec.name, id, if (deleted) "delete" else "upsert", snapshot, source)
 
         val columns = spec.colNames
-        val values = columns.map { data[it] }
+        val values = columns.map { Values.toDb(data[it]) }
         if (existing != null) {
             val assignments = (columns.filter { it != "id" } + listOf(Meta.REV, Meta.DELETED, Meta.UPDATED_BY))
                 .joinToString(", ") { "$it = ?" }

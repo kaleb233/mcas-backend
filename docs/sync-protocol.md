@@ -11,6 +11,24 @@ binding for the implementation. Phases 0–1 already lay the groundwork on the s
   The app rewrites existing DailyLog ids in its migration and creates new ones only via a factory.
 - Seeded catalog rows (symptoms, lab tests; phase 2/4) use deterministic UUIDv5 ids plus a `seedKey`,
   `name = NULL` until renamed (display is localized), and are inserted with `INSERT OR IGNORE`.
+  Symptoms (phase 2, implemented): `id = UUIDv5(4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f, "symptom:" + seedKey)`,
+  seed rows have `createdAt = updatedAt = 0`. A seed whose id exists – even as a tombstone – is never re-inserted.
+
+## Tables beyond the app's schema v1
+
+Phase 2 added server tables that are designed to sync unchanged once the app has them (app migration in phase 4):
+
+| Table | Notes |
+|---|---|
+| `symptom_defs` | catalog (archive-only); `seedKey`, `name` (null = localized seed name), `organSystem`, `sortOrder`, `isActive` |
+| `symptom_entries` | `timestamp` is the **onset** entered by the user, `timeApprox` flags a guessed time; `episodeId` optional |
+| `episodes` | `startTime`, `endTime` (null = ongoing), `grade` 1–4; `suspectedFoodIds` / `suspectedTagIds` are JSON arrays |
+
+- JSON list columns are stored sorted and deduplicated; the sync merge must treat them **as sets**, like `foodIds` of meals.
+- Server extension columns on mirror tables: `tags.symptomDefId` (a SYMPTOM tag stands for a catalog symptom) and
+  `daily_logs.symptomFree` (the day was explicitly symptom-free – "observed", not just empty).
+- Until the app knows these tables, imports and the app CSV export only touch tables that come from the app
+  (`Tables.app`), so a replace import never tombstones server-only rows.
 
 ## Pairing
 

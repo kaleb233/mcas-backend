@@ -12,6 +12,9 @@ import type {
   DayTagInput,
   DrinkDto,
   DrinkInput,
+  EpisodeDto,
+  EpisodeInput,
+  EpisodeSummaryDto,
   FoodDto,
   FoodInput,
   ImportReportDto,
@@ -24,8 +27,13 @@ import type {
   MedicationEntryInput,
   NightEntryDto,
   NightEntryInput,
+  SymptomDefDto,
+  SymptomDefInput,
+  SymptomEntryDto,
+  SymptomEntryInput,
   TagDto,
   TagInput,
+  TimelineDto,
   UserDto,
 } from './types.gen';
 
@@ -36,6 +44,8 @@ export const keys = {
   day: (date: string) => ['day', date] as const,
   days: (from: string, to: string) => ['days', from, to] as const,
   backups: ['backups'] as const,
+  episodes: (from: string, to: string) => ['episodes', from, to] as const,
+  timeline: (from: number, to: number) => ['timeline', from, to] as const,
 };
 
 export function useInfo() {
@@ -62,6 +72,22 @@ export function useDays(from: string, to: string) {
   });
 }
 
+export function useEpisodes(from: string, to: string) {
+  return useQuery({
+    queryKey: keys.episodes(from, to),
+    queryFn: () => api.get<EpisodeSummaryDto[]>(`/episodes?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTimeline(from: number, to: number, enabled = true) {
+  return useQuery({
+    queryKey: keys.timeline(from, to),
+    queryFn: () => api.get<TimelineDto>(`/timeline?from=${from}&to=${to}`),
+    enabled,
+  });
+}
+
 export function useBackups() {
   return useQuery({ queryKey: keys.backups, queryFn: () => api.get<BackupDto[]>('/backups') });
 }
@@ -72,10 +98,12 @@ function useInvalidateData() {
   return () => {
     void client.invalidateQueries({ queryKey: ['day'] });
     void client.invalidateQueries({ queryKey: ['days'] });
+    void client.invalidateQueries({ queryKey: ['episodes'] });
+    void client.invalidateQueries({ queryKey: ['timeline'] });
   };
 }
 
-export type EntryKind = 'drink' | 'meal' | 'medication' | 'tag' | 'night';
+export type EntryKind = 'drink' | 'meal' | 'medication' | 'tag' | 'night' | 'symptom' | 'episode';
 
 const entryPaths: Record<EntryKind, string> = {
   drink: '/drinks',
@@ -83,6 +111,8 @@ const entryPaths: Record<EntryKind, string> = {
   medication: '/medication-entries',
   tag: '/day-tags',
   night: '/night-entries',
+  symptom: '/symptom-entries',
+  episode: '/episodes',
 };
 
 type EntryInputs = {
@@ -91,6 +121,8 @@ type EntryInputs = {
   medication: MedicationEntryInput;
   tag: DayTagInput;
   night: NightEntryInput;
+  symptom: SymptomEntryInput;
+  episode: EpisodeInput;
 };
 
 type EntryDtos = {
@@ -99,6 +131,8 @@ type EntryDtos = {
   medication: MedicationEntryDto;
   tag: DayTagDto;
   night: NightEntryDto;
+  symptom: SymptomEntryDto;
+  episode: EpisodeDto;
 };
 
 export function useSaveEntry<K extends EntryKind>(kind: K) {
@@ -131,10 +165,22 @@ export function usePatchDailyLog(date: string) {
   });
 }
 
-export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications';
+export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications' | 'symptoms';
 
-type CatalogInputs = { containers: ContainerInput; foods: FoodInput; tags: TagInput; medications: MedicationDefInput };
-type CatalogDtos = { containers: ContainerDto; foods: FoodDto; tags: TagDto; medications: MedicationDefDto };
+type CatalogInputs = {
+  containers: ContainerInput;
+  foods: FoodInput;
+  tags: TagInput;
+  medications: MedicationDefInput;
+  symptoms: SymptomDefInput;
+};
+type CatalogDtos = {
+  containers: ContainerDto;
+  foods: FoodDto;
+  tags: TagDto;
+  medications: MedicationDefDto;
+  symptoms: SymptomDefDto;
+};
 
 export function useSaveCatalogItem<K extends CatalogKind>(kind: K) {
   const client = useQueryClient();

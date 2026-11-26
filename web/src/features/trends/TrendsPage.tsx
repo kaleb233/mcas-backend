@@ -23,7 +23,6 @@ export function TrendsPage() {
 
   const series = useMemo(() => {
     const byDate = new Map((days.data ?? []).map((d) => [d.date, d]));
-    const symptomTags = new Set(catalog.data?.tags.filter((tag) => tag.category === 'SYMPTOM').map((tag) => tag.id) ?? []);
     const dates = dateRange(from, to);
     const pick = <T,>(fn: (d: NonNullable<ReturnType<typeof byDate.get>>) => T | null) =>
       dates.map((date) => {
@@ -40,7 +39,8 @@ export function TrendsPage() {
       weightEvening: pick((d) => d.dailyLog?.weightEveningKg ?? null),
       urineSg: pick((d) => d.dailyLog?.urinSG ?? null),
       urineVolume: pick((d) => d.dailyLog?.urinVolumeMl ?? null),
-      symptoms: dates.map((date) => byDate.get(date)?.tagIds.filter((id) => symptomTags.has(id)).length ?? 0),
+      burden: dates.map((date) => byDate.get(date)?.symptomBurden ?? 0),
+      reactions: dates.map((date) => byDate.get(date)?.reactionCount ?? 0),
       wakes: pick((d) => d.nightWakeCount || null),
     };
   }, [days.data, catalog.data, from, to, locale]);
@@ -98,10 +98,11 @@ export function TrendsPage() {
   });
 
   const symptomOption = base({
-    yAxis: { type: 'value', minInterval: 1 },
+    yAxis: [{ type: 'value', minInterval: 1 }, { type: 'value', minInterval: 1, splitLine: { show: false } }],
     series: [
-      { name: t('trends.symptomTags'), type: 'bar', data: series.symptoms, itemStyle: { color: '#d32f2f' }, barMaxWidth: 10 },
-      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.symptoms).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor } },
+      { name: t('trends.burden'), type: 'bar', data: series.burden, itemStyle: { color: '#d32f2f' }, barMaxWidth: 10 },
+      { name: t('trends.reactions'), type: 'scatter', yAxisIndex: 1, data: series.reactions.map((v) => (v > 0 ? v : null)), symbolSize: 7, itemStyle: { color: '#6a1b9a' } },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.burden).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor } },
     ],
   });
 
@@ -114,7 +115,7 @@ export function TrendsPage() {
   const kpis = [
     { label: t('trends.avgEnergy'), value: round(average(series.energy), 1)?.toLocaleString(locale) ?? '–' },
     { label: t('trends.avgFluid'), value: `${round(average(series.fluidTotal), 0)?.toLocaleString(locale) ?? '–'} ml` },
-    { label: t('trends.symptomDays'), value: String(series.symptoms.filter((n) => n > 0).length) },
+    { label: t('trends.symptomDays'), value: String(series.reactions.filter((n) => n > 0).length) },
     {
       label: t('trends.weightChange'),
       value: weights.length >= 2 ? `${(weights[weights.length - 1] - weights[0] > 0 ? '+' : '')}${round(weights[weights.length - 1] - weights[0], 1)?.toLocaleString(locale)} kg` : '–',

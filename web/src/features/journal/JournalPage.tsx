@@ -2,11 +2,13 @@ import { ActionIcon, Button, Grid, Group, Kbd, Paper, SimpleGrid, Skeleton, Stac
 import { DatePickerInput } from '@mantine/dates';
 import { useHotkeys } from '@mantine/hooks';
 import {
+  IconAlertTriangle,
   IconCalendar,
   IconChevronLeft,
   IconChevronRight,
   IconCup,
   IconPill,
+  IconStethoscope,
   IconTag,
   IconToolsKitchen2,
   IconZzz,
@@ -32,6 +34,8 @@ const QUICK_ADD: { kind: EntryKind; icon: typeof IconCup; key: string }[] = [
   { kind: 'medication', icon: IconPill, key: '3' },
   { kind: 'tag', icon: IconTag, key: '4' },
   { kind: 'night', icon: IconZzz, key: '5' },
+  { kind: 'symptom', icon: IconStethoscope, key: '6' },
+  { kind: 'episode', icon: IconAlertTriangle, key: '7' },
 ];
 
 export function JournalPage() {

@@ -270,6 +270,22 @@ function useColumns(catalog?: CatalogDto): ColumnDef<Row>[] {
         },
       },
       { id: 'wakes', header: t('table.wakes'), size: 80, cell: ({ row }) => row.original.summary?.nightWakeCount || '' },
+      { id: 'burden', header: t('table.burden'), size: 100, cell: ({ row }) => row.original.summary?.symptomBurden || '' },
+      {
+        id: 'reactions',
+        header: t('table.reactions'),
+        size: 90,
+        cell: ({ row }) => {
+          const count = row.original.summary?.reactionCount ?? 0;
+          const grade = row.original.summary?.maxEpisodeGrade;
+          if (!count) return '';
+          return (
+            <Badge size="sm" color={grade && grade >= 3 ? 'red' : 'orange'} variant={grade && grade >= 3 ? 'filled' : 'light'}>
+              {count}
+            </Badge>
+          );
+        },
+      },
       { id: 'meals', header: t('table.meals'), size: 80, cell: ({ row }) => row.original.summary?.mealCount || '' },
       {
         id: 'foods',
