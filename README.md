@@ -1,3 +1,120 @@
 # MCAS Tracker Server
 
-Self-hosted backend and desktop web app for the MCAS Tracker Android app. Work in progress.
+Selbst gehostetes Backend und Desktop-Web-App für die [MCAS-Tracker-App](https://github.com/kaleb233/mcas-app). Ein Container, ein Datenverzeichnis – so einfach zu betreiben wie Actual Budget.
+
+Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was geht und was nicht**.
+
+![Tagebuch](docs/screenshots/journal.png)
+
+## Was es heute kann (Phase 0–1)
+
+- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Symptom-Tags), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags und Nacht-Einträgen – auch per Tastatur (`1`–`5`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
+- **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar
+- **Trends** – Energie, Symptom-Tags, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
+- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
+- **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt
+- **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern)
+- **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
+- Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
+
+Geplant: Symptome & Reaktionen, Trigger-Analyse, Austest-Protokolle, Sync mit der App, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+
+| Tabelle | Trends |
+|---|---|
+| ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
+
+## Installation
+
+Voraussetzung: Docker mit Compose (Homelab, NAS, Raspberry Pi 4/5 – `amd64` und `arm64`).
+
+1. **Einmalig bei GHCR anmelden** (das Image ist privat): auf GitHub unter *Settings → Developer settings → Personal access tokens* ein Token mit dem Recht `read:packages` erstellen, dann
+
+   ```bash
+   docker login ghcr.io -u kaleb233
+   ```
+
+2. **`docker-compose.yml` anlegen** (liegt auch im Repo):
+
+   ```yaml
+   services:
+     mcas:
+       image: ghcr.io/kaleb233/mcas-backend:latest
+       container_name: mcas-tracker
+       restart: unless-stopped
+       ports:
+         - "8420:8420"
+       volumes:
+         - ./data:/data
+       environment:
+         TZ: Europe/Berlin
+   ```
+
+3. **Starten**
+
+   ```bash
+   docker compose up -d
+   ```
+
+   Dann `http://<server>:8420` öffnen, Konto anlegen, unter *Einstellungen → Daten* das App-Backup importieren.
+
+Ohne Registry geht es auch: Repository klonen, in der Compose-Datei `build: .` statt `image:` verwenden und `docker compose up -d --build` ausführen.
+
+**Update:** `docker compose pull && docker compose up -d` – Datenbank-Migrationen laufen beim Start automatisch (vorher wird nichts gelöscht; Backups liegen in `data/backups/`).
+
+### Konfiguration
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `TZ` | `UTC` | Zeitzone (für Tagesgrenzen und die nächtliche Backup-Zeit) |
+| `PUID` / `PGID` | `1000` | Benutzer/Gruppe, dem `./data` gehören soll |
+| `MCAS_PORT` | `8420` | Port im Container |
+| `MCAS_BACKUP_TIME` | `03:30` | Uhrzeit des automatischen Backups |
+| `MCAS_AUTO_BACKUPS` | `true` | automatische Backups an/aus |
+| `MCAS_TRUST_PROXY` | `false` | `X-Forwarded-*` eines Reverse Proxys auswerten |
+| `MCAS_SECURE_COOKIES` | automatisch | Session-Cookie nur über HTTPS senden |
+| `MCAS_MAX_UPLOAD_MB` | `512` | maximale Größe von Import-/Backup-Uploads |
+
+Zugriff von unterwegs am besten über WireGuard/VPN oder einen Reverse Proxy mit HTTPS – Details in [docs/deployment.md](docs/deployment.md).
+
+### Daten & Backups
+
+Alles liegt in `./data`:
+
+- `mcas.db` – die Datenbank (SQLite)
+- `backups/` – automatische und manuelle Backups (`mcas-<datum>-<art>.db`)
+
+Wiederherstellen: *Einstellungen → Backups → Wiederherstellen* (vorher wird automatisch ein Sicherheits-Backup angelegt) oder eine heruntergeladene Backup-Datei hochladen.
+
+## Entwicklung
+
+```bash
+./gradlew :server:run                          # Server auf :8420 (Daten in ./data)
+cd web && npm install && npm run dev           # Web-App auf :5173, /api wird an :8420 weitergeleitet
+```
+
+Tests:
+
+```bash
+./gradlew :server:test                         # Server (inkl. Prüfung der generierten TS-Typen)
+cd web && npm run typecheck && npm test        # Web
+cd web && npm run build && npm run e2e         # Ende-zu-Ende mit Playwright (braucht ./gradlew :server:installDist)
+```
+
+Die TypeScript-Typen der API (`web/src/api/types.gen.ts`) werden aus den Kotlin-DTOs erzeugt:
+
+```bash
+UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'
+```
+
+Testdaten (`fixtures/`) erzeugt `python3 fixtures/make_fixture.py` – ein App-Backup mit 120 Tagen realistischer Daten.
+
+Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Geplantes Sync-Protokoll: [docs/sync-protocol.md](docs/sync-protocol.md).
+
+## Roadmap
+
+- [x] **Phase 0** – Fundament: Container, Login, Backups, CI mit Multi-Arch-Image
+- [x] **Phase 1** – Daten rein & sehen: Import/Export, Tagebuch, Tabelle, Trends, Kataloge
+- [ ] **Phase 2** – Analyse-Kern: Symptome & Reaktionen, Trigger-Kandidaten mit Latenzprofil, gute vs. schlechte Tage, Korrelationen
+- [ ] **Phase 3** – App-Härtung + Sync mit der Android-App (Koppeln per QR-Code)
+- [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
+- [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
