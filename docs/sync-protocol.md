@@ -1,5 +1,9 @@
 # Sync protocol v1 (planned for phase 3)
 
+> **On hold (2026-11-26):** the Android app will probably be rewritten as a client of this backend instead of
+> syncing its own Room database. If that happens, the outbox/trigger design below is not needed; the identity,
+> merge and tombstone rules still apply to any client that works offline. Kept for reference.
+
 Status: design, not implemented yet. The rules below came out of an adversarial design review and are
 binding for the implementation. Phases 0–1 already lay the groundwork on the server: `rev`, `deleted`,
 `updatedBy`, `origin`, `change_log` (full row snapshots, never pruned in v1) and the three-way merge.

@@ -5,6 +5,7 @@ import { ComingSoonPage, type SoonFeature } from './components/ComingSoon';
 import { LoginPage, SetupPage } from './features/auth/AuthPages';
 import { FoodsPage } from './features/catalog/FoodsPage';
 import { MedicationsPage } from './features/catalog/MedicationsPage';
+import { OverviewPage } from './features/overview/OverviewPage';
 import { ReactionsPage } from './features/reactions/ReactionsPage';
 import { JournalPage } from './features/journal/JournalPage';
 import { SettingsPage, type SettingsTab } from './features/settings/SettingsPage';
@@ -12,7 +13,8 @@ import { TablePage } from './features/table/TablePage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['overview', 'analysis', 'challenges', 'reports', 'labs', 'vitals'];
+const SOON: SoonFeature[] = ['challenges', 'reports', 'labs', 'vitals'];
+const ANALYSIS_TABS: AnalysisTab[] = ['triggers', 'days', 'correlations'];
 
 const rootRoute = createRootRoute({ component: Outlet });
 
@@ -53,6 +55,24 @@ const trendsRoute = createRoute({
 const foodsRoute = createRoute({ getParentRoute: () => appRoute, path: '/foods', component: FoodsPage });
 const medicationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/medications', component: MedicationsPage });
 const reactionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/reactions', component: ReactionsPage });
+const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/overview', component: OverviewPage });
+
+export type AnalysisTab = 'triggers' | 'days' | 'correlations';
+
+export interface AnalysisSearch {
+  tab?: AnalysisTab;
+  key?: string;
+}
+
+const analysisRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/analysis',
+  validateSearch: (search: Record<string, unknown>): AnalysisSearch => ({
+    tab: ANALYSIS_TABS.includes(search.tab as AnalysisTab) ? (search.tab as AnalysisTab) : undefined,
+    key: typeof search.key === 'string' && /^[a-z]+:[\w-]+$/i.test(search.key) ? search.key : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/analysis/AnalysisPage'), 'AnalysisPage'),
+});
 
 export interface SettingsSearch {
   tab?: SettingsTab;
@@ -87,6 +107,8 @@ const routeTree = rootRoute.addChildren([
     foodsRoute,
     medicationsRoute,
     reactionsRoute,
+    overviewRoute,
+    analysisRoute,
     settingsRoute,
     soonRoute,
   ]),

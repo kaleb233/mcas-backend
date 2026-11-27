@@ -1,5 +1,6 @@
 package com.mcas.server
 
+import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.api.ApiException
 import com.mcas.server.api.DayService
 import com.mcas.server.api.EntryService
@@ -63,6 +64,7 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val exports = ExportService(db, store, config.tmpDir, config.version)
     val days = DayService(db, store, config.zone)
     val entries = EntryService(db, store)
+    val analysis = AnalysisService(db, config.zone, clock)
 
     fun start(): Services {
         db.start()

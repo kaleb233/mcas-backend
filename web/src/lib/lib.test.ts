@@ -64,3 +64,40 @@ describe('symptoms', () => {
     expect(burden([])).toBe(0);
   });
 });
+
+describe('analysis', () => {
+  it('labels analysis keys from the catalog and the dictionary', async () => {
+    const { keyLabel } = await import('./analysis');
+    const t = ((key: string) => `t:${key}`) as unknown as Parameters<typeof keyLabel>[2];
+    const catalog = { foods: [{ id: 'f1', name: 'Tomate' }], tags: [{ id: 'g1', name: 'Stress' }] } as unknown as Parameters<typeof keyLabel>[1];
+    expect(keyLabel('food:f1', catalog, t)).toBe('Tomate');
+    expect(keyLabel('tag:g1', catalog, t)).toBe('Stress');
+    expect(keyLabel('flag:histamine', catalog, t)).toBe('t:analysis.flags.histamine');
+    expect(keyLabel('prep:LEFTOVER', catalog, t)).toBe('t:entry.preparations.LEFTOVER');
+    expect(keyLabel('night:wakes', catalog, t)).toBe('t:analysis.days.features.NIGHT_WAKES');
+  });
+
+  it('formats latencies and percentages for people', async () => {
+    const { formatMinutes, formatPercent } = await import('./analysis');
+    expect(formatMinutes(42)).toBe('40 min');
+    expect(formatMinutes(150)).toBe('2 h 30 min');
+    expect(formatMinutes(181)).toBe('3 h');
+    expect(formatPercent(0.183, 'de')).toBe('18\u00a0%');
+    expect(formatPercent(0.034, 'en')).toBe('3.4%');
+  });
+
+  it('judges a change by whether up is good for that measure', async () => {
+    const { trend } = await import('./analysis');
+    expect(trend('energy', 1.2, 0.4)).toBe('better');
+    expect(trend('reactions', 4, 2)).toBe('worse');
+    expect(trend('burden', 1.0, 1.02)).toBe('same');
+    expect(trend('fluid', null, 2000)).toBe('neutral');
+  });
+
+  it('places ratios on a log scale around 1', async () => {
+    const { logPosition } = await import('./analysis');
+    expect(logPosition(1)).toBeCloseTo(1 / 3, 5);
+    expect(logPosition(0.01)).toBe(0);
+    expect(logPosition(100)).toBe(1);
+  });
+});

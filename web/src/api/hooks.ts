@@ -4,6 +4,12 @@ import type {
   BackupDto,
   CatalogDto,
   ContainerDto,
+  CorrelationReportDto,
+  DayReportDto,
+  FoodStatsDto,
+  OverviewDto,
+  TriggerDetailDto,
+  TriggerReportDto,
   ContainerInput,
   DailyLogDto,
   DayDetailDto,
@@ -46,7 +52,86 @@ export const keys = {
   backups: ['backups'] as const,
   episodes: (from: string, to: string) => ['episodes', from, to] as const,
   timeline: (from: number, to: number) => ['timeline', from, to] as const,
+  triggers: (query: string) => ['analysis', 'triggers', query] as const,
+  trigger: (key: string, query: string) => ['analysis', 'trigger', key, query] as const,
+  dayAnalysis: (query: string) => ['analysis', 'days', query] as const,
+  correlations: (query: string) => ['analysis', 'correlations', query] as const,
+  foodStats: ['analysis', 'foods'] as const,
+  overview: ['overview'] as const,
 };
+
+/** Parameters shared by all analyses; undefined values use the server defaults. */
+export interface AnalysisQuery {
+  /** Number of days up to the last day with data (instead of from). */
+  days?: number;
+  from?: string;
+  to?: string;
+  window?: string;
+  sources?: string[];
+  minSeverity?: number;
+}
+
+export function analysisQueryString(query: AnalysisQuery, extra: Record<string, string> = {}): string {
+  const params = new URLSearchParams();
+  if (query.days) params.set('days', String(query.days));
+  if (query.from) params.set('from', query.from);
+  if (query.to) params.set('to', query.to);
+  if (query.window) params.set('window', query.window);
+  if (query.sources) params.set('sources', query.sources.join(','));
+  if (query.minSeverity) params.set('minSeverity', String(query.minSeverity));
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return params.toString();
+}
+
+const ANALYSIS_STALE = 60_000;
+
+export function useTriggerReport(query: AnalysisQuery) {
+  const qs = analysisQueryString(query);
+  return useQuery({
+    queryKey: keys.triggers(qs),
+    queryFn: () => api.get<TriggerReportDto>(`/analysis/triggers?${qs}`),
+    placeholderData: keepPreviousData,
+    staleTime: ANALYSIS_STALE,
+  });
+}
+
+export function useTriggerDetail(key: string | null, query: AnalysisQuery) {
+  const qs = analysisQueryString(query);
+  return useQuery({
+    queryKey: keys.trigger(key ?? '', qs),
+    queryFn: () => api.get<TriggerDetailDto>(`/analysis/triggers/${encodeURIComponent(key ?? '')}?${qs}`),
+    enabled: key !== null,
+    staleTime: ANALYSIS_STALE,
+  });
+}
+
+export function useDayAnalysis(query: AnalysisQuery, outcome: 'reaction' | 'energy') {
+  const qs = analysisQueryString({ ...query, window: undefined }, { outcome });
+  return useQuery({
+    queryKey: keys.dayAnalysis(qs),
+    queryFn: () => api.get<DayReportDto>(`/analysis/days?${qs}`),
+    placeholderData: keepPreviousData,
+    staleTime: ANALYSIS_STALE,
+  });
+}
+
+export function useCorrelations(query: AnalysisQuery) {
+  const qs = analysisQueryString({ ...query, window: undefined });
+  return useQuery({
+    queryKey: keys.correlations(qs),
+    queryFn: () => api.get<CorrelationReportDto>(`/analysis/correlations?${qs}`),
+    placeholderData: keepPreviousData,
+    staleTime: ANALYSIS_STALE,
+  });
+}
+
+export function useFoodStats() {
+  return useQuery({ queryKey: keys.foodStats, queryFn: () => api.get<FoodStatsDto>('/analysis/foods'), staleTime: ANALYSIS_STALE });
+}
+
+export function useOverview() {
+  return useQuery({ queryKey: keys.overview, queryFn: () => api.get<OverviewDto>('/overview'), staleTime: 30_000 });
+}
 
 export function useInfo() {
   return useQuery({ queryKey: keys.info, queryFn: () => api.get<InfoDto>('/info'), staleTime: 60_000 });
@@ -100,6 +185,8 @@ function useInvalidateData() {
     void client.invalidateQueries({ queryKey: ['days'] });
     void client.invalidateQueries({ queryKey: ['episodes'] });
     void client.invalidateQueries({ queryKey: ['timeline'] });
+    void client.invalidateQueries({ queryKey: ['analysis'] });
+    void client.invalidateQueries({ queryKey: keys.overview });
   };
 }
 
@@ -187,7 +274,10 @@ export function useSaveCatalogItem<K extends CatalogKind>(kind: K) {
   return useMutation({
     mutationFn: ({ id, input }: { id?: string; input: CatalogInputs[K] }) =>
       id ? api.put<CatalogDtos[K]>(`/${kind}/${id}`, input) : api.post<CatalogDtos[K]>(`/${kind}`, input),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.catalog }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.catalog });
+      void client.invalidateQueries({ queryKey: ['analysis'] });
+    },
   });
 }
 

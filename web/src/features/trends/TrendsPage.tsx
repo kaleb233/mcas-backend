@@ -86,23 +86,26 @@ export function TrendsPage() {
     ],
   });
 
-  const urineOption = base({
-    yAxis: [
-      { type: 'value', min: 1.0, max: 1.03, name: t('trends.sg'), nameTextStyle: { fontSize: 10 }, axisLabel: { formatter: (v: number) => v.toFixed(3) } },
-      { type: 'value', name: 'ml', nameTextStyle: { fontSize: 10 }, splitLine: { show: false } },
-    ],
-    series: [
-      { name: t('trends.sg'), type: 'line', data: series.urineSg, connectNulls: true, symbolSize: 4 },
-      { name: t('trends.volume'), type: 'bar', yAxisIndex: 1, data: series.urineVolume, barMaxWidth: 8, itemStyle: { opacity: 0.5 } },
-    ],
+  // One measure per chart: SG and volume have different units, so they get their own charts.
+  const urineSgOption = base({
+    legend: { show: false },
+    yAxis: { type: 'value', min: 1.0, max: 1.03, axisLabel: { formatter: (v: number) => v.toFixed(3) } },
+    series: [{ name: t('trends.sg'), type: 'line', data: series.urineSg, connectNulls: true, symbolSize: 4 }],
   });
 
+  const urineVolumeOption = base({
+    legend: { show: false },
+    yAxis: { type: 'value', name: 'ml', nameTextStyle: { fontSize: 10 } },
+    series: [{ name: t('trends.volume'), type: 'bar', data: series.urineVolume, barMaxWidth: 8, itemStyle: { borderRadius: [4, 4, 0, 0] } }],
+  });
+
+  // Burden and reaction counts are both small integers per day and share one axis.
   const symptomOption = base({
-    yAxis: [{ type: 'value', minInterval: 1 }, { type: 'value', minInterval: 1, splitLine: { show: false } }],
+    yAxis: { type: 'value', minInterval: 1 },
     series: [
-      { name: t('trends.burden'), type: 'bar', data: series.burden, itemStyle: { color: '#d32f2f' }, barMaxWidth: 10 },
-      { name: t('trends.reactions'), type: 'scatter', yAxisIndex: 1, data: series.reactions.map((v) => (v > 0 ? v : null)), symbolSize: 7, itemStyle: { color: '#6a1b9a' } },
-      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.burden).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor } },
+      { name: t('trends.burden'), type: 'bar', data: series.burden, itemStyle: { color: dark ? '#eb6263' : '#d32f2f', borderRadius: [4, 4, 0, 0] }, barMaxWidth: 10 },
+      { name: t('trends.reactions'), type: 'scatter', data: series.reactions.map((v) => (v > 0 ? v : null)), symbolSize: 8, itemStyle: { color: dark ? '#9887ef' : '#6a4ce2' } },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.burden).map((v) => round(v, 2)), smooth: true, symbol: 'none', lineStyle: { width: 2, color: avgColor }, itemStyle: { color: avgColor } },
     ],
   });
 
@@ -160,7 +163,8 @@ export function TrendsPage() {
           <ChartCard title={t('trends.fluid')} option={fluidOption} />
           <ChartCard title={t('trends.nightWakes')} option={wakeOption} />
           <ChartCard title={t('trends.weight')} option={weightOption} />
-          <ChartCard title={t('trends.urine')} option={urineOption} />
+          <ChartCard title={`${t('trends.urine')} · ${t('trends.sg')}`} option={urineSgOption} />
+          <ChartCard title={`${t('trends.urine')} · ${t('trends.volume')}`} option={urineVolumeOption} />
         </SimpleGrid>
       </Stack>
     </>
