@@ -1,0 +1,151 @@
+# Architektur
+
+Überblick, wie der MCAS Tracker Server aufgebaut ist und wie die Teile zusammenspielen. Die Verzeichnisstruktur steht
+kompakt in [CLAUDE.md](../CLAUDE.md#struktur), die Gründe hinter den Entscheidungen in den [ADRs](adr/README.md).
+
+## Überblick
+
+```mermaid
+flowchart LR
+    App["Android-App<br/>(Room-Schema v1)"] -- "Backup .db / CSV-ZIP" --> Import
+    Browser["Web-App<br/>React + Mantine"] -- "JSON, Session-Cookie,<br/>X-Requested-With: mcas" --> Api
+    subgraph Server["Ktor-Server – ein Container"]
+        Import["ImportService<br/>3-Wege-Abgleich"] --> Store["RowStore<br/>change_log / rev"]
+        Api["REST /api"] --> Store
+        Api --> Read["DayService<br/>EntryService"]
+        Api --> Analysis["AnalysisService<br/>Auslöser · Tage · Zusammenhänge"]
+        Store --> Db[("SQLite<br/>/data/mcas.db")]
+        Read --> Db
+        Analysis --> Db
+        Backup["BackupService<br/>VACUUM INTO"] --> Files[("/data/backups")]
+    end
+```
+
+Ein Prozess, eine SQLite-Datei, ein Volume. Die Web-App wird vom selben Server ausgeliefert; es gibt keine externen
+Anfragen zur Laufzeit.
+
+## Server
+
+`server/src/main/kotlin/com/mcas/server/`
+
+| Paket | Aufgabe |
+|---|---|
+| `Application.kt` | `Services` verdrahtet alle Dienste; `mcasModule()` installiert Plugins, Fehlerbehandlung und Routen |
+| `config/` | Umgebungsvariablen (`MCAS_*`, `TZ`); `PUID`/`PGID` wertet nur das Entrypoint-Skript aus |
+| `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
+| `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
+| `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
+| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`) und Schreib-Endpunkte (`EntryService`) |
+| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache |
+| `auth/` | Setup, Login, Sessions, Rate-Limit |
+| `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
+| `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen, Auslieferung der SPA |
+| `typegen/` | erzeugt `web/src/api/types.gen.ts` aus den DTOs |
+
+### Datenhaltung
+
+- **`Database`:** genau eine Schreibverbindung (Transaktionen mit `BEGIN IMMEDIATE`, also kein `SQLITE_BUSY` bei
+  Lesen-dann-Schreiben) und ein Lese-Pool mit vier `query_only`-Verbindungen. Ein Read/Write-Gate erlaubt der
+  Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
+  in `withContext(Dispatchers.IO)`.
+- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, …), WAL und Fremdschlüssel an.
+- **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (inklusive `JSON_LIST`), Nullbarkeit, Fremdschlüssel und für
+  App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
+  Fremdschlüssel-Reihenfolge).
+- **Schreibpfad:** `RowStore.put` innerhalb `db.write { }` schreibt die Zeile und einen `change_log`-Eintrag mit dem
+  kompletten Stand; der AUTOINCREMENT-Schlüssel des `change_log` ist die neue `rev`. Löschen ist immer ein Tombstone
+  (`RowStore.tombstone`). Siehe [ADR 0004](adr/0004-tombstones-changelog-baserev.md).
+- **Konflikte im Web:** PUT/DELETE senden `baseRev`; weicht die gespeicherte `rev` ab, antwortet der Server mit 409
+  `stale` und die Web-App lädt neu.
+- **Seeds** (`db/Seeds.kt`): Symptom-Katalog mit festen UUIDv5-IDs, beim Start nur eingefügt, wenn die ID fehlt.
+
+### Import und Export
+
+- `ImportSources` liest eine App-`.db` (read-only, Schema geprüft) oder ein CSV-ZIP v1 (`metadata.json` Version 1).
+- `ImportService` gleicht über `merge/ThreeWayMerge` gegen `import_base` ab; Modi Abgleich, Ersetzen und „Nur ergänzen“.
+  Vor jedem Import entsteht ein Backup; der Bericht zählt neu, geändert, gelöscht und Konflikte je Tabelle.
+- `ExportService`: CSV-ZIP im App-Format (nur `Tables.app`) und Gesamtexport (Datenbank-Kopie plus CSV aller Tabellen).
+
+### Lese-Sichten
+
+`api/DayService`:
+
+| Sicht | Inhalt |
+|---|---|
+| `detail(date)` | alle Einträge eines Tages |
+| `summaries(from, to)` | eine Zeile pro Tag mit Daten (Kalender, Tabelle, Trends): Trinkmenge Tag/Nacht, Mahlzeiten, Medikamente, Tags, Symptomlast, Reaktionen, höchster Grad |
+| `episodes(from, to)` | Reaktionen mit zugehörigen Symptomen und Medikamenten |
+| `timeline(fromTs, toTs)` | alle Ereignisse eines Zeitfensters (max. 15 Tage), z. B. für die Vorgeschichte einer Reaktion; korrigiert Aufwachzeiten mit dem alten Datumsfehler |
+
+`reactionInputs()` ist die gemeinsame Quelle der Reaktions-Ereignisse für Tagesübersicht und Analyse.
+
+### Analyse
+
+Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
+
+1. `AnalysisService.params()` löst den Zeitraum auf: bis zum letzten Tag mit Daten, höchstens zwei Jahre zurück;
+   `days` zählt vom Ende zurück, nie vor den ersten Tag mit Daten.
+2. `AnalysisData.load()` lädt den Zeitraum in den Speicher: Mahlzeiten mit Lebensmitteln, Tags, Medikamente,
+   Tagesprotokolle, Trinkmengen, Nächte, Reaktions-Ereignisse, beobachtete Tage, Symptomlast.
+3. Engines rechnen darauf:
+   - `TriggerEngine` mit `Blocks`, `Outcomes` und `ReactionShifter`
+   - `DayEngine`
+   - `Correlations`
+4. Ergebnisse werden je Parameter und Datenstand zwischengespeichert. Der Schlüssel ist die höchste `rev` im
+   `change_log` plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit vollständig werden.
+5. Endpunkte:
+   - `/api/analysis/triggers` und `/triggers/{key}`
+   - `/days`, `/correlations`, `/foods`
+   - `/api/overview`
+
+### Authentifizierung und Sicherheit
+
+- **Konto:** `POST /api/setup` funktioniert nur, solange kein Konto existiert. Passwörter werden mit Argon2id gehasht
+  (password4j).
+- **Session-Cookie** `mcas_session`: HttpOnly, SameSite=Strict, optional Secure. Alle `/api`-Routen außer Setup, Login
+  und Info verlangen eine Session.
+- **CSRF:** Schreibende Aufrufe müssen den Header `X-Requested-With: mcas` tragen.
+- **Login-Rate-Limit:** höchstens 10 Fehlversuche je Client in 15 Minuten.
+- **Sicherheits-Header:** Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- **Fehler** sind `ApiException(status, code)`; die Web-App übersetzt `code` unter `errors.<code>`.
+
+### Backups
+
+- `BackupScheduler`: nächtlich zur Uhrzeit `MCAS_BACKUP_TIME` (Standard 03:30).
+- `BackupService`: `VACUUM INTO` nach `/data/backups/mcas-<zeit>-<art>.db`.
+  - Aufbewahrung: 14 Tage, 8 Wochen, 12 Monate.
+  - Manuelle und Sicherheits-Backups: jeweils die neuesten 20.
+- Wiederherstellung: Sicherheits-Backup, Datei tauschen, neue Server-Epoche.
+
+## Web-App
+
+`web/src/`
+
+| Bereich | Inhalt |
+|---|---|
+| `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse) |
+| `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper, `PageHeader`, Picker |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Kataloge, Einstellungen, Auth |
+| `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
+| `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
+| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung |
+
+- **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`
+  und `overview`; Katalogänderungen invalidieren `catalog` und `analysis`.
+- **Gestaltung:** Mantine-Theme mit Teal der App, Hell/Dunkel; Diagramme mit ECharts, eine y-Achse pro Diagramm,
+  Status-Farben nur mit Icon und Text.
+
+## Auslieferung
+
+- **Dockerfile:**
+  - Mehrstufig: Web-Build (Node) und Server-Build (Gradle) laufen auf der Build-Plattform, damit arm64 nicht unter
+    QEMU kompiliert wird; das Laufzeit-Image ist `eclipse-temurin:21-jre`.
+  - Das Entrypoint-Skript setzt den Besitz von `/data` auf `PUID`/`PGID` und startet den Server ohne Root.
+  - `HEALTHCHECK` auf `/healthz`.
+- **CI** (`.github/workflows/ci.yml`):
+  - Job „Tests“: Server-Tests, Web-Typecheck, Unit-Tests, Build und Playwright-E2E gegen das echte Server-Paket.
+  - Job „Docker image“: Smoke-Test des Containers.
+  - Auf `main` zusätzlich: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` mit `latest` und `v0.0.N`, Git-Tag
+    und GitHub-Release.
+- **Konfiguration:** Umgebungsvariablen siehe [README](../README.md#konfiguration); Betrieb hinter VPN oder Reverse Proxy
+  siehe [deployment.md](deployment.md).

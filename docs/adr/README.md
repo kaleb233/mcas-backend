@@ -1,0 +1,31 @@
+# Architekturentscheidungen (ADRs)
+
+Kurze Protokolle der Grundsatzentscheidungen: Kontext, Entscheidung, Konsequenzen. Neue Entscheidung = neue Datei mit
+der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt durch 00xx“, statt gelöscht zu werden.
+
+| Nr. | Entscheidung | Datum |
+|---|---|---|
+| 0001 | [Ein Container, SQLite, Single-User](0001-single-container-sqlite.md) | 26.11.2026 |
+| 0002 | [Schlanke JDBC-Schicht mit Tabellen-Registry statt ORM](0002-jdbc-table-registry.md) | 26.11.2026 |
+| 0003 | [Spiegeltabellen im App-Schema, Import per 3-Wege-Abgleich](0003-mirror-tables-three-way-import.md) | 26.11.2026 (Modus „Nur ergänzen“: 28.11.2026) |
+| 0004 | [Nie hart löschen: Tombstones, change_log, baseRev](0004-tombstones-changelog-baserev.md) | 26.11.2026 |
+| 0005 | [Web-Stack und Typvertrag](0005-web-stack.md) | 26.11.2026 |
+| 0006 | [Was als Reaktion zählt](0006-reaction-definition.md) | 26.11.2026 |
+| 0007 | [Analyse-Methodik: geschichteter Vergleich und Tages-Verschiebetest](0007-analysis-method.md) | 26.11.2026 |
+| 0008 | [Sicherheitsregeln für Hinweise](0008-safety-rules.md) | 26.11.2026 |
+| 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) | 26.11.2026 |
+| 0010 | [KI nur optional über OpenAI-kompatible Endpunkte](0010-optional-ai.md) | 26.11.2026 |
+| 0011 | [Öffentlich unter AGPL-3.0](0011-public-agpl.md) | 28.11.2026 |
+
+Vorlage:
+
+```markdown
+# 00xx – Titel
+
+- **Status:** angenommen | ersetzt durch 00yy
+- **Datum:** TT.MM.JJJJ
+
+## Kontext
+## Entscheidung
+## Konsequenzen
+```

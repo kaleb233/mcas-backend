@@ -1,0 +1,113 @@
+# Tests
+
+Was wo getestet wird, mit welchen Daten, und welche Tests man bei welcher Änderung im Blick behalten muss.
+
+## Befehle
+
+```bash
+./gradlew :server:test                                   # alle Server-Tests (inkl. Drift-Prüfung der TS-Typen)
+UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'   # TS-Typen nach DTO-Änderung neu erzeugen
+cd web && npm run typecheck && npm test                  # Web: Typecheck und Vitest
+./gradlew :server:installDist && cd web && npm run build && npx playwright test   # Ende-zu-Ende
+```
+
+In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --noproxy=localhost …`. Playwright ist auf
+1.63 festgelegt, passend zum vorinstallierten Chromium; nicht `playwright install` ausführen.
+
+## Server (JUnit 5 + Ktor `testApplication`)
+
+| Test | Sichert ab |
+|---|---|
+| `DatabaseTest` | Migration legt alle Tabellen an; parallele Schreibzugriffe werden serialisiert und bekommen eindeutige, steigende `rev`; Tagesprotokoll-IDs sind deterministisch (UUIDv5) |
+| `MergeAndCsvTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen), CSV-Quoting und -Parser wie im App-Export |
+| `ImportTest` | App-Backup und CSV-ZIP vollständig importiert; erneuter Import ändert nichts; Web-Änderungen überleben, Handy-Änderungen und -Löschungen kommen an; Konflikte im Bericht; älteres Backup abgelehnt (außer `force`); Ersetzen behält Server-Felder; auf dem Handy gelöschter, noch benutzter Tag kommt archiviert zurück; „Nur ergänzen“ fügt nur hinzu, ordnet Kataloge per Name zu und übersteht spätere Handy-Importe; Server-Backups werden nicht als Handy-Import angenommen |
+| `ApiTest` | Setup-, Session- und CSRF-Regeln; Login-Rate-Limit; CRUD mit `baseRev`-Konflikten (409 `stale`); Mahlzeiten behalten ihre Lebensmittel, benutzte Katalogeinträge sind nicht löschbar; PATCH setzt und löscht einzelne Felder; Upload-Import per HTTP |
+| `BackupTest` | Backup ist eine lesbare SQLite-Kopie, Wiederherstellung bringt den alten Stand zurück, Aufbewahrung täglich/wöchentlich/monatlich, nur Server-Backups sind wiederherstellbar |
+| `SymptomsTest` | Symptom-Seeds deterministisch und nicht wieder eingefügt, Symptomlast, Ersetzen-Import lässt Server-Tabellen unberührt, Reaktions-Cluster, Zeitfenster-Timeline mit Nacht-Korrektur |
+| `AnalysisTest` | siehe unten |
+| `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
+
+`TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
+eingeloggtem Client) bereit. Die `TestClock` startet bei `1_796_000_000_000` ms (30.11.2026), also nach den
+Testdaten, und läuft nur weiter, wenn ein Test es verlangt.
+
+## Testdaten (`fixtures/`)
+
+`python3 fixtures/make_fixture.py` erzeugt deterministisch (Seed `20261120`) ein App-Backup im Room-Schema v1
+(`app-backup-v1.db`) und dieselben Daten als CSV-Export (`app-export-v1.zip`). Alles ist synthetisch.
+
+- **Zeitraum:** 120 Tage vom 24.07. bis 20.11.2026, Zeitzone Europe/Berlin.
+- **Mengen:**
+  - 970 Getränke, 409 Mahlzeiten (1112 Lebensmittel-Zuordnungen), 105 Tages-Tags, 113 Tagesprotokolle
+  - 600 Medikamenten-Einnahmen, 91 Nacht-Einträge
+  - 20 Lebensmittel, 13 Tags, 5 Medikamente, 4 Behälter
+- **Eingebaute Muster:**
+  - Tomate (in ~15 % der Mittag-/Abendessen) → Symptom-Tag „Flush“ 2–4 h später in ~70 % der Fälle
+  - Käse (~18 %) → „Juckreiz“ 3–6 h später in ~40 %
+  - Stress-Tage (~20 %) → „Bauchkrämpfe“ (14–20 Uhr) in ~50 %; Energie sinkt an Stress- und Reaktionstagen
+  - zufälliges Rauschen: Kopfschmerz, Herzrasen, Schlafmangel, Spaziergänge
+- **Medikamente:**
+  - Cetirizin 2×, Famotidin 1× täglich.
+  - **Cromoglicinsäure ab Tag 60** (4× täglich), ohne eingebauten Effekt. Das ist ein Null-Fall für künftige
+    Vorher/Nachher-Auswertungen.
+- **Randfälle:**
+  - jeder 17. Tag ohne Tagesprotokoll
+  - Notiz mit Anführungszeichen, Zeilenumbruch und Emoji
+  - Getränk ohne Behälter, Tag ohne Uhrzeit („Arzttermin“), Mahlzeit ohne Lebensmittel
+- Alle Symptom-Tags sind „live“ erfasst (Zeit = Erfassungszeit).
+- Nacht-Einträge liegen auf dem Datum des Morgens, anders als die echte App, die das Abend-Datum speichert.
+
+## Analyse-Tests (`AnalysisTest`)
+
+- **Eingebaute Auslöser werden gefunden:**
+  - Tomate und Käse sind „verdächtig“, **kein anderes Lebensmittel**. Haferflocken sind die bekannte Falle: Ihre
+    Frühstücke gingen zufällig vielen Reaktionen voraus.
+  - Tomate reagiert im Fenster 2–8 h.
+  - „Histaminreich“ ist ohne Tomate schwächer.
+- **Null-Kalibrierung:**
+  - 100 Läufe, in denen alle Reaktionen auf zufällige beobachtete Tage verteilt werden, über einen Zeitraum von einem
+    Jahr mit 245 leeren Tagen.
+  - Höchstens 10 % der Läufe dürfen einen „verdächtigen“ Kandidaten liefern, bei Auslösern wie bei Tagen.
+  - Gemessen mit 300 Läufen: 3,7 % bzw. 3,3 %.
+  - **Jede Änderung an der Methode muss diesen Test bestehen.**
+- **Tage:** Stress ist das stärkste Tag-Merkmal bei Reaktionstagen und auffällig bei Energie-Tiefs.
+- **Ausschlüsse:** Mahlzeiten während einer aktiven Reaktion sind ausgeschlossen; Mahlzeiten in den 24 h danach werden
+  bewertet, aber nur mit derselben Phase verglichen.
+- **Nicht beurteilbar:** Ein Kandidat ohne Vergleichsmahlzeiten landet in dieser Kategorie.
+- **Nächte:** Aufwachen gehört zum Folgetag, auch mit dem alten Datumsfehler.
+- **HTTP:** alle Analyse-Endpunkte inklusive Validierung, `days`-Parameter, Drilldown und Übersicht.
+
+**Probe-Läufe:** Um die Analyse auf den Testdaten zu untersuchen (z. B. alle Kandidaten mit O, E und z ausgeben),
+eignet sich ein temporärer Test, der nur mit einer Umgebungsvariable läuft
+(`if (System.getenv("PROBE") != "1") return`), Aufruf mit
+`PROBE=1 ./gradlew :server:test --tests '*Probe*' -i`. Vor dem Commit wieder löschen.
+
+## Web
+
+- **Vitest** (`web/src/lib/lib.test.ts`): Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen,
+  Symptom-Schwere-Zyklus, Symptomlast, Analyse-Formatierung. Deutsche Prozentangaben enthalten ein geschütztes
+  Leerzeichen (`18 %`).
+- **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
+  1. Setup, Fixture-Import, Tagebuch (Trinken, Energie, Symptom, Reaktion mit Grad 3)
+  2. Reaktionen mit Vorgeschichte, Tabelle, Trends, Lebensmittel
+  3. Analyse: Tomate verdächtig, Arzt-Hinweis bei Lachs, Drilldown, Tage, Zusammenhänge
+  4. Übersicht, Dunkelmodus
+  5. Zweiter Test: Session übersteht ein Neuladen
+
+  Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
+  synthetische Daten.
+
+## CI
+
+`.github/workflows/ci.yml`:
+- **„Tests (server, web, e2e)“:** alle oben genannten.
+- **„Docker image“:** Container-Smoke-Test (`/healthz`, `/api/info`, SPA, Besitz von `/data`). Auf `main` zusätzlich
+  Multi-Arch-Push, Tag und Release.
+
+## Regeln
+
+- Neue Funktion → Server-Test (fachlich) und, wenn sie sichtbar ist, ein Schritt im E2E-Test.
+- DTO geändert → TS-Typen neu erzeugen.
+- Analyse-Methode geändert → Null-Kalibrierung und Fixture-Erwartungen müssen weiter halten; Abweichungen in
+  [analysis.md](analysis.md) und ADR dokumentieren.
+- Keine echten Daten in Tests, Fixtures oder Screenshots.
