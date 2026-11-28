@@ -364,6 +364,8 @@ export const de = {
     mode: 'Modus',
     merge: 'Abgleichen (empfohlen)',
     mergeHint: 'Neue und geänderte Einträge vom Handy kommen dazu, Löschungen vom Handy werden übernommen, Änderungen aus dem Web bleiben erhalten.',
+    add: 'Nur ergänzen',
+    addHint: 'Fügt nur Einträge hinzu, die der Server noch nicht kennt – z. B. alte Aufzeichnungen, die ins App-Format umgewandelt wurden. Ändert und löscht nichts; Lebensmittel, Tags, Behälter und Medikamente mit gleichem Namen werden wiederverwendet. Spätere Handy-Importe lassen diese Einträge in Ruhe.',
     replace: 'Ersetzen',
     replaceHint: 'Der Server wird exakt auf den Stand des Backups gesetzt. Nur im Web erfasste Einträge gehen dabei verloren.',
     chooseFile: 'Datei wählen',

@@ -216,6 +216,112 @@ class ImportTest {
         }
     }
 
+    /** An app-format file with old records only, like a converted spreadsheet. */
+    private fun legacyFile(dir: Path): Path {
+        val file = Fixtures.appBackupCopy(dir)
+        phone(file) { conn ->
+            listOf(
+                "meal_food_cross_ref", "day_tags", "medication_entries", "drink_entries", "meal_entries",
+                "night_entries", "daily_logs", "tags", "medication_defs", "containers", "food_items",
+            ).forEach { conn.exec("DELETE FROM $it") }
+            val t = 1_709_290_000_000L
+            conn.exec("INSERT INTO tags VALUES ('old-stress', ' stress ', 'TRIGGER', NULL, 0, $t, $t, 0)")
+            conn.exec("INSERT INTO tags VALUES ('old-storm', 'Gewitter', 'ENVIRONMENT', NULL, 0, $t, $t, 0)")
+            conn.exec("INSERT INTO medication_defs VALUES ('old-famo', 'Famotidin', 'mg', 20, 0, 1, $t, $t, 0)")
+            conn.exec("INSERT INTO medication_defs VALUES ('old-bila', 'Bilastin', 'mg', 20, 0, 1, $t, $t, 0)")
+            conn.exec("INSERT INTO containers VALUES ('old-glass', 'Glas', 250, 0, 1, $t, $t, 0)")
+            conn.exec("INSERT INTO containers VALUES ('old-glass-big', 'Glas', 330, 0, 1, $t, $t, 0)")
+            conn.exec("INSERT INTO food_items VALUES ('old-rice', 'reis', 0, 0, 'GRAIN', $t, $t, 0)")
+            conn.exec("INSERT INTO daily_logs VALUES ('random', '2024-03-01', 80.2, NULL, 1, NULL, NULL, NULL, NULL, 'alt', $t, $t, 0)")
+            conn.exec("INSERT INTO drink_entries VALUES ('old-d1', '2024-03-01', $t, 'old-glass', 250, 0, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO drink_entries VALUES ('old-d2', '2024-03-01', $t, 'old-glass-big', 330, 0, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO day_tags VALUES ('old-dt1', '2024-03-01', 'old-stress', NULL, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO day_tags VALUES ('old-dt2', '2024-03-01', 'old-storm', NULL, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO medication_entries VALUES ('old-m1', '2024-03-01', $t, 'old-famo', 20, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO medication_entries VALUES ('old-m2', '2024-03-01', $t, 'old-bila', 20, NULL, $t, $t, 0)")
+            conn.exec("INSERT INTO meal_entries VALUES ('old-meal', '2024-03-01', $t, 'LARGE', 'Reispfanne', $t, $t, 0)")
+            conn.exec("INSERT INTO meal_food_cross_ref VALUES ('old-meal', 'old-rice')")
+        }
+        return file
+    }
+
+    @Test
+    fun `add inserts old records, reuses catalog entries by name and survives later phone imports`() {
+        val clock = TestClock()
+        withServices(clock) { services, dir ->
+            services.imports.import(Fixtures.appBackup, ImportMode.MERGE)
+            val catalog = services.entries.catalog()
+            val stress = catalog.tags.first { it.name == "Stress" }.id
+            val famotidin = catalog.medications.first { it.name == "Famotidin" }.id
+            val glass = catalog.containers.first { it.name == "Glas" }.id
+            val rice = catalog.foods.first { it.name == "Reis" }.id
+            clock.advance()
+
+            val report = services.imports.import(legacyFile(dir), ImportMode.ADD)
+            assertEquals("add", report.mode)
+            val stats = report.tables.associateBy { it.table }
+            assertEquals(1, stats.getValue("tags").inserted)
+            assertEquals(1, stats.getValue("tags").unchanged)
+            assertEquals(1, stats.getValue("containers").inserted)
+            assertEquals(2, stats.getValue("drink_entries").inserted)
+            assertTrue(report.tables.all { it.updated == 0 && it.deleted == 0 })
+
+            services.db.read { conn ->
+                assertEquals(1, conn.queryOne("SELECT COUNT(*) FROM tags WHERE lower(trim(name)) = 'stress'") { it.getInt(1) })
+                assertEquals(stress, conn.queryOne("SELECT tagId FROM day_tags WHERE id = 'old-dt1'") { it.getString(1) })
+                assertEquals(famotidin, conn.queryOne("SELECT medicationDefId FROM medication_entries WHERE id = 'old-m1'") { it.getString(1) })
+                assertEquals(glass, conn.queryOne("SELECT containerId FROM drink_entries WHERE id = 'old-d1'") { it.getString(1) })
+                assertEquals("old-glass-big", conn.queryOne("SELECT containerId FROM drink_entries WHERE id = 'old-d2'") { it.getString(1) })
+                assertEquals(rice, conn.queryOne("SELECT foodItemId FROM meal_food_cross_ref WHERE mealEntryId = 'old-meal'") { it.getString(1) })
+                assertEquals(Ids.dailyLogId("2024-03-01"), conn.queryOne("SELECT id FROM daily_logs WHERE date = '2024-03-01'") { it.getString(1) })
+                assertEquals(0, conn.queryOne("SELECT COUNT(*) FROM import_base WHERE rowId LIKE 'old-%'") { it.getInt(1) })
+            }
+
+            // A newer phone backup must neither be rejected as older nor tombstone the added rows.
+            val phoneBackup = Fixtures.appBackupCopy(dir)
+            phone(phoneBackup) { conn ->
+                conn.exec("UPDATE daily_logs SET comment = 'later', updatedAt = updatedAt + 3600000 WHERE date = '2026-11-20'")
+            }
+            clock.advance()
+            val merge = services.imports.import(phoneBackup, ImportMode.MERGE)
+            assertTrue(merge.tables.all { it.deleted == 0 }, merge.tables.toString())
+            listOf("drink_entries", "day_tags", "medication_entries", "meal_entries", "tags", "medication_defs").forEach { table ->
+                services.db.read { conn ->
+                    val dead = conn.queryOne("SELECT COUNT(*) FROM $table WHERE id LIKE 'old-%' AND deleted = 1") { it.getInt(1) }
+                    assertEquals(0, dead, table)
+                }
+            }
+            assertEquals(1, liveCount(services, "daily_logs") - expected.getValue("daily_logs"))
+        }
+    }
+
+    @Test
+    fun `add never changes existing rows and is idempotent`() {
+        val clock = TestClock()
+        withServices(clock) { services, dir ->
+            services.imports.import(Fixtures.appBackup, ImportMode.MERGE)
+            val changedPhone = Fixtures.appBackupCopy(dir)
+            phone(changedPhone) { conn ->
+                conn.exec("UPDATE daily_logs SET comment = 'phone edit', updatedAt = updatedAt + 3600000 WHERE date = '2026-11-20'")
+            }
+            clock.advance()
+            val report = services.imports.import(changedPhone, ImportMode.ADD)
+            assertTrue(report.tables.all { it.inserted == 0 && it.updated == 0 && it.deleted == 0 }, report.tables.toString())
+            services.db.read { conn ->
+                val comment = conn.queryOne("SELECT comment FROM daily_logs WHERE date = '2026-11-20'") { it.getString(1) }
+                assertTrue(comment != "phone edit")
+            }
+
+            val legacy = legacyFile(dir)
+            services.imports.import(legacy, ImportMode.ADD)
+            val revBefore = services.db.read { it.queryOne("SELECT MAX(rev) FROM change_log") { rs -> rs.getLong(1) } }
+            val again = services.imports.import(legacy, ImportMode.ADD)
+            assertTrue(again.tables.all { it.inserted == 0 }, again.tables.toString())
+            val revAfter = services.db.read { it.queryOne("SELECT MAX(rev) FROM change_log") { rs -> rs.getLong(1) } }
+            assertEquals(revBefore, revAfter)
+        }
+    }
+
     @Test
     fun `server backups are not accepted as phone imports`() = withServices { services, _ ->
         val backup = services.backups.create("manual")

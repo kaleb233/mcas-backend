@@ -289,10 +289,12 @@ export function useDeleteCatalogItem(kind: CatalogKind) {
   });
 }
 
+export type ImportMode = 'merge' | 'replace' | 'add';
+
 export function useImport() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, mode, force }: { file: File; mode: 'merge' | 'replace'; force: boolean }) =>
+    mutationFn: ({ file, mode, force }: { file: File; mode: ImportMode; force: boolean }) =>
       api.upload<ImportReportDto>(`/import?mode=${mode}&force=${force}`, file),
     onSuccess: () => client.invalidateQueries(),
   });
