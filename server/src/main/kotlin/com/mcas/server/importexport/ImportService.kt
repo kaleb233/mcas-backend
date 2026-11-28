@@ -26,8 +26,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
 import java.sql.Connection
+import java.util.Locale
 
-enum class ImportMode { MERGE, REPLACE }
+enum class ImportMode { MERGE, REPLACE, ADD }
 
 /**
  * Brings a phone backup into the server.
@@ -35,6 +36,7 @@ enum class ImportMode { MERGE, REPLACE }
  * MERGE reconciles three ways against `import_base` (the phone state seen at the last import):
  * web edits survive, phone edits arrive, rows that disappeared from the phone are tombstoned
  * unless they were changed on the web meanwhile. REPLACE makes the server equal to the backup.
+ * ADD only inserts rows the server does not know yet (e.g. old records converted to the app format).
  */
 class ImportService(
     private val db: Database,
@@ -61,7 +63,8 @@ class ImportService(
         val safety = backups?.create("pre-import")?.name
         return db.write { conn ->
             checkNotOlder(conn, source, mode, force)
-            apply(conn, source, mode).copy(preImportBackup = safety)
+            val report = if (mode == ImportMode.ADD) add(conn, source) else apply(conn, source, mode)
+            report.copy(preImportBackup = safety)
         }
     }
 
@@ -151,6 +154,101 @@ class ImportService(
             warnings = warnings.take(MAX_WARNINGS),
             preImportBackup = null,
         )
+    }
+
+    /**
+     * Inserts unknown rows and leaves everything else alone. It neither reads nor writes `import_base`
+     * or the backup watermark: the added rows are not phone rows, so a later MERGE must not treat them
+     * as deleted on the phone, and the next phone backup must not look older. Catalog rows are matched
+     * by name, so a converted file reuses foods, tags, containers and medications that already exist.
+     */
+    private fun add(conn: Connection, source: ImportSource): ImportReportDto {
+        val warnings = source.warnings.toMutableList()
+        val statsByTable = LinkedHashMap<String, Stats>()
+        val remapped = HashMap<String, MutableMap<String, String>>()
+        val now = store.now()
+
+        for (spec in Tables.app) {
+            val stats = Stats()
+            statsByTable[spec.name] = stats
+            val byName = if (spec.isCatalog) liveByName(conn, spec) else null
+            for (raw in dedupe(spec, source.tables[spec.name].orEmpty())) {
+                val incoming = remapReferences(spec, withCanonicalId(spec, raw), remapped)
+                val id = incoming["id"] as String
+                if (store.get(conn, spec, id) != null) {
+                    stats.unchanged++
+                    continue
+                }
+                val sameName = byName?.get(catalogKey(spec, incoming))
+                if (sameName != null) {
+                    remapped.getOrPut(spec.name) { HashMap() }[id] = sameName
+                    stats.unchanged++
+                    continue
+                }
+                val checked = checkReferences(conn, spec, incoming, emptyMap(), warnings)
+                if (checked == null) {
+                    stats.skipped++
+                    continue
+                }
+                val foods = if (spec === Tables.mealEntries) {
+                    source.mealFoods[raw["id"] as String].orEmpty()
+                        .map { remapped[Tables.foodItems.name]?.get(it) ?: it }
+                        .filter { foodExists(conn, it, emptyMap()) }
+                        .distinct().sorted()
+                } else {
+                    null
+                }
+                try {
+                    store.put(conn, spec, Values.complete(spec, checked, null, now), SOURCE, foodIds = foods)
+                } catch (e: ValueException) {
+                    stats.skipped++
+                    if (warnings.size < MAX_WARNINGS) warnings += "${spec.name}/$id skipped (${e.message})"
+                    continue
+                }
+                stats.inserted++
+                byName?.put(catalogKey(spec, checked), id)
+            }
+        }
+        resurrectReferencedParents(conn, warnings)
+        SettingsStore.put(conn, SettingsStore.LAST_IMPORT_AT, now.toString())
+
+        return ImportReportDto(
+            format = source.format,
+            mode = ImportMode.ADD.name.lowercase(),
+            backupTime = source.watermark,
+            tables = statsByTable.map { (table, s) ->
+                TableImportStatsDto(table, s.inserted, s.updated, s.unchanged, s.deleted, s.skipped)
+            },
+            conflicts = emptyList(),
+            warnings = warnings.take(MAX_WARNINGS),
+            preImportBackup = null,
+        )
+    }
+
+    private fun remapReferences(spec: TableSpec, row: Row, remapped: Map<String, Map<String, String>>): Row {
+        var out = row
+        for (fk in spec.fks) {
+            val ref = row[fk.column] as? String ?: continue
+            val target = remapped[fk.refTable]?.get(ref) ?: continue
+            out = LinkedHashMap(out).apply { put(fk.column, target) }
+        }
+        return out
+    }
+
+    /** Containers also need the same volume: "Glas" with 200 ml and with 300 ml are different. */
+    private fun catalogKey(spec: TableSpec, row: Row): String {
+        val name = (row["name"] as? String).orEmpty().trim().lowercase(Locale.ROOT)
+        return if (spec === Tables.containers) "$name|${row["volumeMl"]}" else name
+    }
+
+    private fun liveByName(conn: Connection, spec: TableSpec): MutableMap<String, String> {
+        val rows = conn.query("SELECT * FROM ${spec.name} WHERE deleted = 0 ORDER BY createdAt") { rs ->
+            val volume = if (spec === Tables.containers) rs.getLong("volumeMl") else null
+            mapOf("id" to rs.getString("id"), "name" to rs.getString("name"), "volumeMl" to volume)
+        }
+        val out = HashMap<String, String>()
+        for (row in rows) out.putIfAbsent(catalogKey(spec, row), row["id"] as String)
+        return out
     }
 
     private fun applyRow(

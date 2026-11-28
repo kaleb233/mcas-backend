@@ -199,7 +199,8 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
             val mode = when (call.request.queryParameters["mode"] ?: "merge") {
                 "merge" -> ImportMode.MERGE
                 "replace" -> ImportMode.REPLACE
-                else -> badRequest("validation", "mode must be merge or replace")
+                "add" -> ImportMode.ADD
+                else -> badRequest("validation", "mode must be merge, replace or add")
             }
             val force = call.request.queryParameters["force"] == "true"
             withUpload(s, call) { file ->

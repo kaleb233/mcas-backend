@@ -16,7 +16,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
 - **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
 - **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
-- **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt
+- **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern)
 - **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie

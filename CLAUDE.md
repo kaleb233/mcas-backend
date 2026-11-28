@@ -60,6 +60,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Fremdschlüssel ohne ON-DELETE-Aktionen, `DEFERRABLE INITIALLY DEFERRED`.
 - Web-PUT/DELETE brauchen `baseRev` → 409 `stale` bei Abweichung. DailyLog wird feldweise per PATCH geändert.
 - Import-Abgleich: Basis = `import_base` (letzter Handy-Stand je Zeile); nur Spalten der Quelle werden verglichen.
+- Import „Nur ergänzen“ (`mode=add`): fügt nur unbekannte Zeilen ein, ändert/löscht nie, ordnet Kataloge über den Namen
+  zu (Behälter: Name + Volumen) und fasst `import_base` und das Backup-Wasserzeichen nicht an – sonst hielte der nächste
+  Handy-Abgleich die ergänzten Zeilen für „auf dem Handy gelöscht“.
 - Neue Migration = neue Datei `V<n>__name.sql`; bestehende nie ändern. Tabellen-Umbau nur als Java-Migration ohne Transaktion.
 
 ## Reaktionen (Basis der Analyse)
@@ -105,7 +108,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 
 - [x] Phase 0 – Fundament (Container, Auth, Backups, CI)
 - [x] Phase 1 – Import/Export mit 3-Wege-Abgleich, Tagebuch, Tabelle, Trends, Kataloge
-- [ ] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup → Feedback
+- [x] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup (28.11.2026) → Feedback läuft
 - [x] Phase 2a – Symptome & Reaktionen (Katalog mit Seeds, Episoden, Vorgeschichte, Notfall-Labor-Checkliste)
 - [x] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
 - [ ] Phase 2c – KI-Auswertung (optional): beliebiger OpenAI-kompatibler Endpunkt (OpenAI, Anthropic, Gemini, Mistral,

@@ -29,7 +29,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError } from '../../api/client';
-import { keys, useBackups, useCatalog, useImport, useInfo, useMe, useSaveCatalogItem } from '../../api/hooks';
+import { keys, useBackups, useCatalog, useImport, useInfo, useMe, useSaveCatalogItem, type ImportMode } from '../../api/hooks';
 import type { BackupDto, CatalogDto, ContainerDto, ImportReportDto, SymptomDefDto, TagDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale, setLanguage, type Language } from '../../i18n';
@@ -89,7 +89,7 @@ function DataTab() {
   const { t } = useTranslation();
   const importer = useImport();
   const [file, setFile] = useState<File | null>(null);
-  const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  const [mode, setMode] = useState<ImportMode>('merge');
   const [report, setReport] = useState<ImportReportDto | null>(null);
   const [askForce, setAskForce] = useState(false);
 
@@ -112,9 +112,10 @@ function DataTab() {
           <Text size="sm" c="dimmed">
             {t('importer.text')}
           </Text>
-          <Radio.Group value={mode} onChange={(value) => setMode(value as 'merge' | 'replace')} label={t('importer.mode')}>
+          <Radio.Group value={mode} onChange={(value) => setMode(value as ImportMode)} label={t('importer.mode')}>
             <Stack gap="xs" mt={6}>
               <Radio value="merge" label={t('importer.merge')} description={t('importer.mergeHint')} />
+              <Radio value="add" label={t('importer.add')} description={t('importer.addHint')} />
               <Radio value="replace" label={t('importer.replace')} description={t('importer.replaceHint')} color="red" />
             </Stack>
           </Radio.Group>

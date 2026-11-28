@@ -366,6 +366,8 @@ export const en: Dictionary = {
     mode: 'Mode',
     merge: 'Reconcile (recommended)',
     mergeHint: 'New and changed entries from the phone are added, deletions on the phone are applied, changes made on the web are kept.',
+    add: 'Add only',
+    addHint: 'Only adds entries the server does not know yet – e.g. old records converted to the app format. Changes and deletes nothing; foods, tags, containers and medications with the same name are reused. Later phone imports leave these entries alone.',
     replace: 'Replace',
     replaceHint: 'The server is set exactly to the backup. Entries made only on the web are lost.',
     chooseFile: 'Choose file',
