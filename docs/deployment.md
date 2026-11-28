@@ -16,14 +16,8 @@ services:
       TZ: Europe/Berlin
 ```
 
-The image is private (private repository). Log in once with a GitHub personal access token that has
-`read:packages`:
-
-```bash
-docker login ghcr.io -u kaleb233
-```
-
-Images are published for `linux/amd64` and `linux/arm64`.
+The image is public; `docker compose pull` works without logging in. Images are published for `linux/amd64` and
+`linux/arm64`. (If you publish your own fork to a private registry, log in there once with `docker login`.)
 
 ## Access from outside
 

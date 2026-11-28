@@ -28,12 +28,14 @@ ENV MCAS_VERSION=$MCAS_VERSION \
 WORKDIR /app
 COPY --from=server /src/server/build/install/mcas-server /app
 COPY --from=web /src/web/dist /app/web
+COPY LICENSE /app/LICENSE
 COPY docker/entrypoint.sh /usr/local/bin/mcas-entrypoint
 RUN chmod 0755 /usr/local/bin/mcas-entrypoint && mkdir -p /data
 
 LABEL org.opencontainers.image.title="MCAS Tracker Server" \
       org.opencontainers.image.description="Self-hosted backend and web app for the MCAS Tracker Android app" \
-      org.opencontainers.image.source="https://github.com/kaleb233/mcas-backend"
+      org.opencontainers.image.source="https://github.com/kaleb233/mcas-backend" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 
 EXPOSE 8420
 VOLUME ["/data"]
