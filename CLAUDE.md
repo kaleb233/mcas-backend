@@ -5,6 +5,8 @@
 MCAS Tracker Server – selbst gehostetes Backend + Desktop-Web-App zur Android-App `kaleb233/mcas-app`.
 Single-User. Ziel: Erfassen und Auswerten, um individuelle MCAS-Auslöser zu finden („was geht, was nicht“).
 Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
+**Öffentlich:** Repo und Image `ghcr.io/kaleb233/mcas-backend` sind public, Lizenz AGPL-3.0-only (`LICENSE`).
+Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 
 ## Tech-Stack
 
@@ -83,6 +85,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 
 ## Konventionen
 
+- **Öffentliches Repo:** niemals echte Gesundheitsdaten, Backups, Exporte, `data/`-Inhalte, Tokens oder Passwörter
+  committen. Fixtures, Testdaten und Screenshots nur synthetisch (`fixtures/make_fixture.py`).
 - Sprache im Code: Englisch. UI-Texte nur über `web/src/i18n/de.ts` **und** `en.ts` (en ist gegen de typisiert).
 - Commits: Englisch, conventional commits (feat/fix/ci/docs/test/chore).
 - Kommentare nur für nicht-offensichtliches „Warum“.

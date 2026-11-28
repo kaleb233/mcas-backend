@@ -1,6 +1,5 @@
 # MCAS Tracker Server – one container, one volume.
 #   docker compose up -d      → http://<host>:8420
-# The image is private: run `docker login ghcr.io` once (see README).
 services:
   mcas:
     image: ghcr.io/kaleb233/mcas-backend:latest

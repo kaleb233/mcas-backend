@@ -1,6 +1,6 @@
 # MCAS Tracker Server
 
-Selbst gehostetes Backend und Desktop-Web-App für die [MCAS-Tracker-App](https://github.com/kaleb233/mcas-app). Ein Container, ein Datenverzeichnis – so einfach zu betreiben wie Actual Budget.
+Selbst gehostetes Backend und Desktop-Web-App für den MCAS Tracker (Android-App, derzeit privat; ein neuer mobiler Client für diesen Server ist geplant). Ein Container, ein Datenverzeichnis – so einfach zu betreiben wie Actual Budget.
 
 Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was geht und was nicht**.
 
@@ -31,17 +31,15 @@ Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), Austest-Protokol
 | **Tabelle** | **Trends** |
 | ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
+## Wichtiger Hinweis
+
+MCAS Tracker ist ein privates Tagebuch- und Auswertungswerkzeug, **kein Medizinprodukt**. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Die Analyse zeigt Hinweise und Zusammenhänge in den eigenen Daten, keine Beweise – Austests und Therapieänderungen bitte nur in Absprache mit deiner Ärztin oder deinem Arzt, nach schweren Reaktionen nur unter ärztlicher Aufsicht. Bei Anzeichen einer Anaphylaxie sofort den Notruf **112** wählen.
+
 ## Installation
 
-Voraussetzung: Docker mit Compose (Homelab, NAS, Raspberry Pi 4/5 – `amd64` und `arm64`).
+Voraussetzung: Docker mit Compose (Homelab, NAS, Raspberry Pi 4/5 – `amd64` und `arm64`). Das Image ist öffentlich, eine Anmeldung bei der Registry ist nicht nötig.
 
-1. **Einmalig bei GHCR anmelden** (das Image ist privat): auf GitHub unter *Settings → Developer settings → Personal access tokens* ein Token mit dem Recht `read:packages` erstellen, dann
-
-   ```bash
-   docker login ghcr.io -u kaleb233
-   ```
-
-2. **`docker-compose.yml` anlegen** (liegt auch im Repo):
+1. **`docker-compose.yml` anlegen** (liegt auch im Repo):
 
    ```yaml
    services:
@@ -57,7 +55,7 @@ Voraussetzung: Docker mit Compose (Homelab, NAS, Raspberry Pi 4/5 – `amd64` un
          TZ: Europe/Berlin
    ```
 
-3. **Starten**
+2. **Starten**
 
    ```bash
    docker compose up -d
@@ -130,3 +128,9 @@ Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Analyse-Me
 - [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App), später mit Erfassen per Sprache und Foto
 - [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis (mit KI-Stufe 3)
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
+
+## Lizenz
+
+[GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Kurz: frei nutzbar, veränderbar und weitergebbar. Wer eine veränderte Version für andere betreibt – auch nur als Web-Dienst – muss deren Quellcode unter derselben Lizenz zugänglich machen.
+
+Sicherheitslücken bitte nicht als öffentliches Issue melden, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
