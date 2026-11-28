@@ -114,7 +114,19 @@ UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'
 
 Testdaten (`fixtures/`) erzeugt `python3 fixtures/make_fixture.py` – ein App-Backup mit 120 Tagen realistischer Daten.
 
-Architektur, Konventionen und Entscheidungen: [CLAUDE.md](CLAUDE.md). Analyse-Methodik: [docs/analysis.md](docs/analysis.md). Sync-Entwurf (pausiert): [docs/sync-protocol.md](docs/sync-protocol.md).
+Weitere Dokumentation:
+
+| Dokument | Inhalt |
+|---|---|
+| [docs/roadmap.md](docs/roadmap.md) | Produktplan, Stand, nächste Schritte, bekannte Grenzen |
+| [docs/architecture.md](docs/architecture.md) | Aufbau von Server und Web-App |
+| [docs/adr/](docs/adr/README.md) | Grundsatzentscheidungen mit Begründung |
+| [docs/analysis.md](docs/analysis.md) | Methodik der Auslöser-Analyse |
+| [docs/ai.md](docs/ai.md) | Konzept der optionalen KI-Auswertung |
+| [docs/testing.md](docs/testing.md) | Tests und synthetische Testdaten |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Mitwirken |
+| [docs/sync-protocol.md](docs/sync-protocol.md) | Sync-Entwurf (pausiert) |
+| [CLAUDE.md](CLAUDE.md) | kompaktes Projektgedächtnis für Claude Code |
 
 ## Roadmap
 

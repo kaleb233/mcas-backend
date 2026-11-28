@@ -8,6 +8,32 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 **Öffentlich:** Repo und Image `ghcr.io/kaleb233/mcas-backend` sind public, Lizenz AGPL-3.0-only (`LICENSE`).
 Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 
+## Dokumentation (bei Bedarf lesen, beim Ändern mitpflegen)
+
+| Datei | Inhalt |
+|---|---|
+| `docs/roadmap.md` | Produktplan, Nutzer-Entscheidungen, Stand, **Spezifikation des nächsten Schritts**, bekannte Grenzen |
+| `docs/architecture.md` | Aufbau Server/Web, Datenfluss, Schreibpfad, Analyse-Pipeline, Auslieferung |
+| `docs/adr/` | Grundsatzentscheidungen mit Begründung (neue Entscheidung = neue ADR-Datei) |
+| `docs/analysis.md` | verbindliche Methodik der Analyse |
+| `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
+| `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
+| `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
+| `docs/sync-protocol.md` | pausiert, Referenz für Identität/Merge/Tombstones |
+| `CONTRIBUTING.md`, `SECURITY.md` | für das öffentliche Repo |
+
+## Arbeitsweise
+
+- Ablauf je Phase: planen → Nutzer gibt frei → umsetzen mit Tests → ein PR → Nutzer merged. `main` baut automatisch
+  Image und Release; der Nutzer deployt und testet selbst.
+- Das Homelab (Docker-Host, VPN, Reverse Proxy, Backups dort) betreibt der Nutzer selbst – gehört nicht zum Projekt,
+  nicht danach fragen.
+- Gespräch, Doku und Oberfläche auf Deutsch, Code und Commits auf Englisch. Der Nutzer schätzt direkte Empfehlungen.
+- Abweichungen vom freigegebenen Plan offen benennen und begründen (in PR und Doku).
+- Feedback mit echten Daten nie in öffentliche Issues; Screenshots für Doku nur aus den synthetischen Testdaten.
+- App-Repo `mcas-app`: ein Merge auf `main` baut ein Release-APK, das über die installierte App geht – dort nie
+  ohne vom Nutzer getestete Vorschau mergen.
+
 ## Tech-Stack
 
 - **Server:** Kotlin 2.4, Ktor 3.6 (Netty), JVM 21, kotlinx.serialization, Gradle 8.14 (Kotlin DSL + Version Catalog)
@@ -29,7 +55,7 @@ server/src/main/kotlin/com/mcas/server/
 ├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h),
 │                         AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs)
-├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (Import heute, Sync in Phase 3)
+├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (heute für den Import; Basis für künftige Clients)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
 ├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
 │                         EntryService (CRUD, Kataloge, PATCH)
@@ -104,23 +130,24 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - E2E lokal: `./gradlew :server:installDist && cd web && npm run build && npx playwright test`
   (Screenshots mit `SCREENSHOT_DIR=<pfad>`).
 
-## Roadmap / Status
+## Stolpersteine
 
-- [x] Phase 0 – Fundament (Container, Auth, Backups, CI)
-- [x] Phase 1 – Import/Export mit 3-Wege-Abgleich, Tagebuch, Tabelle, Trends, Kataloge
-- [x] Checkpoint: Nutzer deployt aufs Homelab und importiert sein Backup (28.11.2026) → Feedback läuft
-- [x] Phase 2a – Symptome & Reaktionen (Katalog mit Seeds, Episoden, Vorgeschichte, Notfall-Labor-Checkliste)
-- [x] Phase 2b – Trigger-Analyse (geschichtetes O/E + Tages-Verschiebetest), gute/schlechte Tage, Korrelationen, Übersicht
-- [ ] Phase 2c – KI-Auswertung (optional): beliebiger OpenAI-kompatibler Endpunkt (OpenAI, Anthropic, Gemini, Mistral,
-      OpenRouter oder lokal: Ollama, LM Studio, llama.cpp, vLLM). Stufe 1 erklären (Analyse, Schub-Nachbesprechung,
-      Wochenrückblick, Datenqualität), Stufe 2 Vorschläge (Notizen → Auslöser, Lebensmittel-Eigenschaften,
-      Hilfsstoff-Check), Stufe 3 Chat und Entwürfe (mit Phase 4). Opt-in, datensparsam, die KI schreibt und rechnet
-      nie selbst – Konzept in `docs/ai.md`
-- [ ] Phase 3 – **Neu (Nutzer, 26.11.2026, noch nicht endgültig):** Die Android-App wird voraussichtlich neu als
-      Client dieses Backends geschrieben. Dann entfallen App-Härtung (3a) und Outbox-Sync (3b); stattdessen
-      Geräte-Token, OpenAPI-Doku und eine API, die für einen mobilen Client (ggf. mit Offline-Warteschlange) taugt.
-      Die alte App bleibt nur Datenquelle (Import). Neue Tabellen müssen nicht Room-kompatibel sein;
-      `docs/sync-protocol.md` ist bis dahin nur Referenz.
-- [ ] Phase 4 – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
-      (zusammen mit KI-Stufe 3: Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text)
+- Mantine 9: `Grid` nimmt `gap` (nicht `gutter`); `Select` hat die Rolle `combobox`; die Radios von `SegmentedControl`
+  sind versteckt – im E2E das Label anklicken. Modale Dialoge erst nach `onExitTransitionEnd` leeren (`useModalItem`).
+- TanStack Table bleibt auf v8 (v9 hat eine neue API). Playwright bleibt auf 1.63 (vorinstalliertes Chromium).
+- ECharts: `visualMap` braucht `dimension`, wenn die Datenpunkte zusätzliche Spalten tragen; eine y-Achse pro Diagramm.
+- Deutsche Prozentangaben aus `toLocaleString` enthalten ein geschütztes Leerzeichen (`18\u00a0%`).
+- i18next: `count` als Platzhalter löst Pluralformen aus (`key_one`/`key_other`) – für reine Zahlen andere Namen nehmen.
+- Analyse-Ergebnisse sind gecacht (Schlüssel: Parameter + höchste `rev` + Epoche, 10 min); Tests rufen Engines direkt.
+
+## Roadmap / Status (Details und Spezifikationen: `docs/roadmap.md`)
+
+- [x] Phase 0–1 – Fundament, Import/Export mit 3-Wege-Abgleich, Tagebuch, Tabelle, Trends, Kataloge (#1)
+- [x] Phase 2a/2b – Symptome & Reaktionen, Analyse (Auslöser, Tage, Zusammenhänge), Übersicht (#2, #3)
+- [x] Öffentlich unter AGPL-3.0 (#4); Import-Modus „Nur ergänzen“ (#5)
+- [x] Checkpoint: Homelab-Deploy und echte Daten importiert (28.11.2026) – läuft, kein offenes Feedback
+- [ ] **Nächster Schritt: Phase 4a – Austesten & Therapiephasen** (Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
+- [ ] Phase 3 – mobiler Client: App wird voraussichtlich neu als Client geschrieben, Sync der alten App pausiert
+- [ ] Phase 4b–4d – Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
