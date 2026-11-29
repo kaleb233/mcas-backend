@@ -6,7 +6,7 @@ import com.mcas.server.api.ChallengeService
 import com.mcas.server.api.DayService
 import com.mcas.server.api.EntryService
 import com.mcas.server.api.AttachmentService
-import com.mcas.server.api.ErrorDto
+import com.mcas.core.api.ErrorDto
 import com.mcas.server.api.LabService
 import com.mcas.server.api.ScheduleService
 import com.mcas.server.api.ProfileService

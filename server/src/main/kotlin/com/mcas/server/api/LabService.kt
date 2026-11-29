@@ -6,6 +6,12 @@ import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import java.time.ZoneId
+import com.mcas.core.api.LabReportDto
+import com.mcas.core.api.LabResultBatchInput
+import com.mcas.core.api.LabResultDto
+import com.mcas.core.api.LabResultInput
+import com.mcas.core.api.LabTestDto
+import com.mcas.core.api.LabTestInput
 
 /** Lab tests (catalogue), lab values and the lab report with the tryptase rule. */
 class LabService(

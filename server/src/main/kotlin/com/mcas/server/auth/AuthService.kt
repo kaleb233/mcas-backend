@@ -1,7 +1,7 @@
 package com.mcas.server.auth
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.UserDto
+import com.mcas.core.api.UserDto
 import com.mcas.server.api.badRequest
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids

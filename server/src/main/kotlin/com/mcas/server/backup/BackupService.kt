@@ -1,7 +1,7 @@
 package com.mcas.server.backup
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.BackupDto
+import com.mcas.core.api.BackupDto
 import com.mcas.server.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids

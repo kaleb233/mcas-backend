@@ -1,13 +1,13 @@
 package com.mcas.server
 
-import com.mcas.server.api.MedicationDefInput
-import com.mcas.server.api.ProfileContactDto
-import com.mcas.server.api.ProfileDiagnosisDto
-import com.mcas.server.api.ProfileDoctorDto
-import com.mcas.server.api.ProfileDto
-import com.mcas.server.api.ProfileInput
-import com.mcas.server.api.ProfileIntoleranceDto
-import com.mcas.server.api.ProfileMedicationDto
+import com.mcas.core.api.MedicationDefInput
+import com.mcas.core.api.ProfileContactDto
+import com.mcas.core.api.ProfileDiagnosisDto
+import com.mcas.core.api.ProfileDoctorDto
+import com.mcas.core.api.ProfileDto
+import com.mcas.core.api.ProfileInput
+import com.mcas.core.api.ProfileIntoleranceDto
+import com.mcas.core.api.ProfileMedicationDto
 import com.mcas.server.api.ProfileService
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Seeds

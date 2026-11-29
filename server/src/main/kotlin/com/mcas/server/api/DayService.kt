@@ -17,6 +17,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import com.mcas.core.api.DayDetailDto
+import com.mcas.core.api.DayMedicationDto
+import com.mcas.core.api.DaySummaryDto
+import com.mcas.core.api.EpisodeSummaryDto
+import com.mcas.core.api.TimelineDto
 
 /** What the reaction logic needs for a date range, loaded in one go. */
 data class ReactionInputs(

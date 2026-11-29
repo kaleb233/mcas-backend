@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.Rules
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Row
@@ -16,6 +17,22 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import java.sql.Connection
+import com.mcas.core.api.CatalogDto
+import com.mcas.core.api.ChangeLogDto
+import com.mcas.core.api.ContainerInput
+import com.mcas.core.api.DailyLogDto
+import com.mcas.core.api.DayTagInput
+import com.mcas.core.api.DrinkInput
+import com.mcas.core.api.EpisodeInput
+import com.mcas.core.api.FoodInput
+import com.mcas.core.api.MealInput
+import com.mcas.core.api.MedicationDefInput
+import com.mcas.core.api.MedicationEntryInput
+import com.mcas.core.api.NightEntryInput
+import com.mcas.core.api.SymptomDefDto
+import com.mcas.core.api.SymptomDefInput
+import com.mcas.core.api.SymptomEntryInput
+import com.mcas.core.api.TagInput
 
 /**
  * Web writes. Updates and deletes carry the rev the client last saw (`baseRev`);
@@ -24,7 +41,7 @@ import java.sql.Connection
 class EntryService(private val db: Database, private val store: RowStore) {
     companion object {
         const val SOURCE = "web"
-        private const val COMMENT_MAX = 2000
+        private const val COMMENT_MAX = Rules.COMMENT_MAX
     }
 
     // ---- Entries -------------------------------------------------------------------------
@@ -91,14 +108,14 @@ class EntryService(private val db: Database, private val store: RowStore) {
     // ---- Daily log -----------------------------------------------------------------------
 
     private val dailyLogFields: Map<String, (JsonPrimitive) -> Any?> = mapOf(
-        "weightMorningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", 10.0, 400.0) },
-        "weightEveningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", 10.0, 400.0) },
-        "energyLevel" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", -3, 3) },
+        "weightMorningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", Rules.WEIGHT_KG) },
+        "weightEveningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", Rules.WEIGHT_KG) },
+        "energyLevel" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", Rules.ENERGY) },
         "sleepStartTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("sleepStartTime"), "sleepStartTime") },
         "firstDrinkTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("firstDrinkTime"), "firstDrinkTime") },
-        "urinVolumeMl" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", 0, 10_000) },
-        "urinSG" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", 1.0, 1.05) },
-        "comment" to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", 5000) },
+        "urinVolumeMl" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", Rules.URINE_VOLUME_ML) },
+        "urinSG" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
+        "comment" to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
         "symptomFree" to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
     )
 
@@ -181,7 +198,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         "date" to Validation.date(input.date),
         "timestamp" to Validation.timestamp(input.timestamp, "timestamp"),
         "containerId" to input.containerId,
-        "volumeMl" to Validation.range(input.volumeMl.toLong(), "volumeMl", 1, 5000),
+        "volumeMl" to Validation.range(input.volumeMl.toLong(), "volumeMl", Rules.DRINK_VOLUME_ML),
         "isNight" to input.isNight,
         "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
     )
@@ -195,7 +212,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     )
 
     private fun mealFoods(input: MealInput): List<String> {
-        if (input.foodIds.size > 100) badRequest("validation", "too many foods")
+        if (input.foodIds.size > Rules.MAX_MEAL_FOODS) badRequest("validation", "too many foods")
         return input.foodIds.distinct().sorted()
     }
 
@@ -203,7 +220,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         "date" to Validation.date(input.date),
         "timestamp" to Validation.timestamp(input.timestamp, "timestamp"),
         "medicationDefId" to input.medicationDefId,
-        "dose" to Validation.range(input.dose, "dose", 0.0, 1_000_000.0),
+        "dose" to Validation.range(input.dose, "dose", Rules.DOSE),
         "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
     )
 
@@ -217,24 +234,24 @@ class EntryService(private val db: Database, private val store: RowStore) {
     private fun nightValues(input: NightEntryInput): Row = mapOf(
         "date" to Validation.date(input.date),
         "wakeTime" to Validation.timestamp(input.wakeTime, "wakeTime"),
-        "drinkVolumeMl" to Validation.range(input.drinkVolumeMl?.toLong(), "drinkVolumeMl", 1, 3000),
+        "drinkVolumeMl" to Validation.range(input.drinkVolumeMl?.toLong(), "drinkVolumeMl", Rules.NIGHT_DRINK_VOLUME_ML),
         "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
     )
 
     private fun containerValues(input: ContainerInput): Row = mapOf(
-        "name" to Validation.text(input.name, "name", 100, required = true),
-        "volumeMl" to Validation.range(input.volumeMl.toLong(), "volumeMl", 1, 5000),
+        "name" to Validation.text(input.name, "name", Rules.NAME_MAX, required = true),
+        "volumeMl" to Validation.range(input.volumeMl.toLong(), "volumeMl", Rules.CONTAINER_VOLUME_ML),
         "sortOrder" to input.sortOrder,
         "isActive" to input.isActive,
     )
 
     private fun foodValues(input: FoodInput): Row = mapOf(
-        "name" to Validation.text(input.name, "name", 100, required = true),
+        "name" to Validation.text(input.name, "name", Rules.NAME_MAX, required = true),
         "category" to Validation.oneOf(input.category, "category", Validation.FOOD_CATEGORIES),
         "isProteinRich" to input.isProteinRich,
         "isHistamineRich" to input.isHistamineRich,
         "isActive" to input.isActive,
-        "histamineLevel" to Validation.range(input.histamineLevel?.toLong(), "histamineLevel", 0, 3),
+        "histamineLevel" to Validation.range(input.histamineLevel?.toLong(), "histamineLevel", Rules.HISTAMINE_LEVEL),
         "isLiberator" to input.isLiberator,
         "isDaoBlocker" to input.isDaoBlocker,
         "tolerance" to Validation.oneOf(input.tolerance, "tolerance", Validation.TOLERANCES),
@@ -242,7 +259,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     )
 
     private fun tagValues(input: TagInput): Row = mapOf(
-        "name" to Validation.text(input.name, "name", 100, required = true),
+        "name" to Validation.text(input.name, "name", Rules.NAME_MAX, required = true),
         "category" to Validation.oneOf(input.category, "category", Validation.TAG_CATEGORIES),
         "color" to Validation.text(input.color, "color", 20),
         "sortOrder" to input.sortOrder,
@@ -251,7 +268,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     )
 
     private fun symptomDefValues(input: SymptomDefInput, builtIn: Boolean): Row = mapOf(
-        "name" to Validation.text(input.name, "name", 100, required = !builtIn),
+        "name" to Validation.text(input.name, "name", Rules.NAME_MAX, required = !builtIn),
         "organSystem" to Validation.oneOf(input.organSystem, "organSystem", Validation.ORGAN_SYSTEMS),
         "sortOrder" to input.sortOrder,
         "isActive" to input.isActive,
@@ -262,8 +279,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
         "timestamp" to Validation.timestamp(input.timestamp, "timestamp"),
         "timeApprox" to input.timeApprox,
         "symptomDefId" to input.symptomDefId,
-        "severity" to Validation.range(input.severity.toLong(), "severity", 1, 3),
-        "durationMin" to Validation.range(input.durationMin?.toLong(), "durationMin", 1, 14 * 24 * 60),
+        "severity" to Validation.range(input.severity.toLong(), "severity", Rules.SYMPTOM_SEVERITY),
+        "durationMin" to Validation.range(input.durationMin?.toLong(), "durationMin", Rules.SYMPTOM_DURATION_MIN),
         "episodeId" to input.episodeId,
         "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
     )
@@ -272,12 +289,12 @@ class EntryService(private val db: Database, private val store: RowStore) {
         val start = Validation.timestamp(input.startTime, "startTime")
         val end = input.endTime?.let { Validation.timestamp(it, "endTime") }
         if (end != null && end < start) badRequest("validation", "endTime must not be before startTime")
-        if (input.suspectedFoodIds.size > 50 || input.suspectedTagIds.size > 50) badRequest("validation", "too many suspects")
+        if (input.suspectedFoodIds.size > Rules.MAX_SUSPECTS || input.suspectedTagIds.size > Rules.MAX_SUSPECTS) badRequest("validation", "too many suspects")
         return mapOf(
             "date" to Validation.date(input.date),
             "startTime" to start,
             "endTime" to end,
-            "grade" to Validation.range(input.grade.toLong(), "grade", 1, 4),
+            "grade" to Validation.range(input.grade.toLong(), "grade", Rules.EPISODE_GRADE),
             "suspectedFoodIds" to input.suspectedFoodIds.distinct().sorted(),
             "suspectedTagIds" to input.suspectedTagIds.distinct().sorted(),
             "comment" to Validation.text(input.comment, "comment", COMMENT_MAX),
@@ -285,7 +302,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     }
 
     private fun medicationDefValues(input: MedicationDefInput): Row = mapOf(
-        "name" to Validation.text(input.name, "name", 100, required = true),
+        "name" to Validation.text(input.name, "name", Rules.NAME_MAX, required = true),
         "unit" to Validation.text(input.unit, "unit", 20, required = true),
         "defaultDose" to Validation.range(input.defaultDose, "defaultDose", 0.0, 1_000_000.0),
         "sortOrder" to input.sortOrder,

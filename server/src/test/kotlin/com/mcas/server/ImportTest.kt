@@ -1,11 +1,11 @@
 package com.mcas.server
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.ChallengeInput
-import com.mcas.server.api.ChallengeStepDto
-import com.mcas.server.api.DrinkInput
-import com.mcas.server.api.FoodInput
-import com.mcas.server.api.ScheduleInput
+import com.mcas.core.api.ChallengeInput
+import com.mcas.core.api.ChallengeStepDto
+import com.mcas.core.api.DrinkInput
+import com.mcas.core.api.FoodInput
+import com.mcas.core.api.ScheduleInput
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Tables
 import com.mcas.server.db.exec
@@ -201,7 +201,7 @@ class ImportTest {
             clock.advance()
             services.entries.updateDayTag(
                 dayTag[0] as String,
-                com.mcas.server.api.DayTagInput(dayTag[2] as String, flush.id, dayTag[3] as Long, "nach Pizza", baseRev = dayTag[1] as Long),
+                com.mcas.core.api.DayTagInput(dayTag[2] as String, flush.id, dayTag[3] as Long, "nach Pizza", baseRev = dayTag[1] as Long),
             )
             val copy = Fixtures.appBackupCopy(dir)
             phone(copy) { conn ->

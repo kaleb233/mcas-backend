@@ -19,6 +19,16 @@ import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import com.mcas.core.api.ActiveChallengeDto
+import com.mcas.core.api.ApplyVerdictInput
+import com.mcas.core.api.ChallengeDto
+import com.mcas.core.api.ChallengeEvaluationDto
+import com.mcas.core.api.ChallengeInput
+import com.mcas.core.api.ChallengePrecheckDto
+import com.mcas.core.api.ChallengeSafetyDto
+import com.mcas.core.api.ChallengeStepDto
+import com.mcas.core.api.FoodDto
+import com.mcas.core.api.SafetyReasonDto
 
 /**
  * Food challenges. The server only proposes – step outcomes, the verdict and the food's tolerance are

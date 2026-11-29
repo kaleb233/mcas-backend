@@ -5,95 +5,24 @@ import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
-import com.mcas.server.db.Seeds
 import com.mcas.server.db.Stored
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
 import com.mcas.server.db.queryOne
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-
-@Serializable
-data class ProfileDiagnosisDto(
-    val text: String,
-    /** CONFIRMED or SUSPECTED – as told by the person, printed as "V. a. / suspected". */
-    val status: String,
-    /** Free text such as "2024" or "03/2025". */
-    val since: String?,
-)
-
-@Serializable
-data class ProfileIntoleranceDto(
-    val substance: String,
-    /** DRUG, EXCIPIENT, FOOD or OTHER. */
-    val kind: String,
-    val reaction: String?,
-    val severe: Boolean,
-)
-
-@Serializable
-data class ProfileMedicationDto(
-    /** Link to the catalogue; the name is always stored, so the card survives a deleted medication. */
-    val medicationDefId: String?,
-    val name: String,
-    /** As prescribed – never pre-filled from the catalogue's logging default. */
-    val dose: String?,
-    val instructions: String?,
-)
-
-@Serializable
-data class ProfileContactDto(val name: String, val relation: String?, val phone: String)
-
-@Serializable
-data class ProfileDoctorDto(val name: String, val specialty: String?, val phone: String?, val address: String?)
-
-@Serializable
-data class ProfileDto(
-    val name: String?,
-    val birthDate: String?,
-    val bloodType: String?,
-    val diagnoses: List<ProfileDiagnosisDto>,
-    val intolerances: List<ProfileIntoleranceDto>,
-    val emergencyMeds: List<ProfileMedicationDto>,
-    val contacts: List<ProfileContactDto>,
-    val doctors: List<ProfileDoctorDto>,
-    /** Word for word from the doctor's plan. */
-    val emergencyPlan: String?,
-    val emergencyPlanAuthor: String?,
-    val emergencyPlanDate: String?,
-    /** Anaesthesia, surgery, contrast media. */
-    val anesthesiaNotes: String?,
-    val notes: String?,
-    /** 0 until the profile was saved once. */
-    val rev: Long,
-    /** "As of" on card and report; null until saved. */
-    val updatedAt: Long?,
-)
-
-@Serializable
-data class ProfileInput(
-    val name: String?,
-    val birthDate: String?,
-    val bloodType: String?,
-    val diagnoses: List<ProfileDiagnosisDto>,
-    val intolerances: List<ProfileIntoleranceDto>,
-    val emergencyMeds: List<ProfileMedicationDto>,
-    val contacts: List<ProfileContactDto>,
-    val doctors: List<ProfileDoctorDto>,
-    val emergencyPlan: String?,
-    val emergencyPlanAuthor: String?,
-    val emergencyPlanDate: String?,
-    val anesthesiaNotes: String?,
-    val notes: String?,
-    /** 0 to create the profile. */
-    val baseRev: Long,
-)
+import com.mcas.core.api.ProfileContactDto
+import com.mcas.core.api.ProfileDiagnosisDto
+import com.mcas.core.api.ProfileDoctorDto
+import com.mcas.core.api.ProfileDto
+import com.mcas.core.api.ProfileInput
+import com.mcas.core.api.ProfileIntoleranceDto
+import com.mcas.core.api.ProfileMedicationDto
 
 /**
  * The profile behind report and emergency card: one row with a fixed id. Everything in it is entered by the
@@ -198,7 +127,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
 
     companion object {
         /** Fixed, so every client writes the same row. */
-        val ID: String = Ids.uuidV5(Seeds.NAMESPACE, "profile:singleton").toString()
+        val ID: String = com.mcas.core.Ids.PROFILE_ID
         val DIAGNOSIS_STATUSES = setOf("CONFIRMED", "SUSPECTED")
         val INTOLERANCE_KINDS = setOf("DRUG", "EXCIPIENT", "FOOD", "OTHER")
         val BLOOD_TYPES = setOf("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-")

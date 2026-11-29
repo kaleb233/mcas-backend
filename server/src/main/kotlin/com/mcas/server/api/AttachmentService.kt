@@ -18,6 +18,10 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import java.time.Instant
 import java.time.ZoneId
+import com.mcas.core.api.AttachmentDto
+import com.mcas.core.api.AttachmentInput
+import com.mcas.core.api.FileCleanupDto
+import com.mcas.core.api.FileStatsDto
 
 /** Upload context, validated before the body is read. */
 data class UploadParams(

@@ -1,6 +1,6 @@
 package com.mcas.server.analysis
 
-import com.mcas.server.api.DayVitalsDto
+import com.mcas.core.api.DayVitalsDto
 import com.mcas.server.db.query
 import java.sql.Connection
 
@@ -22,7 +22,7 @@ data class VitalObs(
  */
 object RestingVitals {
     /** Also the tie-break order for the primary position. */
-    val POSITIONS = listOf("SITTING", "SUPINE", "STANDING")
+    val POSITIONS = com.mcas.core.Rules.VITAL_POSITIONS
 
     /** A symptom without a duration counts as lasting one hour for "during a reaction". */
     const val UNDATED_EVENT_MS = Reactions.HOUR

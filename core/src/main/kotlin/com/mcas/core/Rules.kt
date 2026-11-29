@@ -1,0 +1,52 @@
+package com.mcas.core
+
+/**
+ * Allowed values and limits of the journal inputs. The server validates with them and clients mirror them, so a
+ * form never accepts what the server rejects. Rules of the other modules (labs, challenges, profile, stand test)
+ * move here when a client needs them.
+ */
+object Rules {
+    val FOOD_CATEGORIES = setOf("MEAT", "FISH", "DAIRY", "GRAIN", "VEGETABLE", "FRUIT", "SWEET", "OTHER")
+    val MEAL_SIZES = setOf("SMALL", "LARGE", "SNACK")
+    val MEAL_PREPARATIONS = setOf("FRESH", "LEFTOVER", "PROCESSED", "EATING_OUT")
+    val TAG_CATEGORIES = setOf("TRIGGER", "ACTIVITY", "SYMPTOM", "ENVIRONMENT", "OTHER")
+    val TOLERANCES = setOf("UNKNOWN", "SAFE", "DOSE_DEPENDENT", "AVOID", "TESTING")
+    val MEDICATION_KINDS = setOf("H1", "H2", "STABILIZER", "LEUKOTRIENE", "EMERGENCY", "SUPPLEMENT", "OTHER")
+
+    /** In display order. */
+    val ORGAN_SYSTEMS = listOf("SKIN", "GI", "CARDIO", "RESPIRATORY", "NEURO", "MUSCULOSKELETAL", "GENERAL", "OTHER")
+
+    /** Airway and circulation: any such symptom makes a reaction critical (ADR 0008). */
+    val CRITICAL_ORGANS = setOf("RESPIRATORY", "CARDIO")
+
+    /** Body positions of a vital sign measurement, in the tie-break order of the primary position. */
+    val VITAL_POSITIONS = listOf("SITTING", "SUPINE", "STANDING")
+
+    const val NAME_MAX = 100
+    const val COMMENT_MAX = 2000
+    const val DAILY_COMMENT_MAX = 5000
+    const val MAX_MEAL_FOODS = 100
+    const val MAX_SUSPECTS = 50
+
+    /** Every timestamp: 2000-01-01 until 2100-01-01 (epoch ms). */
+    val TIMESTAMP = 946_684_800_000L..4_102_444_800_000L
+    val DRINK_VOLUME_ML = 1L..5000L
+    val CONTAINER_VOLUME_ML = 1L..5000L
+    val NIGHT_DRINK_VOLUME_ML = 1L..3000L
+    val DOSE = 0.0..1_000_000.0
+    val HISTAMINE_LEVEL = 0L..3L
+    val SYMPTOM_SEVERITY = 1L..3L
+    val SYMPTOM_DURATION_MIN = 1L..(14 * 24 * 60L)
+    val EPISODE_GRADE = 1L..4L
+    val ENERGY = -3L..3L
+    val WEIGHT_KG = 10.0..400.0
+    val URINE_VOLUME_ML = 0L..10_000L
+    val URINE_SG = 1.0..1.05
+    val HEART_RATE = 20L..250L
+    val SYSTOLIC = 50L..260L
+    val DIASTOLIC = 20L..180L
+    val SPO2 = 50L..100L
+
+    /** A client may date a new row back, but not ahead of the server clock by more than this. */
+    const val MAX_CLOCK_SKEW_MS = 5 * 60_000L
+}

@@ -14,6 +14,10 @@ import java.sql.Connection
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleDto
+import com.mcas.core.api.ScheduleInput
+import com.mcas.core.api.ScheduleSuggestionDto
 
 /** Therapy phases: one row per stretch of a regular medication with a fixed dose. */
 class ScheduleService(private val db: Database, private val store: RowStore, private val entries: EntryService) {

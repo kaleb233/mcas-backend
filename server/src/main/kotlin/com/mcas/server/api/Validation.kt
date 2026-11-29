@@ -1,16 +1,17 @@
 package com.mcas.server.api
 
+import com.mcas.core.Rules
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 object Validation {
-    val FOOD_CATEGORIES = setOf("MEAT", "FISH", "DAIRY", "GRAIN", "VEGETABLE", "FRUIT", "SWEET", "OTHER")
-    val MEAL_SIZES = setOf("SMALL", "LARGE", "SNACK")
-    val MEAL_PREPARATIONS = setOf("FRESH", "LEFTOVER", "PROCESSED", "EATING_OUT")
-    val TAG_CATEGORIES = setOf("TRIGGER", "ACTIVITY", "SYMPTOM", "ENVIRONMENT", "OTHER")
-    val TOLERANCES = setOf("UNKNOWN", "SAFE", "DOSE_DEPENDENT", "AVOID", "TESTING")
-    val MEDICATION_KINDS = setOf("H1", "H2", "STABILIZER", "LEUKOTRIENE", "EMERGENCY", "SUPPLEMENT", "OTHER")
-    val ORGAN_SYSTEMS = com.mcas.server.db.Seeds.ORGAN_SYSTEMS.toSet()
+    val FOOD_CATEGORIES = Rules.FOOD_CATEGORIES
+    val MEAL_SIZES = Rules.MEAL_SIZES
+    val MEAL_PREPARATIONS = Rules.MEAL_PREPARATIONS
+    val TAG_CATEGORIES = Rules.TAG_CATEGORIES
+    val TOLERANCES = Rules.TOLERANCES
+    val MEDICATION_KINDS = Rules.MEDICATION_KINDS
+    val ORGAN_SYSTEMS = Rules.ORGAN_SYSTEMS.toSet()
 
     fun date(value: String?, field: String = "date"): String {
         if (value == null) badRequest("validation", "$field is required")
@@ -49,8 +50,13 @@ object Validation {
         return value
     }
 
+    fun range(value: Long?, field: String, limits: LongRange): Long? = range(value, field, limits.first, limits.last)
+
+    fun range(value: Double?, field: String, limits: ClosedFloatingPointRange<Double>): Double? =
+        range(value, field, limits.start, limits.endInclusive)
+
     fun timestamp(value: Long?, field: String): Long {
         if (value == null) badRequest("validation", "$field is required")
-        return range(value, field, 946684800000L, 4102444800000L)!!
+        return range(value, field, Rules.TIMESTAMP.first, Rules.TIMESTAMP.last)!!
     }
 }

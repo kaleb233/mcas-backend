@@ -13,4 +13,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "mcas-backend"
-include(":server")
+include(":core", ":server")

@@ -565,7 +565,7 @@ class TriggerEngine(
         const val CO_SHARE = 0.5
         const val RESCUE_MS = 2 * Reactions.HOUR
         private val COMPARISON_JITTER = longArrayOf(-Reactions.HOUR, 0, Reactions.HOUR)
-        val CRITICAL_ORGANS = setOf("RESPIRATORY", "CARDIO")
+        val CRITICAL_ORGANS = com.mcas.core.Rules.CRITICAL_ORGANS
         val PREPARATIONS = listOf("LEFTOVER", "PROCESSED", "EATING_OUT")
         const val FLAG_HISTAMINE = "histamine"
         const val FLAG_LIBERATOR = "liberator"

@@ -1,13 +1,12 @@
-package com.mcas.server
+package com.mcas.core
 
-import com.mcas.server.importexport.Csv
-import com.mcas.server.merge.ThreeWayMerge
+import com.mcas.core.merge.ThreeWayMerge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class MergeAndCsvTest {
+class ThreeWayMergeTest {
     @Test
     fun `one-sided changes win, both-sided changes go to the newer side`() {
         val base = mapOf("a" to 1L, "b" to "x", "c" to null)
@@ -45,21 +44,5 @@ class MergeAndCsvTest {
     fun `set merge applies additions and removals relative to base`() {
         val merged = ThreeWayMerge.mergeSets(listOf("a", "b"), listOf("a", "b", "web"), listOf("b", "phone"))
         assertEquals(listOf("b", "phone", "web"), merged)
-    }
-
-    @Test
-    fun `csv round trip keeps quotes, commas, line breaks and nulls`() {
-        val record = listOf("plain", "with, comma", "with \"quote\"", "multi\nline", null, "", "Ärger 😅")
-        val text = Csv.formatRecord(record) + "\n" + Csv.formatRecord(listOf("x", null)) + "\n"
-        val parsed = Csv.parse(text)
-        assertEquals(2, parsed.size)
-        assertEquals(listOf("plain", "with, comma", "with \"quote\"", "multi\nline", null, null, "Ärger 😅"), parsed[0])
-        assertEquals(listOf("x", null), parsed[1])
-    }
-
-    @Test
-    fun `csv parser accepts crlf and a quoted empty field`() {
-        val parsed = Csv.parse("a,b\r\n\"\",2\r\n")
-        assertEquals(listOf(listOf("a", "b"), listOf("", "2")), parsed)
     }
 }

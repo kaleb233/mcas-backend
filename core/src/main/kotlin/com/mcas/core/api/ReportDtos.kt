@@ -1,4 +1,4 @@
-package com.mcas.server.api
+package com.mcas.core.api
 
 import kotlinx.serialization.Serializable
 

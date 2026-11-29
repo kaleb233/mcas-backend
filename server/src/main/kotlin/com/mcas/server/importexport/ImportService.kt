@@ -1,9 +1,9 @@
 package com.mcas.server.importexport
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.ImportConflictDto
-import com.mcas.server.api.ImportReportDto
-import com.mcas.server.api.TableImportStatsDto
+import com.mcas.core.api.ImportConflictDto
+import com.mcas.core.api.ImportReportDto
+import com.mcas.core.api.TableImportStatsDto
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
@@ -18,7 +18,7 @@ import com.mcas.server.db.Values
 import com.mcas.server.db.exec
 import com.mcas.server.db.query
 import com.mcas.server.db.queryOne
-import com.mcas.server.merge.ThreeWayMerge
+import com.mcas.core.merge.ThreeWayMerge
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject

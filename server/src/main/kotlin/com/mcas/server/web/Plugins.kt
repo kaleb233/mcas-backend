@@ -1,7 +1,7 @@
 package com.mcas.server.web
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.UserDto
+import com.mcas.core.api.UserDto
 import com.mcas.server.auth.AuthService
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -68,12 +68,13 @@ val CsrfProtection = createApplicationPlugin("CsrfProtection") {
     }
 }
 
-class SessionUser(val user: UserDto, val token: String)
+/** Who is calling: the user, plus the session token (web) or the id of the paired device. */
+class Caller(val user: UserDto, val sessionToken: String?, val deviceId: String?)
 
-val SessionUserKey = AttributeKey<SessionUser>("mcasSessionUser")
+val CallerKey = AttributeKey<Caller>("mcasCaller")
 
-val ApplicationCall.sessionUser: SessionUser
-    get() = attributes.getOrNull(SessionUserKey) ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+val ApplicationCall.caller: Caller
+    get() = attributes.getOrNull(CallerKey) ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
 
 class RequireSessionConfig {
     lateinit var auth: AuthService
@@ -85,7 +86,7 @@ private val RequireSession = createRouteScopedPlugin("RequireSession", ::Require
         val token = call.request.cookies[AuthService.COOKIE]
         val user = withContext(Dispatchers.IO) { auth.authenticate(token) }
             ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
-        call.attributes.put(SessionUserKey, SessionUser(user, token!!))
+        call.attributes.put(CallerKey, Caller(user, token!!, null))
     }
 }
 
