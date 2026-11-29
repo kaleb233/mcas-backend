@@ -224,7 +224,35 @@ PR zeigt sie.
 - CI: Lint, Unit- und Screenshot-Tests, Vorschau-APK (`.preview`) je PR, signiertes Release (`v0.1.N`) bei Merge.
 - Design-System und Komponenten-Katalog, Muster-Ansichten (Einrichtung, Koppeln, Heute, Erfassen, Verlauf,
   Reaktionen, Notfallausweis, Einstellungen), Screenshot-Matrix → Freigabe durch den Nutzer.
-- Android-SDK in der Cloud-Session über das Setup-Skript der Umgebung.
+- Android-SDK in der Cloud-Session über das Setup-Skript der Umgebung (Umgebung → Bearbeiten → Setup-Skript; läuft bei
+  jedem Sessionstart eine Ebene über den Repos):
+
+  ```bash
+  #!/usr/bin/env bash
+  set -uo pipefail
+  SDK=/opt/android-sdk
+  if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+    mkdir -p "$SDK/cmdline-tools" /tmp/cmdline
+    curl -fsSL --retry 5 -o /tmp/cmdline/tools.zip \
+      https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+    unzip -q /tmp/cmdline/tools.zip -d /tmp/cmdline && mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+    rm -rf /tmp/cmdline
+  fi
+  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+  "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+  printf 'export ANDROID_HOME=%s\nexport ANDROID_SDK_ROOT=%s\n' "$SDK" "$SDK" > /etc/profile.d/android-sdk.sh
+  [ -d mcas-app-android ] && echo "sdk.dir=$SDK" > mcas-app-android/local.properties
+  [ -d mcas-app-android ] && git -C mcas-app-android submodule update --init --recursive
+  # Maven Central antwortet über den Session-Proxy oft mit 404/429; Googles Spiegel ist zuverlässig.
+  mkdir -p ~/.gradle/init.d
+  cat > ~/.gradle/init.d/maven-central-mirror.init.gradle.kts <<'EOF'
+  val mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+  beforeSettings {
+      pluginManagement.repositories.maven { url = uri(mirror) }
+      dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+  }
+  EOF
+  ```
 
 ### Danach: Phase 3c – Client-Modus v1
 
