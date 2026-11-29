@@ -97,6 +97,10 @@ data class ContainerInput(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -112,6 +116,10 @@ data class FoodInput(
     val tolerance: String = "UNKNOWN",
     val notes: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -123,6 +131,10 @@ data class TagInput(
     val isActive: Boolean = true,
     val symptomDefId: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -133,6 +145,10 @@ data class SymptomDefInput(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -147,6 +163,10 @@ data class MedicationDefInput(
     val brand: String? = null,
     val excipients: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 // ---- Therapy phases ----------------------------------------------------------------------
@@ -178,6 +198,10 @@ data class ScheduleInput(
     val rampUpDays: Int? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 /** Ends a phase the day before [date] and starts a new one with the new dose from [date]. */
@@ -189,6 +213,8 @@ data class ScheduleChangeInput(
     val rampUpDays: Int? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of the new phase; repeating the change returns that phase. */
+    val newId: String? = null,
 )
 
 /** A regular regimen recognised in the intake history, offered as a phase to adopt. */
@@ -247,6 +273,10 @@ data class ChallengeInput(
     val safetyConfirmed: Boolean = false,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -378,6 +408,10 @@ data class DrinkInput(
     val isNight: Boolean = false,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -389,6 +423,10 @@ data class MealInput(
     val comment: String? = null,
     val foodIds: List<String> = emptyList(),
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -399,6 +437,10 @@ data class MedicationEntryInput(
     val dose: Double? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -408,6 +450,10 @@ data class DayTagInput(
     val timestamp: Long? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -417,6 +463,10 @@ data class NightEntryInput(
     val drinkVolumeMl: Int? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -430,6 +480,10 @@ data class SymptomEntryInput(
     val episodeId: String? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -442,6 +496,10 @@ data class EpisodeInput(
     val suspectedTagIds: List<String> = emptyList(),
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 // ---- Days --------------------------------------------------------------------------------
@@ -625,6 +683,10 @@ data class LabTestInput(
     val sortOrder: Int = 0,
     val isActive: Boolean = true,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 @Serializable
@@ -671,6 +733,10 @@ data class LabResultInput(
     val attachmentId: String? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 /** All values of one report, saved together or not at all. */

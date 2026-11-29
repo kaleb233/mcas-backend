@@ -21,7 +21,7 @@ class VitalService(
     private val entries: EntryService,
     private val zone: ZoneId,
 ) {
-    fun create(input: VitalInput) = entries.create(Tables.vitalEntries, values(input)) { it.toVitalDto() }
+    fun create(input: VitalInput) = entries.create(Tables.vitalEntries, values(input), id = input.id, createdAt = input.createdAt) { it.toVitalDto() }
 
     fun update(id: String, input: VitalInput) = entries.update(Tables.vitalEntries, id, input.baseRev, values(input)) { it.toVitalDto() }
 

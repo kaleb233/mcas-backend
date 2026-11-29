@@ -32,6 +32,10 @@ data class VitalInput(
     val spo2: Int? = null,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 /** Resting values of one position on one day: medians of the measurements taken outside reactions. */
@@ -117,6 +121,10 @@ data class StandTestInput(
     val readings: List<StandTestReadingDto>,
     val comment: String? = null,
     val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
 )
 
 /** A stand test with its overall result, for lists and the journal. */

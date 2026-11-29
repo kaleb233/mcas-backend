@@ -118,6 +118,12 @@ class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
         return put(conn, spec, data, source, deleted = true, foodIds = current.foodIds)
     }
 
+    /** The row exactly as written at [rev] (its change_log snapshot), or null if [rev] is not a change of this row. */
+    fun snapshotAt(conn: Connection, table: String, rowId: String, rev: Long): Row? =
+        conn.queryOne("SELECT snapshot FROM change_log WHERE rev = ? AND tbl = ? AND rowId = ?", rev, table, rowId) {
+            Values.jsonToRow(Json.parseToJsonElement(it.getString(1)).jsonObject)
+        }
+
     fun mealFoodIds(conn: Connection, mealId: String): List<String> =
         conn.query("SELECT foodItemId FROM ${Tables.MEAL_FOODS} WHERE mealEntryId = ? ORDER BY foodItemId", mealId) {
             it.getString(1)

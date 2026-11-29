@@ -111,13 +111,16 @@ object Reactions {
 /**
  * Old app versions kept the selected date after midnight, so a wake-up logged at 03:00 got the
  * previous day's date and a timestamp exactly one day early. The entry's createdAt is the real
- * logging time, which exposes the shift.
+ * logging time, which exposes the shift. Only rows imported from that app ([origin] `import`) can have the bug:
+ * the web app and the mobile client store the right time, also when a night is entered a day later.
  */
 object NightNormalization {
     private const val DAY = 24L * 60 * 60 * 1000
     private const val TOLERANCE = 2L * 60 * 60 * 1000
+    private const val IMPORTED = "import"
 
-    fun correctedWakeTime(wakeTime: Long, createdAt: Long): Long? {
+    fun correctedWakeTime(wakeTime: Long, createdAt: Long, origin: String?): Long? {
+        if (origin != IMPORTED) return null
         val lag = createdAt - wakeTime
         return if (lag in (DAY - TOLERANCE)..(DAY + TOLERANCE)) wakeTime + DAY else null
     }

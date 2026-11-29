@@ -197,6 +197,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
             timestamp = query("timestamp")?.let { it.toLongOrNull() ?: badRequest("validation", "timestamp must be epoch ms") },
             episodeId = query("episodeId"),
             challengeId = query("challengeId"),
+            id = query("id"),
         )
         val body = call.receiveChannel()
         io { body.toInputStream().use { s.attachments.upload(it, params) } }

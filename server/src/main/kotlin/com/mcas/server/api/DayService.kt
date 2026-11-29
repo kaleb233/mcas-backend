@@ -184,7 +184,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
             val nights = store.list(conn, Tables.nightEntries, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromDate, toDate), "wakeTime")
                 .map { stored ->
                     val dto = stored.toNightEntryDto()
-                    val corrected = NightNormalization.correctedWakeTime(dto.wakeTime, dto.createdAt)
+                    val corrected = NightNormalization.correctedWakeTime(dto.wakeTime, dto.createdAt, stored.origin)
                     if (corrected != null) {
                         shifted += dto.id
                         dto.copy(wakeTime = corrected)

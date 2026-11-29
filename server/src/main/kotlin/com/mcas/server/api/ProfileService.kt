@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.merge.ThreeWayMerge
 import com.mcas.server.AppJson
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
@@ -35,11 +36,22 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
         store.get(conn, Tables.profile, ID)?.takeUnless { it.deleted }?.toProfileDto() ?: EMPTY
 
     fun put(input: ProfileInput): ProfileDto {
-        val values = values(input)
+        var values = values(input)
         return db.write { conn ->
+            val context = WriteContext.current
             val current = store.get(conn, Tables.profile, ID)
             val live = current?.takeUnless { it.deleted }
-            if (input.baseRev != (live?.rev ?: 0L)) conflict("stale", "changed in the meantime, reload")
+            if (input.baseRev != (live?.rev ?: 0L)) {
+                if (!context.merge) conflict("stale", "changed in the meantime, reload")
+                // Merge mode (ADR 0018): field by field; the lists are documents and merge as a whole.
+                val base = if (input.baseRev == 0L) null else {
+                    store.snapshotAt(conn, Tables.profile.name, ID, input.baseRev) ?: conflict("stale", "unknown baseRev, reload")
+                }
+                val result = ThreeWayMerge.merge(base, live?.data.orEmpty(), values, context.editedAt(store.now()), live?.updatedAt ?: 0L)
+                values = values.keys.associateWith { result.merged[it] }
+                context.conflicts += result.conflicts
+            }
+            if (context.merge && live != null && values.all { (field, value) -> Values.same(value, live.data[field]) }) return@write read(conn)
             // Only newly set links must point to a live medication; a deleted one never makes the profile unsavable.
             val known = live?.toProfileDto()?.emergencyMeds?.mapNotNull { it.medicationDefId }?.toSet().orEmpty()
             for (id in input.emergencyMeds.mapNotNull { it.medicationDefId }.filter { it !in known }) {
@@ -50,7 +62,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
             val base: Row = live?.data ?: mapOf("id" to ID, "createdAt" to (current?.data?.get("createdAt") ?: now))
             val updatedAt = maxOf(now, (current?.updatedAt ?: 0L) + 1)
             val data = Values.complete(Tables.profile, values + mapOf("updatedAt" to updatedAt), base, now)
-            store.put(conn, Tables.profile, data, EntryService.SOURCE)
+            store.put(conn, Tables.profile, data, context.source)
             read(conn)
         }
     }

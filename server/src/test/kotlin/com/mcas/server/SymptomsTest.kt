@@ -153,7 +153,7 @@ class SymptomsTest {
         val wake = at(day, "03:00")
         val night = services.entries.createNightEntry(NightEntryInput(day, wake))
         services.db.write { conn ->
-            conn.exec("UPDATE night_entries SET createdAt = ? WHERE id = ?", wake + 24L * Reactions.HOUR + 5 * 60_000, night.id)
+            conn.exec("UPDATE night_entries SET createdAt = ?, origin = 'import' WHERE id = ?", wake + 24L * Reactions.HOUR + 5 * 60_000, night.id)
         }
 
         val created = client.post("/api/symptom-entries") {

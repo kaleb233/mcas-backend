@@ -7,6 +7,8 @@ import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.Method
 import com.mcas.server.AppJson
 import com.mcas.server.api.ApiException
+import com.mcas.server.api.EntryService
+import com.mcas.server.api.WriteContext
 import com.mcas.server.api.badRequest
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
@@ -14,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.withCharset
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -29,8 +32,29 @@ class ApiCall<I>(val call: ApplicationCall, val input: I) {
 
     fun query(name: String): String? = call.request.queryParameters[name]
 
-    /** Runs blocking JDBC work off the request thread. */
-    suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+    /**
+     * Runs blocking JDBC work off the request thread, inside the request's [WriteContext]; fields a merge decided
+     * between both sides are reported in `X-Mcas-Conflicts`.
+     */
+    suspend fun <T> io(block: () -> T): T {
+        val context = writeContext()
+        val result = withContext(Dispatchers.IO) { WriteContext.within(context, block) }
+        if (context.conflicts.isNotEmpty()) {
+            call.response.header(WriteContext.CONFLICTS_HEADER, context.conflicts.distinct().joinToString(","))
+        }
+        return result
+    }
+
+    private fun writeContext(): WriteContext {
+        val headers = call.request.headers
+        val deviceId = call.attributes.getOrNull(CallerKey)?.deviceId
+        return WriteContext(
+            source = deviceId?.let { "device:$it" } ?: EntryService.SOURCE,
+            merge = headers[WriteContext.MERGE_HEADER] == "fields",
+            clientEditedAt = headers[WriteContext.EDITED_AT_HEADER]?.toLongOrNull(),
+            clientTime = headers[WriteContext.CLIENT_TIME_HEADER]?.toLongOrNull(),
+        )
+    }
 }
 
 /**

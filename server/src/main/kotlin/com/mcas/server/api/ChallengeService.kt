@@ -47,7 +47,9 @@ class ChallengeService(
     }
 
     fun create(input: ChallengeInput): ChallengeDto =
-        entries.create(Tables.foodChallenges, values(input), prepare = { conn, _ -> prepare(conn, input, null) }) { it.toChallengeDto() }
+        entries.create(Tables.foodChallenges, values(input), prepare = { conn, _ -> prepare(conn, input, null) }, id = input.id, createdAt = input.createdAt) {
+            it.toChallengeDto()
+        }
 
     fun update(id: String, input: ChallengeInput): ChallengeDto =
         entries.update(Tables.foodChallenges, id, input.baseRev, values(input), prepare = { conn, current -> prepare(conn, input, current) }) {

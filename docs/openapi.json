@@ -6019,6 +6019,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -6493,6 +6506,19 @@
             "type": "boolean"
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -7151,6 +7177,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -7461,6 +7500,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -7580,6 +7632,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -7841,6 +7906,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -8468,6 +8546,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -8619,6 +8710,19 @@
             "type": "boolean"
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -8815,6 +8919,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -8968,6 +9085,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -9062,6 +9192,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -9146,6 +9289,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -10429,6 +10585,12 @@
               "null"
             ],
             "format": "int64"
+          },
+          "newId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10550,6 +10712,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -10911,6 +11086,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -11217,6 +11405,19 @@
               "null"
             ],
             "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -11334,6 +11535,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -11483,6 +11697,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"
@@ -12561,6 +12788,19 @@
             ]
           },
           "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
             "type": [
               "integer",
               "null"

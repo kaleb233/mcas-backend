@@ -44,7 +44,8 @@ class StandTestService(
             .map { StandTestEvaluator.item(it.toStandTestDto()) }
     }
 
-    fun create(input: StandTestInput) = entries.create(Tables.standTests, values(input)) { it.toStandTestDto() }
+    fun create(input: StandTestInput) =
+        entries.create(Tables.standTests, values(input), id = input.id, createdAt = input.createdAt) { it.toStandTestDto() }
 
     fun update(id: String, input: StandTestInput) =
         entries.update(Tables.standTests, id, input.baseRev, values(input)) { it.toStandTestDto() }
