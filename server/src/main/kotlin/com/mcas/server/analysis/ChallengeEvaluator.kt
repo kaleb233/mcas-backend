@@ -495,8 +495,7 @@ class ChallengeEvaluator(
         val stepMeals = exposures.mapNotNull { it.mealId }.toSet()
         val eaten = foodMeals.filter { it.id !in stepMeals && it.time >= startTime - STABLE_DAYS * DAY && it.time < firstExposure }
         if (eaten.isNotEmpty()) return ChallengeCheckDto("WASHOUT", "WARN", listOf("EATEN"), eaten.map { dateOf(it.time).toString() }.distinct())
-        if (!beforeIsPast || daysBefore.any { !data.isObserved(it) }) return ChallengeCheckDto("WASHOUT", "UNKNOWN", listOf("UNOBSERVED"))
-        return ChallengeCheckDto("WASHOUT", "OK")
+        return unverifiedDaysBefore("WASHOUT") ?: ChallengeCheckDto("WASHOUT", "OK")
     }
 
     private fun knownFoods(): ChallengeCheckDto {
@@ -509,10 +508,16 @@ class ChallengeEvaluator(
         }
         val doubtful = considered.filter { (counts[it] ?: 0) < KNOWN_MIN_MEALS || isSuspect(it) }
         if (doubtful.isNotEmpty()) return ChallengeCheckDto("KNOWN_FOODS", "WARN", listOf("UNKNOWN_OR_SUSPECT"), refIds = doubtful.sorted())
-        if (considered.isEmpty() && (!beforeIsPast || daysBefore.any { !data.isObserved(it) })) {
-            return ChallengeCheckDto("KNOWN_FOODS", "UNKNOWN", listOf("UNOBSERVED"))
-        }
+        if (considered.isEmpty()) unverifiedDaysBefore("KNOWN_FOODS")?.let { return it }
         return ChallengeCheckDto("KNOWN_FOODS", "OK")
+    }
+
+    /** UNKNOWN when the days before the start lie in the future or are not fully logged (with the dates). */
+    private fun unverifiedDaysBefore(key: String): ChallengeCheckDto? {
+        if (!beforeIsPast) return ChallengeCheckDto(key, "UNKNOWN", listOf("FUTURE"))
+        val unobserved = daysBefore.filter { !data.isObserved(it) }
+        if (unobserved.isEmpty()) return null
+        return ChallengeCheckDto(key, "UNKNOWN", listOf("UNOBSERVED"), unobserved.map { data.date(it).toString() })
     }
 
     private fun otherChallenge(): ChallengeCheckDto {
