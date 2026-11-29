@@ -1,5 +1,8 @@
 package com.mcas.server.analysis
 
+import com.mcas.server.api.AdherenceDayDto
+import com.mcas.server.api.AdherenceDto
+import com.mcas.server.api.AdherenceWeekDto
 import com.mcas.server.api.AnalysisBlockDto
 import com.mcas.server.api.CoExposureDto
 import com.mcas.server.api.CorrelationDto
@@ -13,6 +16,11 @@ import com.mcas.server.api.KpiDto
 import com.mcas.server.api.LatencyBinDto
 import com.mcas.server.api.OverviewDto
 import com.mcas.server.api.RecentReactionDto
+import com.mcas.server.api.TherapyChangeDto
+import com.mcas.server.api.TherapyConfounderDto
+import com.mcas.server.api.TherapyEffectDto
+import com.mcas.server.api.TherapyReportDto
+import com.mcas.server.api.TherapyWeekDto
 import com.mcas.server.api.TriggerCandidateDto
 import com.mcas.server.api.TriggerDetailDto
 import com.mcas.server.api.TriggerOccurrenceDto
@@ -29,6 +37,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
+
+private class PhaseRow(val id: String, val medicationId: String, val start: String, val end: String?, val timesPerDay: Int?)
 
 /** What to analyse: range, window and which observations count as reactions. */
 data class AnalysisParams(
@@ -56,8 +66,9 @@ class AnalysisService(
 
     private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate()
 
+    /** Data version for the cache. Challenge edits do not change any analysis input, so they do not count. */
     private fun version(conn: Connection): String {
-        val rev = conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log") { it.getLong(1) }.first()
+        val rev = conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl <> 'food_challenges'") { it.getLong(1) }.first()
         return "$rev:${SettingsStore.get(conn, SettingsStore.SERVER_EPOCH)}"
     }
 
@@ -71,15 +82,6 @@ class AnalysisService(
         val value = compute()
         synchronized(cache) { cache[fullKey] = Cached(now, value) }
         return value
-    }
-
-    /** First and last date with any entry. */
-    private fun dataBounds(conn: Connection): Pair<LocalDate, LocalDate>? {
-        val tables = listOf("meal_entries", "daily_logs", "day_tags", "drink_entries", "symptom_entries", "episodes")
-        val sql = tables.joinToString(" UNION ALL ") { "SELECT MIN(date), MAX(date) FROM $it WHERE deleted = 0" }
-        val bounds = conn.query(sql) { it.getString(1) to it.getString(2) }.filter { it.first != null && it.second != null }
-        if (bounds.isEmpty()) return null
-        return LocalDate.parse(bounds.minOf { it.first }) to LocalDate.parse(bounds.maxOf { it.second })
     }
 
     /**
@@ -264,6 +266,91 @@ class AnalysisService(
         )
     }
 
+    /**
+     * Candidates that reach "watch" (z ≥ 2, O ≥ 2, n ≥ 5) in a single real pass without the day-shift
+     * test: a cheap screen for challenge checks that does not wait for the permutation report.
+     */
+    fun watchList(): Set<String> = cached("watch") {
+        val params = params(null, null)
+        val engine = TriggerEngine(load(params), params.window, params.sources, params.minSeverity)
+        engine.evaluate(engine.context(params.window), engine.realOutcomes)
+            .filter { (_, tally) -> tally.n >= TriggerEngine.MIN_N && tally.observed >= 2 && tally.z >= TriggerEngine.WATCH_Z }
+            .keys.map { it.key }.toSet()
+    }
+
+    /** Adherence and before/after comparisons for all recorded therapy phases. */
+    fun therapy(): TherapyReportDto = cached("therapy") {
+        val params = params(null, null)
+        val today = today()
+        db.read { conn ->
+            val data = AnalysisData.load(conn, zone, params.from, params.to, clock())
+            val engine = TherapyEngine(data, ChallengeExposures.load(conn))
+            val effects = engine.effects()
+            val phases = conn.query(
+                "SELECT id, medicationDefId, startDate, endDate, timesPerDay FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
+            ) { rs -> PhaseRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5).takeUnless { rs.wasNull() }) }
+            val logged = phases.minOfOrNull { it.start }?.let { first ->
+                conn.query("SELECT DISTINCT date FROM medication_entries WHERE deleted = 0 AND date >= ?", first) { LocalDate.parse(it.getString(1)) }.toSet()
+            }.orEmpty()
+            val adherence = phases.map { phase ->
+                val intakes = conn.query(
+                    "SELECT date, COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ? AND date >= ? GROUP BY date",
+                    phase.medicationId, phase.start,
+                ) { LocalDate.parse(it.getString(1)) to it.getInt(2) }.toMap()
+                val result = Adherence.compute(LocalDate.parse(phase.start), phase.end?.let(LocalDate::parse), phase.timesPerDay, intakes, logged, today)
+                AdherenceDto(
+                    scheduleId = phase.id,
+                    planned = result.planned,
+                    taken = result.taken,
+                    extra = result.extra,
+                    loggedDays = result.loggedDays,
+                    unloggedDays = result.unloggedDays,
+                    ratio = result.ratio?.let { Stats.round(it, 3) },
+                    last28Ratio = result.last28Ratio?.let { Stats.round(it, 3) },
+                    weeks = result.weeks.map { AdherenceWeekDto(it.start.toString(), it.planned, it.taken, it.ratio?.let { r -> Stats.round(r, 3) }) },
+                    days = result.days.map { AdherenceDayDto(it.date.toString(), it.planned, it.taken, it.logged) },
+                )
+            }
+            fun date(day: Int) = data.date(day).toString()
+            fun effectDto(metric: String, result: EffectResult, digits: Int) = TherapyEffectDto(
+                metric = metric,
+                before = result.comparison.before.rate?.let { Stats.round(it, digits) },
+                after = result.comparison.after.rate?.let { Stats.round(it, digits) },
+                beforeTotal = Stats.round(result.comparison.before.total, 1),
+                afterTotal = Stats.round(result.comparison.after.total, 1),
+                diff = result.comparison.diff?.let { Stats.round(it, digits) },
+                low = result.comparison.low?.let { Stats.round(it, digits) },
+                high = result.comparison.high?.let { Stats.round(it, digits) },
+                category = result.comparison.category.name,
+                beforeAboveUsual = result.beforeAboveUsual,
+                daySelectionSensitive = result.daySelectionSensitive,
+            )
+            val changes = effects.map { effect ->
+                TherapyChangeDto(
+                    scheduleId = effect.change.scheduleId!!,
+                    medicationDefId = effect.change.medicationId,
+                    kind = effect.change.kind.name,
+                    date = date(effect.change.day),
+                    rampUpDays = effect.change.rampUpDays,
+                    beforeFrom = effect.before.firstOrNull()?.let { date(it.first) },
+                    beforeTo = effect.before.lastOrNull()?.let { date(it.last) },
+                    afterFrom = effect.after.firstOrNull()?.let { date(it.first) },
+                    afterTo = effect.after.lastOrNull()?.let { date(it.last) },
+                    beforeDays = effect.reactions.comparison.before.calendarDays,
+                    beforeIncluded = effect.reactions.comparison.before.includedDays,
+                    afterDays = effect.reactions.comparison.after.calendarDays,
+                    afterIncluded = effect.reactions.comparison.after.includedDays,
+                    reactions = effectDto("REACTIONS", effect.reactions, 1),
+                    burden = effectDto("BURDEN", effect.burden, 2),
+                    confounders = effect.confounders.map { TherapyConfounderDto(it.kind, it.day?.let(::date), it.refId, it.detail, it.value) },
+                    weeks = effect.weeks.map { TherapyWeekDto(date(it.startDay), it.segment, it.burden, it.reactionsPer30) },
+                )
+            }
+            val withRange = changes.sumOf { change -> listOf(change.reactions, change.burden).count { it.low != null } }
+            TherapyReportDto(params.from.toString(), params.to.toString(), TherapyEngine.WEEKS * 7, withRange, adherence, changes)
+        }
+    }
+
     fun overview(): OverviewDto {
         val today = today()
         val from = today.minusDays(36)
@@ -368,6 +455,15 @@ class AnalysisService(
     }
 
     companion object {
+        /** First and last date with any entry. */
+        fun dataBounds(conn: Connection): Pair<LocalDate, LocalDate>? {
+            val tables = listOf("meal_entries", "daily_logs", "day_tags", "drink_entries", "symptom_entries", "episodes")
+            val sql = tables.joinToString(" UNION ALL ") { "SELECT MIN(date), MAX(date) FROM $it WHERE deleted = 0" }
+            val bounds = conn.query(sql) { it.getString(1) to it.getString(2) }.filter { it.first != null && it.second != null }
+            if (bounds.isEmpty()) return null
+            return LocalDate.parse(bounds.minOf { it.first }) to LocalDate.parse(bounds.maxOf { it.second })
+        }
+
         const val DEFAULT_DAYS = 730
         const val MAX_DAYS = 3660L
         private const val CACHE_SIZE = 24

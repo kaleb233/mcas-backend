@@ -3,6 +3,7 @@ package com.mcas.server.web
 import com.mcas.server.Services
 import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.api.ApiException
+import com.mcas.server.api.ApplyVerdictInput
 import com.mcas.server.api.ContainerInput
 import com.mcas.server.api.CredentialsInput
 import com.mcas.server.api.DayTagInput
@@ -15,6 +16,7 @@ import com.mcas.server.api.MedicationDefInput
 import com.mcas.server.api.MedicationEntryInput
 import com.mcas.server.api.NightEntryInput
 import com.mcas.server.api.PasswordChangeInput
+import com.mcas.server.api.ScheduleChangeInput
 import com.mcas.server.api.TagInput
 import com.mcas.server.api.SymptomDefInput
 import com.mcas.server.api.SymptomEntryInput
@@ -181,8 +183,26 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
                 call.respond(withContext(Dispatchers.IO) { s.analysis.correlations(params) })
             }
             get("/foods") { call.respond(withContext(Dispatchers.IO) { s.analysis.foods() }) }
+            get("/medications") { call.respond(withContext(Dispatchers.IO) { s.analysis.therapy() }) }
         }
-        get("/overview") { call.respond(withContext(Dispatchers.IO) { s.analysis.overview() }) }
+        get("/overview") {
+            call.respond(withContext(Dispatchers.IO) { s.analysis.overview().copy(activeChallenge = s.challenges.activeSummary()) })
+        }
+
+        get("/challenges") { call.respond(withContext(Dispatchers.IO) { s.challenges.list() }) }
+        get("/challenges/precheck") {
+            val q = call.request.queryParameters
+            val foodId = q["foodId"] ?: badRequest("validation", "foodId is required")
+            call.respond(withContext(Dispatchers.IO) { s.challenges.precheck(foodId, q["startDate"] ?: badRequest("validation", "startDate is required")) })
+        }
+        crud(s.entries, "/challenges", Tables.foodChallenges, s.challenges::create, s.challenges::update)
+        get("/challenges/{id}/evaluation") {
+            call.respond(withContext(Dispatchers.IO) { s.challenges.evaluation(call.parameters["id"]!!) })
+        }
+        post("/challenges/{id}/apply-verdict") {
+            val input = call.receive<ApplyVerdictInput>()
+            call.respond(withContext(Dispatchers.IO) { s.challenges.applyVerdict(call.parameters["id"]!!, input) })
+        }
 
         get("/catalog") { call.respond(withContext(Dispatchers.IO) { s.entries.catalog() }) }
         crud(s.entries, "/containers", Tables.containers, s.entries::createContainer, s.entries::updateContainer)
@@ -190,6 +210,14 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
         crud(s.entries, "/tags", Tables.tags, s.entries::createTag, s.entries::updateTag)
         crud(s.entries, "/medications", Tables.medicationDefs, s.entries::createMedicationDef, s.entries::updateMedicationDef)
         crud(s.entries, "/symptoms", Tables.symptomDefs, s.entries::createSymptomDef, s.entries::updateSymptomDef)
+
+        get("/medication-schedules") { call.respond(withContext(Dispatchers.IO) { s.schedules.list() }) }
+        get("/medication-schedules/suggestions") { call.respond(withContext(Dispatchers.IO) { s.schedules.suggestions() }) }
+        crud(s.entries, "/medication-schedules", Tables.medicationSchedules, s.schedules::create, s.schedules::update)
+        post("/medication-schedules/{id}/change") {
+            val input = call.receive<ScheduleChangeInput>()
+            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.schedules.change(call.parameters["id"]!!, input) })
+        }
 
         get("/history/{table}/{id}") {
             call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })

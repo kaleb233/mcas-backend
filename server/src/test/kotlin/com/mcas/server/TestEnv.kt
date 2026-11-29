@@ -19,7 +19,9 @@ import java.nio.file.Path
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicLong
+import com.mcas.server.api.ApiException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** Controllable clock: starts at a fixed instant and only moves when told to. */
 class TestClock(start: Long = 1_796_000_000_000L) {
@@ -86,3 +88,9 @@ fun apiTest(clock: TestClock = TestClock(), block: suspend ApplicationTestBuilde
             block(client, services)
         }
     }
+
+/** Asserts that [block] fails with an [ApiException] of [status] and [code]. */
+fun assertApiError(status: Int, code: String, block: () -> Unit) {
+    val error = assertFailsWith<ApiException> { block() }
+    assertEquals(status to code, error.status.value to error.code, error.message)
+}

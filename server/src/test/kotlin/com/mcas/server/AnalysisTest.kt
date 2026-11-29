@@ -1,6 +1,7 @@
 package com.mcas.server
 
 import com.mcas.server.analysis.AnalysisData
+import com.mcas.server.analysis.Blocks
 import com.mcas.server.analysis.CandidateKind
 import com.mcas.server.analysis.Category
 import com.mcas.server.analysis.DayEngine
@@ -17,6 +18,7 @@ import com.mcas.server.api.DayReportDto
 import com.mcas.server.api.FoodStatsDto
 import com.mcas.server.api.NightEntryInput
 import com.mcas.server.api.OverviewDto
+import com.mcas.server.api.ScheduleInput
 import com.mcas.server.api.TriggerDetailDto
 import com.mcas.server.api.TriggerReportDto
 import com.mcas.server.db.exec
@@ -90,7 +92,24 @@ class AnalysisTest {
     fun `random reaction days rarely produce a suspicious candidate`() = withServices { services, _ ->
         services.imports.import(Fixtures.appBackup, ImportMode.MERGE)
         // A year-long range: most of it has no entries, which must not distort the chance test.
+        assertNullCalibration(load(services, to.minusDays(364), to))
+    }
+
+    @Test
+    fun `the null calibration also holds with therapy phases as block boundaries`() = withServices { services, _ ->
+        services.imports.import(Fixtures.appBackup, ImportMode.MERGE)
+        val meds = services.entries.catalog().medications.associate { it.name to it.id }
+        services.schedules.create(ScheduleInput(meds.getValue("Cromoglicinsaeure"), "2026-09-22", null, 200.0, 4, 28))
+        services.schedules.create(ScheduleInput(meds.getValue("Famotidin"), "2026-07-24", "2026-10-14", 20.0, 1))
+        services.schedules.create(ScheduleInput(meds.getValue("Famotidin"), "2026-10-15", null, 20.0, 2))
         val data = load(services, to.minusDays(364), to)
+        val reasons = Blocks.compute(data).map { it.reason }
+        assertTrue("MEDICATION_CHANGE" in reasons && "MEDICATION_START" in reasons, reasons.toString())
+        assertNullCalibration(data)
+    }
+
+    /** Moves all reactions to random observed days: at most 10 % of the runs may show a suspicious candidate. */
+    private fun assertNullCalibration(data: AnalysisData) {
         val observedDays = (0 until data.days).filter { data.observed[it] }
         val runs = 100
         var falseAlarms = 0

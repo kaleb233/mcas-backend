@@ -608,6 +608,7 @@ export interface OverviewDto {
   hintsTo: string | null;
   hintsTested: number;
   hasData: boolean;
+  activeChallenge?: ActiveChallengeDto | null;
 }
 
 export interface KpiDto {
@@ -627,4 +628,280 @@ export interface RecentReactionDto {
   organSystems: string[];
   approximate: boolean;
   events: number;
+}
+
+export interface ActiveChallengeDto {
+  id: string;
+  foodItemId: string;
+  stage: string;
+  nextStepIndex: number | null;
+  nextStepDate: string | null;
+  nextStepAmount: string | null;
+  observationEnd: number | null;
+  abortRecommended: boolean;
+  safetyRequired: boolean;
+  confounders: number;
+}
+
+export interface ScheduleDto {
+  id: string;
+  medicationDefId: string;
+  startDate: string;
+  endDate: string | null;
+  dose: number | null;
+  timesPerDay: number | null;
+  rampUpDays: number | null;
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ScheduleInput {
+  medicationDefId: string;
+  startDate: string;
+  endDate?: string | null;
+  dose?: number | null;
+  timesPerDay?: number | null;
+  rampUpDays?: number | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface ScheduleChangeInput {
+  date: string;
+  dose?: number | null;
+  timesPerDay?: number | null;
+  rampUpDays?: number | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface ScheduleSuggestionDto {
+  medicationDefId: string;
+  startDate: string;
+  endDate: string | null;
+  timesPerDay: number | null;
+  dose: number | null;
+  intakeDays: number;
+}
+
+export interface TherapyReportDto {
+  from: string;
+  to: string;
+  windowDays: number;
+  comparisons: number;
+  adherence: AdherenceDto[];
+  changes: TherapyChangeDto[];
+}
+
+export interface AdherenceDto {
+  scheduleId: string;
+  planned: number;
+  taken: number;
+  extra: number;
+  loggedDays: number;
+  unloggedDays: number;
+  ratio: number | null;
+  last28Ratio: number | null;
+  weeks: AdherenceWeekDto[];
+  days: AdherenceDayDto[];
+}
+
+export interface AdherenceWeekDto {
+  weekStart: string;
+  planned: number;
+  taken: number;
+  ratio: number | null;
+}
+
+export interface AdherenceDayDto {
+  date: string;
+  planned: number;
+  taken: number;
+  logged: boolean;
+}
+
+export interface TherapyChangeDto {
+  scheduleId: string;
+  medicationDefId: string;
+  kind: string;
+  date: string;
+  rampUpDays: number;
+  beforeFrom: string | null;
+  beforeTo: string | null;
+  afterFrom: string | null;
+  afterTo: string | null;
+  beforeDays: number;
+  beforeIncluded: number;
+  afterDays: number;
+  afterIncluded: number;
+  reactions: TherapyEffectDto;
+  burden: TherapyEffectDto;
+  confounders: TherapyConfounderDto[];
+  weeks: TherapyWeekDto[];
+}
+
+export interface TherapyEffectDto {
+  metric: string;
+  before: number | null;
+  after: number | null;
+  beforeTotal: number;
+  afterTotal: number;
+  diff: number | null;
+  low: number | null;
+  high: number | null;
+  category: string;
+  beforeAboveUsual: boolean;
+  daySelectionSensitive: boolean;
+}
+
+export interface TherapyConfounderDto {
+  kind: string;
+  date: string | null;
+  refId: string | null;
+  detail: string | null;
+  value: number | null;
+}
+
+export interface TherapyWeekDto {
+  weekStart: string;
+  segment: string;
+  burden: number | null;
+  reactionsPer30: number | null;
+}
+
+export interface ChallengeDto {
+  id: string;
+  foodItemId: string;
+  startDate: string;
+  status: string;
+  observationHours: number;
+  steps: ChallengeStepDto[];
+  verdict: string | null;
+  safetyConfirmedAt: number | null;
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ChallengeStepDto {
+  dayOffset: number;
+  amount: string;
+  mealEntryId?: string | null;
+  time?: number | null;
+  outcome?: string | null;
+  note?: string | null;
+}
+
+export interface ChallengeInput {
+  foodItemId: string;
+  startDate: string;
+  status?: string;
+  observationHours?: number;
+  steps?: ChallengeStepDto[];
+  verdict?: string | null;
+  safetyConfirmed?: boolean;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface ApplyVerdictInput {
+  foodBaseRev: number;
+}
+
+export interface ChallengeEvaluationDto {
+  challenge: ChallengeDto;
+  stage: string;
+  nextStepIndex: number | null;
+  observationEnd: number | null;
+  steps: ChallengeStepEvalDto[];
+  preconditions: ChallengeCheckDto[];
+  confounders: ChallengeConfounderDto[];
+  safety: ChallengeSafetyDto;
+  abortRecommended: boolean;
+  suggestedVerdict: string | null;
+  suggestionReasons: string[];
+  foodMeals: ChallengeMealDto[];
+}
+
+export interface ChallengeStepEvalDto {
+  index: number;
+  plannedDate: string;
+  exposureTime: number | null;
+  exposureSource: string | null;
+  mealId: string | null;
+  linkProblem: string | null;
+  windowEnd: number | null;
+  windowComplete: boolean;
+  proposal: string;
+  reason: string | null;
+  reasonDates: string[];
+  reactions: ChallengeReactionDto[];
+  mildSymptoms: number;
+  chance8h: number | null;
+  chanceWindow: number | null;
+  chanceComparisons: number;
+  confirmedDiffers: boolean;
+}
+
+export interface ChallengeReactionDto {
+  start: number;
+  delayMin: number;
+  band: string;
+  maxSeverity: number;
+  grade: number | null;
+  organSystems: string[];
+  approximate: boolean;
+  critical: boolean;
+  episodeId: string | null;
+  competing: ChallengeConfounderDto[];
+}
+
+export interface ChallengeConfounderDto {
+  kind: string;
+  time: number | null;
+  date: string | null;
+  refId: string | null;
+  stepIndex: number | null;
+  inStepMeal?: boolean;
+}
+
+export interface ChallengeCheckDto {
+  key: string;
+  status: string;
+  reasons?: string[];
+  dates?: string[];
+  refIds?: string[];
+}
+
+export interface ChallengeSafetyDto {
+  required: boolean;
+  confirmed: boolean;
+  reasons: SafetyReasonDto[];
+}
+
+export interface SafetyReasonDto {
+  kind: string;
+  time: number;
+  date: string;
+  grade: number | null;
+  organSystems: string[];
+  delayMin: number | null;
+  episodeId: string | null;
+  challengeId: string | null;
+}
+
+export interface ChallengeMealDto {
+  id: string;
+  time: number;
+  date: string;
+  foodIds: string[];
+}
+
+export interface ChallengePrecheckDto {
+  preconditions: ChallengeCheckDto[];
+  safety: ChallengeSafetyDto;
+  activeChallengeId: string | null;
 }

@@ -1,8 +1,11 @@
 package com.mcas.server
 
 import com.mcas.server.api.ApiException
+import com.mcas.server.api.ChallengeInput
+import com.mcas.server.api.ChallengeStepDto
 import com.mcas.server.api.DrinkInput
 import com.mcas.server.api.FoodInput
+import com.mcas.server.api.ScheduleInput
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Tables
 import com.mcas.server.db.exec
@@ -213,6 +216,34 @@ class ImportTest {
                 val otherFlush = conn.queryOne("SELECT COUNT(*) FROM day_tags WHERE tagId = ? AND deleted = 0", flush.id) { it.getInt(1) }
                 assertEquals(1, otherFlush)
             }
+        }
+    }
+
+    @Test
+    fun `foods and medications used by challenges or phases survive phone deletions, replace leaves both alone`() {
+        val clock = TestClock()
+        withServices(clock) { services, dir ->
+            services.imports.import(Fixtures.appBackup, ImportMode.MERGE)
+            val catalog = services.entries.catalog()
+            val gurke = catalog.foods.single { it.name == "Gurke" }.id
+            val ketotifen = catalog.medications.single { it.name == "Ketotifen" }.id
+            val phase = services.schedules.create(ScheduleInput(ketotifen, "2026-11-01", null, 1.0, 2))
+            val challenge = services.challenges.create(ChallengeInput(gurke, "2026-12-01", "PLANNED", 72, listOf(ChallengeStepDto(0, "3 Scheiben"))))
+            clock.advance()
+            val copy = Fixtures.appBackupCopy(dir)
+            phone(copy) { conn ->
+                conn.exec("DELETE FROM meal_food_cross_ref WHERE foodItemId = ?", gurke)
+                conn.exec("DELETE FROM food_items WHERE id = ?", gurke)
+                conn.exec("DELETE FROM medication_defs WHERE id = ?", ketotifen)
+            }
+            services.imports.import(copy, ImportMode.MERGE)
+            services.db.read { conn ->
+                assertEquals(0 to 0, conn.queryOne("SELECT deleted, isActive FROM food_items WHERE id = ?", gurke) { it.getInt(1) to it.getInt(2) })
+                assertEquals(0 to 0, conn.queryOne("SELECT deleted, isActive FROM medication_defs WHERE id = ?", ketotifen) { it.getInt(1) to it.getInt(2) })
+            }
+            services.imports.import(Fixtures.appBackup, ImportMode.REPLACE)
+            assertEquals(listOf(challenge.id), services.challenges.list().map { it.id })
+            assertEquals(listOf(phase.id), services.schedules.list().map { it.id })
         }
     }
 

@@ -1,7 +1,12 @@
 package com.mcas.server.db
 
-/** JSON_LIST: a set of ids stored as a JSON array in a TEXT column, compared as a set. */
-enum class ColType { TEXT, INT, REAL, BOOL, JSON_LIST }
+import kotlinx.serialization.json.JsonArray
+
+/**
+ * JSON_LIST: a set of ids stored as a JSON array in a TEXT column, compared as a set.
+ * JSON: an opaque JSON document (kept as a [kotlinx.serialization.json.JsonElement]), compared and merged as one value.
+ */
+enum class ColType { TEXT, INT, REAL, BOOL, JSON_LIST, JSON }
 
 data class Col(
     val name: String,
@@ -55,6 +60,7 @@ object Tables {
     private fun bool(name: String, default: Boolean, inApp: Boolean = true) =
         Col(name, ColType.BOOL, false, default, inApp)
     private fun jsonList(name: String) = Col(name, ColType.JSON_LIST, false, emptyList<String>(), inApp = false)
+    private fun json(name: String) = Col(name, ColType.JSON, false, JsonArray(emptyList()), inApp = false)
 
     val containers = TableSpec(
         name = "containers",
@@ -192,11 +198,32 @@ object Tables {
         fks = listOf(Fk("symptomDefId", "symptom_defs"), Fk("episodeId", "episodes")),
     )
 
+    val medicationSchedules = TableSpec(
+        name = "medication_schedules",
+        cols = listOf(
+            id(), text("medicationDefId"), text("startDate"), text("endDate", nullable = true), real("dose", nullable = true),
+            int("timesPerDay", nullable = true), int("rampUpDays", nullable = true), text("comment", nullable = true),
+            created(), updated(),
+        ),
+        fks = listOf(Fk("medicationDefId", "medication_defs")),
+    )
+
+    /** Steps reference meals by id inside the JSON document; there is no foreign key for them. */
+    val foodChallenges = TableSpec(
+        name = "food_challenges",
+        cols = listOf(
+            id(), text("foodItemId"), text("startDate"), text("status", default = "PLANNED"), int("observationHours", default = 72L),
+            json("steps"), text("verdict", nullable = true), int("safetyConfirmedAt", nullable = true), text("comment", nullable = true),
+            created(), updated(),
+        ),
+        fks = listOf(Fk("foodItemId", "food_items")),
+    )
+
     /** All synced tables in foreign-key-safe order (parents first). */
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
-        episodes, symptomEntries,
+        episodes, symptomEntries, medicationSchedules, foodChallenges,
     )
 
     /** Tables that exist in the app's schema v1 – the only ones phone backups can import or replace. */
