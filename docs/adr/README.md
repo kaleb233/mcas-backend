@@ -13,7 +13,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0006 | [Was als Reaktion zählt](0006-reaction-definition.md) | 26.11.2026 |
 | 0007 | [Analyse-Methodik: geschichteter Vergleich und Tages-Verschiebetest](0007-analysis-method.md) | 26.11.2026 |
 | 0008 | [Sicherheitsregeln für Hinweise](0008-safety-rules.md) | 26.11.2026 |
-| 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) | 26.11.2026 |
+| 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) – überholt, siehe Roadmap Phase 3 | 26.11.2026 |
 | 0010 | [KI nur optional über OpenAI-kompatible Endpunkte](0010-optional-ai.md) | 26.11.2026 |
 | 0011 | [Öffentlich unter AGPL-3.0](0011-public-agpl.md) | 28.11.2026 |
 | 0012 | [Austesten und Therapiephasen: Vorschlag statt Automatik](0012-challenges-therapy-phases.md) | 28.11.2026 |

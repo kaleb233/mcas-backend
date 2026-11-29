@@ -2,11 +2,11 @@
 
 ## Projekt
 
-MCAS Tracker Server – selbst gehostetes Backend + Desktop-Web-App zur Android-App `kaleb233/mcas-app`.
+MCAS Tracker Server – selbst gehostetes Backend + Desktop-Web-App; der mobile Client (native Android-App) entsteht
+in Phase 3 im Repo `kaleb233/mcas-app-android`.
 Single-User. Ziel: Erfassen und Auswerten, um individuelle MCAS-Auslöser zu finden („was geht, was nicht“).
 Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 **Öffentlich:** Repo und Image `ghcr.io/kaleb233/mcas-backend` sind public, Lizenz AGPL-3.0-only (`LICENSE`).
-Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 
 ## Dokumentation (bei Bedarf lesen, beim Ändern mitpflegen)
 
@@ -19,7 +19,7 @@ Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 | `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
-| `docs/sync-protocol.md` | pausiert, Referenz für Identität/Merge/Tombstones |
+| `docs/sync-protocol.md` | früherer Sync-Entwurf, nicht mehr maßgeblich – gültige Regeln zu Identität, Merge und Tombstones stehen hier, in ADR 0004 und in der Phase-3-Spezifikation der Roadmap |
 | `CONTRIBUTING.md`, `SECURITY.md` | für das öffentliche Repo |
 
 ## Arbeitsweise
@@ -31,8 +31,8 @@ Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 - Gespräch, Doku und Oberfläche auf Deutsch, Code und Commits auf Englisch. Der Nutzer schätzt direkte Empfehlungen.
 - Abweichungen vom freigegebenen Plan offen benennen und begründen (in PR und Doku).
 - Feedback mit echten Daten nie in öffentliche Issues; Screenshots für Doku nur aus den synthetischen Testdaten.
-- App-Repo `mcas-app`: ein Merge auf `main` baut ein Release-APK, das über die installierte App geht – dort nie
-  ohne vom Nutzer getestete Vorschau mergen.
+- Repos: gearbeitet wird nur in `mcas-backend` und `mcas-app-android` (mobiler Client); keine weiteren Repos
+  einbinden (`add_repo`).
 
 ## Tech-Stack
 
@@ -101,7 +101,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`usageCount` je Katalog pflegen, sonst ist ein benutzter Eintrag löschbar). `EntryService.delete` setzt optionale
   Verweise lebender Zeilen auf die gelöschte Zeile auf `null` (generisch über `TableSpec.fks`); der Import nicht.
 - **Jeder Schreibzugriff über `RowStore.put`** innerhalb `db.write { }` → schreibt `change_log` (dessen Key = neue `rev`).
-- `daily_logs`: ID ist **immer** `Ids.dailyLogId(date)` (UUIDv5, Namespace `9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34` – die App muss denselben nutzen).
+- `daily_logs`: ID ist **immer** `Ids.dailyLogId(date)` (UUIDv5, Namespace `9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34` – jeder Client muss denselben nutzen).
 - `meal_food_cross_ref` wird nie direkt gesynct: Mahlzeiten tragen `foodIds`.
 - Fremdschlüssel ohne ON-DELETE-Aktionen, `DEFERRABLE INITIALLY DEFERRED`.
 - Web-PUT/DELETE brauchen `baseRev` → 409 `stale` bei Abweichung. DailyLog wird feldweise per PATCH geändert.
@@ -141,7 +141,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   dem Katalog nur per Knopf und **nie mit Dosis**. Nicht im App-Import, aber in Gesamtexport und Backup.
 - Arztbericht (`GET /api/reports/doctor`): stellt nur zusammen, rechnet nichts Neues und schreibt nie. Auslöser-Hinweise
   („verdächtig“ + nachrangig „beobachten“) aus dem Standard-Analysezeitraum, Austeste nur mit dem Urteil des Menschen,
-  kein Vorher/Nachher, Tagebuch-Notizen nur mit Häkchen. Wortwahl wie in der App („nach“, nie „durch“) – ein Vitest
+  kein Vorher/Nachher, Tagebuch-Notizen nur mit Häkchen. Wortwahl wie in der Web-App („nach“, nie „durch“) – ein Vitest
   prüft `reports`, `profile` und `card`.
 - Notfallausweis: nie still kürzen – auf der Karte nur ganze Einträge, sonst „+N → Beiblatt / see sheet“, plus
   Überlauf-Prüfung im DOM; das Beiblatt hat alles. Überschriften über `i18n.getFixedT('de'/'en')`. Druckauftrag des
@@ -234,6 +234,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4b – Labor, Dokumente & Fotos (#8)
 - [x] Phase 4c – Vitals & Stehtest (#9)
 - [x] Phase 4d – Arztbericht & Notfallausweis (#10)
-- [ ] **Nächster Schritt (Vorschlag): Phase 3 – mobiler Client** (native App oder PWA? offene Fragen in `docs/roadmap.md`)
+- [ ] **Nächster Schritt: Phase 3 – neuer mobiler Client** (native Android-App im Repo `mcas-app-android`;
+  Spezifikation und offene Fragen in `docs/roadmap.md`)
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
