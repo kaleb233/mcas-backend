@@ -7,6 +7,11 @@ async function shot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: false });
 }
 
+/** Screenshots for the docs should not show success toasts. */
+async function withoutToasts(page: Page) {
+  await expect(page.locator('.mantine-Notification-root')).toHaveCount(0, { timeout: 10_000 });
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test('onboarding, import, journal, table, trends and catalogs', async ({ page }) => {
@@ -229,6 +234,153 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
   await expect(page.getByText('Phasen & Austests')).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, '17-trends-bands');
+});
+
+/** Node's Buffer without Node types (the e2e files are type-checked with the web settings). */
+const NodeBuffer = (globalThis as unknown as { Buffer: { from(data: string, encoding: string): unknown } }).Buffer;
+
+/** A synthetic "skin" picture painted in the browser – no real photos in this public repo. */
+async function syntheticPhoto(page: Page, hue: number): Promise<unknown> {
+  const base64 = await page.evaluate((h) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d')!;
+    const gradient = ctx.createLinearGradient(0, 0, 640, 480);
+    gradient.addColorStop(0, `hsl(${h}, 55%, 86%)`);
+    gradient.addColorStop(1, `hsl(${h}, 45%, 74%)`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 640, 480);
+    ctx.fillStyle = 'rgba(214, 64, 69, 0.42)';
+    for (let i = 0; i < 16; i++) {
+      ctx.beginPath();
+      ctx.ellipse(170 + (i % 6) * 60, 150 + Math.floor(i / 6) * 80, 34 + (i % 3) * 8, 22, i * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  }, hue);
+  return NodeBuffer.from(base64, 'base64');
+}
+
+const MINI_PDF = '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n';
+
+async function api(page: Page, method: 'post', path: string, data: unknown) {
+  const response = await page.request[method](`/api${path}`, { data, headers: { 'X-Requested-With': 'mcas' } });
+  expect(response.ok()).toBe(true);
+  return response.json();
+}
+
+test('labs, tryptase rule, documents and photos', async ({ page }) => {
+  await login(page);
+  const catalog = await (await page.request.get('/api/catalog')).json();
+  const tryptase = catalog.labTests.find((test: { seedKey: string | null }) => test.seedKey === 'tryptase').id as string;
+  // Older synthetic values so the chart has a history.
+  for (const [date, value, context] of [
+    ['2026-07-14', 4.6, 'ROUTINE'],
+    ['2026-09-02', 4.9, 'BASELINE'],
+  ] as const) {
+    await api(page, 'post', '/lab-results', { labTestId: tryptase, date, value, unit: 'µg/l', refHigh: 11.4, refText: '< 11,4', context });
+  }
+
+  // A baseline from a whole report.
+  await page.goto('/labs');
+  await expect(page.getByRole('heading', { name: 'Labor & Dokumente' })).toBeVisible();
+  await page.getByRole('button', { name: 'Befund erfassen' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByText('Basis', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Test' }).first().click();
+  await page.getByRole('option', { name: 'Tryptase', exact: true }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Einheit' }).first()).toHaveValue('µg/l');
+  await dialog.getByRole('textbox', { name: 'Wert' }).first().fill('5,1');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+
+  // The acute value comes from the grade 3 reaction of the first test (20.11., 14:30).
+  await page.goto('/reactions');
+  await page.getByText('Grad 3 – schwer').first().click();
+  const card = page.locator('.mcas-card', { hasText: 'Labor & Dateien' });
+  await card.getByRole('button', { name: 'Laborwert erfassen' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('combobox', { name: 'Test' })).toHaveValue('Tryptase');
+  await dialog.getByLabel('Abnahme (Uhrzeit)').fill('15:15');
+  await dialog.getByRole('textbox', { name: 'Wert' }).fill('9,4');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card.getByText('Kriterium erfüllt').first()).toBeVisible();
+  await expect(card.getByText('1,2 × 5,1 + 2 = 8,12 µg/l')).toBeVisible();
+  await expect(card.getByText(/im empfohlenen Fenster/)).toBeVisible();
+
+  // A synthetic photo of the reaction: upload, then name it in the dialog that opens.
+  await card.locator('input[type=file]').setInputFiles({ name: 'roetung-unterarm.png', mimeType: 'image/png', buffer: (await syntheticPhoto(page, 18)) as never });
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titel').fill('Rötung Unterarm');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  const thumbnail = card.getByRole('img', { name: 'Rötung Unterarm' });
+  await expect(thumbnail).toBeVisible();
+  await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await withoutToasts(page);
+  await shot(page, '18-reaction-labs');
+
+  // Documents and photos: a second photo and a letter.
+  await page.goto('/labs?tab=files');
+  const area = page.locator('.mcas-card', { hasText: 'Fotos oder PDFs hierher ziehen' });
+  await area.locator('input[type=file]').setInputFiles({ name: 'quaddeln-ruecken.png', mimeType: 'image/png', buffer: (await syntheticPhoto(page, 32)) as never });
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titel').fill('Quaddeln Rücken');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await area.locator('input[type=file]').setInputFiles({ name: 'arztbrief.pdf', mimeType: 'application/pdf', buffer: NodeBuffer.from(MINI_PDF, 'utf8') as never });
+  dialog = page.getByRole('dialog');
+  await dialog.getByText('Dokument', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Dokumenttyp' }).click();
+  await page.getByRole('option', { name: 'Arztbrief' }).click();
+  await dialog.getByLabel('Titel').fill('Arztbrief Allergologie');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Arztbrief Allergologie')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Quaddeln Rücken' })).toBeVisible();
+  await withoutToasts(page);
+  await shot(page, '19-files');
+
+  await page.getByRole('img', { name: 'Quaddeln Rücken' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('link', { name: 'Herunterladen' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Deleting removes the file for good.
+  const letter = page.locator('.mcas-card', { hasText: 'Arztbrief Allergologie' });
+  await letter.getByRole('button', { name: 'Datei bearbeiten' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await expect(dialog.getByText('endgültig vom Server entfernt')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Wirklich löschen?' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Arztbrief Allergologie')).toBeHidden();
+
+  // The lab values page shows the rule and the history.
+  await page.goto('/labs');
+  await expect(page.getByRole('heading', { name: 'Tryptase-Regel (20 % + 2)' })).toBeVisible();
+  await expect(page.getByText('Kriterium erfüllt').first()).toBeVisible();
+  await withoutToasts(page);
+  await page.waitForTimeout(1500);
+  await shot(page, '20-labs');
+
+  // The day and the challenge show their files and values, the catalog the built-in tests.
+  await page.goto('/journal?date=2026-11-20');
+  const day = page.locator('.mcas-card', { hasText: 'Labor & Dateien' });
+  await expect(day.getByText('Tryptase: 9,4 µg/l')).toBeVisible();
+  await expect(day.getByRole('img', { name: 'Rötung Unterarm' })).toBeVisible();
+  await page.goto('/challenges');
+  await page.getByText('Hirse').first().click();
+  await expect(page.getByRole('heading', { name: 'Fotos & Dokumente' })).toBeVisible();
+
+  await page.goto('/settings?tab=catalogs');
+  await expect(page.getByRole('heading', { name: 'Labortests' })).toBeVisible();
+  await expect(page.getByText('N-Methylhistamin (Urin)')).toBeVisible();
+  await page.goto('/settings?tab=backups');
+  await expect(page.getByText('2 Dateien', { exact: false })).toBeVisible();
+  await expect(page.getByText('Backups enthalten nur die Datenbank', { exact: false })).toBeVisible();
 });
 
 test('session survives reload and logout protects the api', async ({ page }) => {
