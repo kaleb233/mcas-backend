@@ -16,6 +16,7 @@ import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
 import com.mcas.server.files.FileTypes
 import com.mcas.server.importexport.ImportMode
+import com.mcas.server.typegen.OpenApiGenerator
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -59,6 +60,8 @@ fun Route.publicRoutes(s: Services) {
             maxFileBytes = s.config.maxFileBytes,
         )
     }
+
+    serve(Endpoints.openApi) { OpenApiGenerator.document }
 
     serve(Endpoints.setup) {
         val session = io { s.auth.setup(input.username, input.password, call.request.userAgent()) }
