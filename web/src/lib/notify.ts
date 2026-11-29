@@ -15,6 +15,11 @@ export function notifyError(error: unknown) {
   notifications.show({ color: 'red', message: errorMessage(error), autoClose: 6000 });
 }
 
+/** An error the app found itself (e.g. an incomplete form), already translated. */
+export function notifyProblem(message: string) {
+  notifications.show({ color: 'red', message, autoClose: 6000 });
+}
+
 export function notifySuccess(message: string) {
   notifications.show({ color: 'teal', message, autoClose: 2500 });
 }

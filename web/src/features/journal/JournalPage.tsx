@@ -7,6 +7,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconCup,
+  IconHeartbeat,
   IconPill,
   IconStethoscope,
   IconTag,
@@ -37,6 +38,7 @@ const QUICK_ADD: { kind: EntryKind; icon: typeof IconCup; key: string }[] = [
   { kind: 'night', icon: IconZzz, key: '5' },
   { kind: 'symptom', icon: IconStethoscope, key: '6' },
   { kind: 'episode', icon: IconAlertTriangle, key: '7' },
+  { kind: 'vital', icon: IconHeartbeat, key: '8' },
 ];
 
 export function JournalPage() {

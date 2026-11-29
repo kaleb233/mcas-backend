@@ -110,7 +110,7 @@ export function AppLayout() {
         { label: t('nav.foods'), icon: <IconApple size={18} />, to: '/foods' },
         { label: t('nav.medications'), icon: <IconPill size={18} />, to: '/medications' },
         { label: t('nav.labs'), icon: <IconStethoscope size={18} />, to: '/labs' },
-        { label: t('nav.vitals'), icon: <IconActivityHeartbeat size={18} />, to: '/soon/vitals', soon: 'vitals' },
+        { label: t('nav.vitals'), icon: <IconActivityHeartbeat size={18} />, to: '/vitals' },
       ],
     },
   ];
@@ -126,6 +126,7 @@ export function AppLayout() {
     { id: 'add-night', label: `${t('journal.quickAdd')}: ${t('journal.night')}`, leftSection: <IconZzz size={18} />, onClick: () => quickAdd('night') },
     { id: 'add-symptom', label: `${t('journal.quickAdd')}: ${t('journal.symptom')}`, leftSection: <IconStethoscope size={18} />, onClick: () => quickAdd('symptom') },
     { id: 'add-episode', label: `${t('journal.quickAdd')}: ${t('journal.episode')}`, leftSection: <IconAlertTriangle size={18} />, onClick: () => quickAdd('episode') },
+    { id: 'add-vital', label: `${t('journal.quickAdd')}: ${t('journal.vital')}`, leftSection: <IconActivityHeartbeat size={18} />, onClick: () => quickAdd('vital') },
     ...groups.flatMap((group) =>
       group.items.map((item) => ({
         id: `nav-${item.to}`,
