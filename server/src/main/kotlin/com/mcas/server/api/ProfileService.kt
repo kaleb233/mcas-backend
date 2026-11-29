@@ -12,6 +12,7 @@ import com.mcas.server.db.Values
 import com.mcas.server.db.queryOne
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.sql.Connection
 import java.time.Instant
@@ -43,8 +44,9 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
             val live = current?.takeUnless { it.deleted }
             if (input.baseRev != (live?.rev ?: 0L)) {
                 if (!context.merge) conflict("stale", "changed in the meantime, reload")
-                // Merge mode (ADR 0018): field by field; the lists are documents and merge as a whole.
-                val base = if (input.baseRev == 0L) null else {
+                // Merge mode (ADR 0018): field by field; the lists are documents and merge as a whole. Base 0 is the
+                // empty profile, so the client's untouched empty lists do not count as edits.
+                val base = if (input.baseRev == 0L) EMPTY_VALUES else {
                     store.snapshotAt(conn, Tables.profile.name, ID, input.baseRev) ?: conflict("stale", "unknown baseRev, reload")
                 }
                 val result = ThreeWayMerge.merge(base, live?.data.orEmpty(), values, context.editedAt(store.now()), live?.updatedAt ?: 0L)
@@ -53,8 +55,10 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
             }
             if (context.merge && live != null && values.all { (field, value) -> Values.same(value, live.data[field]) }) return@write read(conn)
             // Only newly set links must point to a live medication; a deleted one never makes the profile unsavable.
+            // Checked on the list that is saved (after a merge it may be the server's).
             val known = live?.toProfileDto()?.emergencyMeds?.mapNotNull { it.medicationDefId }?.toSet().orEmpty()
-            for (id in input.emergencyMeds.mapNotNull { it.medicationDefId }.filter { it !in known }) {
+            val saved = AppJson.decodeFromJsonElement(ListSerializer(ProfileMedicationDto.serializer()), values["emergencyMeds"] as JsonElement)
+            for (id in saved.mapNotNull { it.medicationDefId }.filter { it !in known }) {
                 val alive = conn.queryOne("SELECT 1 FROM medication_defs WHERE id = ? AND deleted = 0", id) { true } == true
                 if (!alive) badRequest("validation", "medication $id does not exist")
             }
@@ -147,6 +151,14 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
         private const val MAX_INTOLERANCES = 50
         private const val MAX_MEDS = 10
         private const val MAX_PEOPLE = 10
+
+        /** The stored values of a profile nobody has filled in yet: the merge base for `baseRev` 0. */
+        private val EMPTY_VALUES: Row = mapOf(
+            "name" to null, "birthDate" to null, "bloodType" to null,
+            "diagnoses" to JsonArray(emptyList()), "intolerances" to JsonArray(emptyList()), "emergencyMeds" to JsonArray(emptyList()),
+            "contacts" to JsonArray(emptyList()), "doctors" to JsonArray(emptyList()),
+            "emergencyPlan" to null, "emergencyPlanAuthor" to null, "emergencyPlanDate" to null, "anesthesiaNotes" to null, "notes" to null,
+        )
 
         val EMPTY = ProfileDto(
             name = null, birthDate = null, bloodType = null, diagnoses = emptyList(), intolerances = emptyList(),

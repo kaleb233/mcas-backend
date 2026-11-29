@@ -115,7 +115,8 @@ class DevicesTest {
         }
         assertEquals(HttpStatusCode.Created, drink.status)
 
-        for (forbidden in listOf("/api/backups", "/api/devices")) {
+        // The full export holds a copy of the whole database, password hash included.
+        for (forbidden in listOf("/api/backups", "/api/devices", "/api/export/full")) {
             val response = device.get(forbidden)
             assertEquals(HttpStatusCode.Forbidden, response.status, forbidden)
             assertEquals("device_forbidden", response.body<ErrorDto>().error)
@@ -134,6 +135,12 @@ class DevicesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, appClient("mcas_unknown").get("/api/days").status)
         assertEquals(HttpStatusCode.Unauthorized, appClient("not-a-token").get("/api/days").status)
+    }
+
+    @Test
+    fun `a bearer header from a reverse proxy does not hide the session cookie`() = apiTest { client, _ ->
+        val response = client.get("/api/days") { header(HttpHeaders.Authorization, "Bearer proxy-issued-token") }
+        assertEquals(HttpStatusCode.OK, response.status)
     }
 
     @Test

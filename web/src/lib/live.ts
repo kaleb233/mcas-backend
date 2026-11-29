@@ -40,3 +40,22 @@ export function queryKeysFor(tables: string[]): QueryKey[] | null {
   }
   return [...keys.values()];
 }
+
+/**
+ * Remembers the newest rev a stream reported. A `ready` with another rev after a reconnect (server restart, laptop
+ * asleep, tab was hidden) means changes were missed while the stream was down: refresh everything.
+ */
+export function createRevTracker() {
+  let last: number | null = null;
+  return {
+    /** True if changes were missed since the last event. */
+    ready(rev: number): boolean {
+      const missed = last !== null && rev !== last;
+      last = rev;
+      return missed;
+    },
+    change(rev: number) {
+      last = rev;
+    },
+  };
+}

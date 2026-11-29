@@ -2,9 +2,14 @@ package com.mcas.server
 
 import com.mcas.core.api.ChangeEventDto
 import com.mcas.core.api.InfoDto
+import com.mcas.core.api.PairResultDto
+import com.mcas.core.api.PairingCodeDto
 import com.mcas.core.api.API_VERSION
 import com.mcas.core.api.ReadyEventDto
 import io.ktor.client.call.body
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.header
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.prepareGet
@@ -73,6 +78,45 @@ class EventsTest {
             services.backups.restore(staged)
             Files.deleteIfExists(staged)
             assertEquals("reset", events.nextEvent().first)
+        }
+    }
+
+    /** Reads until the server closes the stream; the event names that still arrived. */
+    private suspend fun ByteReadChannel.rest(): List<String> {
+        val names = mutableListOf<String>()
+        while (true) {
+            val line = readUTF8Line() ?: return names
+            if (line.startsWith("event: ")) names += line.removePrefix("event: ")
+        }
+    }
+
+    @Test
+    fun `a stream ends as soon as its device is disconnected`() = apiTest { client, services ->
+        services.changes.pingIntervalMs = 150
+        val code = client.post("/api/devices/pairing").body<PairingCodeDto>().code
+        val paired = client.post("/api/devices/pair") {
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("code", code); put("deviceName", "Testhandy") })
+        }.body<PairResultDto>()
+        val device = createClient { defaultRequest { header(HttpHeaders.Authorization, "Bearer ${paired.token}") } }
+        device.prepareGet("/api/events").execute { response ->
+            val events = response.bodyAsChannel()
+            assertEquals("ready", events.nextEvent().first)
+            assertEquals(HttpStatusCode.NoContent, client.delete("/api/devices/${paired.deviceId}").status)
+            val drink = buildJsonObject { put("date", "2026-11-20"); put("timestamp", 1_795_165_200_000L); put("volumeMl", 250) }
+            assertEquals(HttpStatusCode.Created, client.post("/api/drinks") { contentType(ContentType.Application.Json); setBody(drink) }.status)
+            assertEquals(emptyList(), events.rest())
+        }
+    }
+
+    @Test
+    fun `a stream ends with the session`() = apiTest { client, services ->
+        services.changes.pingIntervalMs = 150
+        client.prepareGet("/api/events").execute { response ->
+            val events = response.bodyAsChannel()
+            assertEquals("ready", events.nextEvent().first)
+            assertEquals(HttpStatusCode.NoContent, client.post("/api/auth/logout").status)
+            assertEquals(emptyList(), events.rest())
         }
     }
 

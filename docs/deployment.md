@@ -64,7 +64,8 @@ Without it the web app still works and reloads on focus, as before.
 *Settings → Devices → Pair a device* shows a QR code with the server address and a one-time code (10 minutes). The
 address is the one the browser used – set `MCAS_BASE_URL` if the phone reaches the server under another address (for
 example a VPN hostname or the HTTPS name of your reverse proxy). Paired devices keep their token until you disconnect
-them there; they cannot import, restore backups, change the password or manage devices.
+them there; they cannot import, download or restore backups, download the full export (it holds a copy of the whole
+database), change the password or manage devices.
 
 The app connects over HTTPS or plain HTTP and can skip the certificate check for self-signed certificates. Both
 expose the token and your data to anyone on the same network – prefer HTTPS with a valid certificate or a VPN.

@@ -71,7 +71,11 @@ val CsrfProtection = createApplicationPlugin("CsrfProtection") {
 }
 
 /** Who is calling: the user, plus the session token (web) or the id of the paired device. */
-class Caller(val user: UserDto, val sessionToken: String?, val deviceId: String?)
+class Caller(val user: UserDto, val sessionToken: String?, val deviceId: String?) {
+    /** Whether the session or device is still valid (long-running streams check it again); does not extend the session. */
+    fun stillValid(auth: AuthService, devices: DeviceService): Boolean =
+        if (deviceId != null) devices.isActive(deviceId) else auth.isActive(sessionToken)
+}
 
 val CallerKey = AttributeKey<Caller>("mcasCaller")
 
@@ -87,9 +91,13 @@ private val RequireSession = createRouteScopedPlugin("RequireSession", ::Require
     val auth = pluginConfig.auth
     val devices = pluginConfig.devices
     onCall { call ->
-        val bearer = call.request.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+        // Only our own tokens: a reverse proxy may pass its own bearer token along, the browser's cookie still counts.
+        val bearer = call.request.headers[HttpHeaders.Authorization]
+            ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+            ?.substring(7)?.trim()
+            ?.takeIf { it.startsWith(DeviceService.TOKEN_PREFIX) }
         if (bearer != null) {
-            val device = withContext(Dispatchers.IO) { devices.authenticate(bearer.substring(7).trim()) }
+            val device = withContext(Dispatchers.IO) { devices.authenticate(bearer) }
                 ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
             call.attributes.put(CallerKey, Caller(device.user, null, device.deviceId))
             return@onCall

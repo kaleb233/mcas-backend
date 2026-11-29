@@ -129,11 +129,17 @@ class Database(
         }
     }
 
-    /** Replaces the database file (restore). Blocks until running statements finish. */
-    fun replaceWith(source: Path) {
+    /**
+     * Replaces the database file (restore). Blocks until running statements finish. [keep] reads the old database,
+     * [finish] gets its result in a write transaction on the new one – both while the gate is closed, so no other
+     * statement ever sees the new file before [finish] has committed (paired devices stay exactly as they were).
+     */
+    fun <T> replaceWith(source: Path, keep: (Connection) -> T, finish: (Connection, T) -> Unit) {
         val staged = dbFile.resolveSibling("${dbFile.fileName}.restore")
         Files.copy(source, staged, StandardCopyOption.REPLACE_EXISTING)
         gate.write {
+            // The write lock holder may take the read lock again (ReentrantReadWriteLock), so read/write work here.
+            val kept = read(keep)
             closeLocked()
             try {
                 Files.move(staged, dbFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
@@ -142,6 +148,7 @@ class Database(
             } finally {
                 openLocked()
             }
+            write { conn -> finish(conn, kept) }
         }
     }
 

@@ -295,7 +295,7 @@ object Endpoints {
         errors = listOf(ErrorCodes.INVALID_IMPORT, ErrorCodes.BACKUP_OLDER, ErrorCodes.TOO_LARGE),
     )
     val exportAppCsv = download("/api/export/app-csv", "Journal tables as CSV in the app's format (zip)", "Data", "application/zip")
-    val exportFull = download("/api/export/full", "Everything: database copy, CSV of all tables and the files (zip)", "Data", "application/zip")
+    val exportFull = download("/api/export/full", "Everything: database copy, CSV of all tables and the files (zip)", "Data", "application/zip", Access.SESSION)
     val backupList = get<List<BackupDto>>("/api/backups", "Kept backups", "Data", Access.SESSION)
     val createBackup = send<Unit, BackupDto>(Method.POST, "/api/backups", "Make a backup now", "Data", status = 201, access = Access.SESSION)
     val downloadBackup = download("/api/backups/{name}", "Download a backup", "Data", OCTET_STREAM, Access.SESSION)

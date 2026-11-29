@@ -321,6 +321,34 @@ class ClientWritesTest {
     }
 
     @Test
+    fun `a phone that only knows the empty profile does not wipe lists entered on the web`() {
+        val clock = TestClock()
+        apiTest(clock) { web, _ ->
+            val (phone, _) = device(web)
+            fun profile(bloodType: String?, withLists: Boolean): JsonObjectBuilder.() -> Unit = {
+                for (field in listOf("name", "birthDate", "emergencyPlan", "emergencyPlanAuthor", "emergencyPlanDate", "anesthesiaNotes", "notes")) put(field, null as String?)
+                put("bloodType", bloodType)
+                for (list in listOf("diagnoses", "contacts", "doctors")) putJsonArray(list) {}
+                putJsonArray("intolerances") {
+                    if (withLists) addJsonObject { put("substance", "Testsubstanz"); put("kind", "DRUG"); put("reaction", null as String?); put("severe", true) }
+                }
+                putJsonArray("emergencyMeds") {
+                    if (withLists) addJsonObject { put("medicationDefId", null as String?); put("name", "Testmittel"); put("dose", null as String?); put("instructions", null as String?) }
+                }
+                put("baseRev", 0)
+            }
+            assertEquals(HttpStatusCode.OK, web.send("PUT", "/api/profile", profile(null, withLists = true)).status)
+            clock.advance()
+            val response = phone.send("PUT", "/api/profile", profile("A+", withLists = false))
+            val merged = response.body<ProfileDto>()
+            assertEquals("A+", merged.bloodType)
+            assertEquals(listOf("Testsubstanz"), merged.intolerances.map { it.substance })
+            assertEquals(listOf("Testmittel"), merged.emergencyMeds.map { it.name })
+            assertNull(response.headers["X-Mcas-Conflicts"])
+        }
+    }
+
+    @Test
     fun `uploads, lab reports and dose changes can be repeated`() = apiTest { web, services ->
         val (phone, _) = device(web)
         val png = tinyPng()
@@ -353,6 +381,10 @@ class ClientWritesTest {
         val next = phone.send("POST", "/api/medication-schedules/${phase.id}/change", change).body<ScheduleDto>()
         assertEquals(newId, next.id)
         assertEquals(next.rev, phone.send("POST", "/api/medication-schedules/${phase.id}/change", change).body<ScheduleDto>().rev)
+        assertEquals(2, services.schedules.list().size)
+        // The same id for another change is not a repeat.
+        val other: JsonObjectBuilder.() -> Unit = { put("date", "2026-10-01"); put("dose", 60.0); put("baseRev", phase.rev); put("newId", newId) }
+        assertEquals("id_conflict", phone.send("POST", "/api/medication-schedules/${phase.id}/change", other).error())
         assertEquals(2, services.schedules.list().size)
     }
 

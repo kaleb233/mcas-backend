@@ -1,11 +1,14 @@
 package com.mcas.server
 
 import com.mcas.server.db.Ids
+import com.mcas.server.db.SettingsStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
 import com.mcas.server.db.query
+import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -51,6 +54,28 @@ class DatabaseTest {
         assertEquals(320, revs.toSet().size)
         val count = services.db.read { conn -> conn.query("SELECT COUNT(*) FROM containers") { it.getLong(1) }.first() }
         assertEquals(320L, count)
+    }
+
+    @Test
+    fun `a restore finishes on the new file before any other statement sees it`() = withServices { services, _ ->
+        val db = services.db
+        db.write { conn -> SettingsStore.put(conn, "probe", "backup") }
+        val backup = Files.createTempFile("probe-", ".db")
+        db.vacuumInto(backup)
+        db.write { conn -> SettingsStore.put(conn, "probe", "current") }
+        var seen: String? = null
+        var reader: Thread? = null
+        db.replaceWith(backup, keep = { conn -> SettingsStore.get(conn, "probe") }) { conn, kept ->
+            assertEquals("current", kept)
+            assertEquals("backup", SettingsStore.get(conn, "probe"))
+            reader = thread { seen = db.read { SettingsStore.get(it, "probe") } }
+            Thread.sleep(200)
+            assertTrue(reader!!.isAlive, "other statements wait until the restore has finished")
+            SettingsStore.put(conn, "probe", "finished")
+        }
+        reader!!.join(5_000)
+        assertEquals("finished", seen)
+        Files.deleteIfExists(backup)
     }
 
     @Test

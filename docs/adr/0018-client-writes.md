@@ -28,12 +28,17 @@ streng mit 409 `stale` neu laden. Neue Einträge vom Handy sollen ohne Neuladen 
     Laborwert mit Wert oder Text, Abbruchgrund).
   - Therapiephasen und Austeste mergen nie (Regeln über mehrere Zeilen): dort bleibt 409 `stale`.
   - Unveränderte Writes schreiben nichts (keine neue `rev`), auch der Tagesprotokoll-PATCH.
+  - Das Profil (`baseRev` 0 = noch keins) mergt gegen das leere Profil: Leere Listen eines Clients, der nur das leere
+    Profil kennt, zählen nicht als Änderung.
   - **Löschen ist endgültig:** Ein schon gelöschter Eintrag ergibt 204, ein Löschen gewinnt über inzwischen gemachte
     Änderungen (`deleted-after-change`), Änderungen an gelöschten Zeilen → 409 `deleted`.
 - **Quelle:** Jeder Write trägt `web` oder `device:<id>` in `change_log.source`, `updatedBy` und `origin`.
 - **Live-Aktualisierung:** `GET /api/events` (Server-Sent Events) meldet `ready`, `change` (Tabellen und Quellen nach
   jedem Commit, 300 ms gebündelt), `reset` nach einer Wiederherstellung und `ping` alle 25 Sekunden. Ein `ChangeBus`
-  sammelt in `RowStore.put` und meldet erst nach dem Commit – Rollbacks bleiben stumm.
+  sammelt in `RowStore.put` und meldet erst nach dem Commit – Rollbacks bleiben stumm. Vor jedem Ereignis prüft der
+  Server Session bzw. Gerät erneut (ADR 0017). Die Web-App schließt den Stream in versteckten Tabs (Browser erlauben
+  über HTTP/1.1 nur sechs Verbindungen je Server) und lädt nach einem Neuverbinden alles neu, wenn `ready` eine andere
+  `rev` meldet als zuletzt gesehen.
 - **Nacht-Korrektur** (+24 h für den Alt-Fehler der App) nur noch für importierte Zeilen (`origin = import`).
 
 ## Konsequenzen

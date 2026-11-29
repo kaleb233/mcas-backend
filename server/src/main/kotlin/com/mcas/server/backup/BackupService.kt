@@ -121,9 +121,7 @@ class BackupService(
     fun restore(file: Path): BackupDto {
         validate(file)
         val safety = create("pre-restore")
-        val reinstate = db.read(preserve)
-        db.replaceWith(file)
-        db.write { conn ->
+        db.replaceWith(file, preserve) { conn, reinstate ->
             SettingsStore.put(conn, SettingsStore.SERVER_EPOCH, Ids.newId())
             afterRestore(conn)
             reinstate(conn)

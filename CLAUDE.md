@@ -160,7 +160,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
 - **Geräte** ([ADR 0017](docs/adr/0017-device-pairing.md)): `devices`/`pairing_codes` wie `users`/`sessions` außerhalb der
   Tabellen-Registry (kein `change_log`, kein CSV); Code 10 min/einmalig, Token bis zum Widerruf, nur SHA-256 gespeichert;
-  `Access.SESSION` sperrt Geräte (403 `device_forbidden`); Wiederherstellen behält die aktuelle Geräteliste.
+  `Access.SESSION` sperrt Geräte (403 `device_forbidden`; auch Gesamtexport – enthält den Passwort-Hash); nur
+  `Bearer mcas_…` ist ein Geräte-Token; Wiederherstellen behält die aktuelle Geräteliste (atomar in `replaceWith`).
 - **Writes für Clients** ([ADR 0018](docs/adr/0018-client-writes.md)): Create-Inputs mit optionaler `id`/`createdAt`
   (gleiche ID + gleicher Inhalt = gespeicherte Zeile ohne neue `rev`, sonst `id_conflict`/`deleted`).
   `X-Mcas-Merge: fields` → veraltetes `baseRev` wird gegen `RowStore.snapshotAt` feldweise gemergt (Listen als Menge,
@@ -168,7 +169,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `prepare`-Hook (Phasen, Austeste) mergen nie; Löschen endgültig. Schreibquelle immer `WriteContext.current.source`
   (`web`, `device:<id>`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
 - **Live-Ereignisse:** `RowStore.put` → `ChangeBus.record`, `Database.write` meldet nach COMMIT; `/api/events` streamt
-  `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen; die Web-App lädt per `useLiveUpdates` neu.
+  `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
+  (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
 - Nacht-Normalisierung (+24 h) nur für Zeilen mit `origin = import` (Alt-Fehler der App).
 - Arztbericht (`GET /api/reports/doctor`): stellt nur zusammen, rechnet nichts Neues und schreibt nie. Auslöser-Hinweise
   („verdächtig“ + nachrangig „beobachten“) aus dem Standard-Analysezeitraum, Austeste nur mit dem Urteil des Menschen,

@@ -131,6 +131,11 @@ class DeviceService(
         return DeviceCaller(user, deviceId)
     }
 
+    /** True while the device is paired (not disconnected); for streams that outlive the request that opened them. */
+    fun isActive(deviceId: String): Boolean = db.read { conn ->
+        conn.queryOne("SELECT 1 FROM devices WHERE id = ? AND revokedAt IS NULL", deviceId) { true }
+    } == true
+
     fun list(): List<DeviceDto> = db.read { conn ->
         conn.query("SELECT * FROM devices WHERE revokedAt IS NULL ORDER BY createdAt DESC") { it.toDevice() }
     }

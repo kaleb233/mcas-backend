@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.api.ErrorCodes
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.Regimens
 import com.mcas.server.analysis.Stats
@@ -51,9 +52,24 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
         val comment = Validation.text(input.comment, "comment", COMMENT_MAX)
         val newId = input.newId?.also { if (!com.mcas.core.Ids.isValid(it)) badRequest("validation", "newId must be a lowercase UUID") }
         return db.write { conn ->
-            // A repeated change: the new phase exists already (the old one has a new rev by now).
+            // A repeated change: the new phase exists already (the old one has a new rev by now). It must be the phase
+            // this change makes, or the id was used for something else.
             newId?.let { store.get(conn, Tables.medicationSchedules, it) }?.let { repeated ->
-                if (repeated.deleted) conflict("deleted", "the phase $newId was deleted")
+                if (repeated.deleted) conflict(ErrorCodes.DELETED, "the phase $newId was deleted")
+                val spec = Tables.medicationSchedules
+                val expected = mapOf(
+                    "medicationDefId" to store.get(conn, spec, id)?.data?.get("medicationDefId"),
+                    "startDate" to date,
+                    "dose" to dose,
+                    "timesPerDay" to timesPerDay,
+                    "rampUpDays" to rampUpDays,
+                    "comment" to comment,
+                )
+                val same = expected.all { (field, value) ->
+                    val stored = value?.let { v -> spec.colByName[field]?.let { Values.coerce(it, v) } ?: v }
+                    Values.same(stored, repeated.data[field])
+                }
+                if (!same) conflict(ErrorCodes.ID_CONFLICT, "medication_schedules/$newId exists with other content")
                 return@write repeated.toScheduleDto()
             }
             val current = entries.requireCurrent(conn, Tables.medicationSchedules, id, input.baseRev)

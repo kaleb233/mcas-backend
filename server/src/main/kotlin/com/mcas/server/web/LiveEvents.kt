@@ -21,9 +21,11 @@ private const val BUNDLE_MS = 300L
 
 /**
  * `GET /api/events`: `ready` with the newest rev, then `change` after each commit (bundled for [BUNDLE_MS]),
- * `reset` after a restore and `ping` while idle. Runs until the client goes away.
+ * `reset` after a restore and `ping` while idle. Runs until the client goes away – or the session ends or the device
+ * is disconnected: that is checked again before every event, so a revoked token hears nothing more.
  */
 suspend fun ApiCall<Unit>.liveEvents(s: Services) {
+    val caller = call.caller
     call.response.header(HttpHeaders.CacheControl, "no-cache")
     call.response.header("X-Accel-Buffering", "no")
     call.respondTextWriter(ContentType.Text.EventStream) {
@@ -34,17 +36,20 @@ suspend fun ApiCall<Unit>.liveEvents(s: Services) {
                 s.changes.events.onSubscription { subscribed.complete(Unit) }.collect { events.send(it) }
             }
             subscribed.await()
-            fun send(name: String, data: String) {
+            /** Writes one event; false once the caller may no longer listen, which ends the stream. */
+            fun send(name: String, data: String): Boolean {
+                if (!caller.stillValid(s.auth, s.devices)) return false
                 write("event: $name\ndata: $data\n\n")
                 flush()
+                return true
             }
             try {
                 val rev = s.db.read { conn -> conn.queryOne("SELECT COALESCE(MAX(rev), 0) FROM change_log") { it.getLong(1) } } ?: 0L
-                send("ready", AppJson.encodeToString(ReadyEventDto.serializer(), ReadyEventDto(rev)))
+                if (!send("ready", AppJson.encodeToString(ReadyEventDto.serializer(), ReadyEventDto(rev)))) return@coroutineScope
                 while (true) {
                     val first = withTimeoutOrNull(s.changes.pingIntervalMs) { events.receive() }
                     if (first == null) {
-                        send("ping", "{}")
+                        if (!send("ping", "{}")) break
                         continue
                     }
                     var reset = first is ChangeBus.Event.Reset
@@ -66,11 +71,12 @@ suspend fun ApiCall<Unit>.liveEvents(s: Services) {
                         val next = if (left > 0) withTimeoutOrNull(left) { events.receive() } else null
                         add(next ?: break)
                     }
-                    if (reset) {
+                    val sent = if (reset) {
                         send("reset", "{}")
                     } else {
                         send("change", AppJson.encodeToString(ChangeEventDto.serializer(), ChangeEventDto(maxRev, tables.toList(), sources.toList())))
                     }
+                    if (!sent) break
                 }
             } finally {
                 collector.cancel()

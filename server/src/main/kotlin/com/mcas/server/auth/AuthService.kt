@@ -102,6 +102,14 @@ class AuthService(
         return user
     }
 
+    /** True while the session behind [token] exists and has not expired; unlike [authenticate] it does not extend it. */
+    fun isActive(token: String?): Boolean {
+        if (token.isNullOrBlank() || token.length > 200) return false
+        return db.read { conn ->
+            conn.queryOne("SELECT 1 FROM sessions WHERE tokenHash = ? AND expiresAt > ?", Ids.sha256Hex(token), clock()) { true }
+        } == true
+    }
+
     fun logout(token: String?) {
         if (token.isNullOrBlank()) return
         val tokenHash = Ids.sha256Hex(token)

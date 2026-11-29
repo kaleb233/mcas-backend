@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { queryKeysFor } from '../lib/live';
+import { createRevTracker, queryKeysFor } from '../lib/live';
 import { api } from './client';
 import type {
   ApplyVerdictInput,
@@ -75,6 +75,7 @@ import type {
   ProfileDto,
   ProfileInput,
   ChangeEventDto,
+  ReadyEventDto,
   DeviceDto,
   PairingCodeDto,
 } from './types.gen';
@@ -705,14 +706,35 @@ export function useLiveUpdates(enabled: boolean) {
   const client = useQueryClient();
   useEffect(() => {
     if (!enabled || typeof EventSource === 'undefined') return;
-    const source = new EventSource('/api/events');
-    source.addEventListener('change', (event) => {
-      const change = JSON.parse((event as MessageEvent<string>).data) as ChangeEventDto;
-      const keys = queryKeysFor(change.tables);
-      if (keys === null) void client.invalidateQueries();
-      else for (const queryKey of keys) void client.invalidateQueries({ queryKey });
-    });
-    source.addEventListener('reset', () => void client.invalidateQueries());
-    return () => source.close();
+    const revs = createRevTracker();
+    let source: EventSource | null = null;
+    const open = () => {
+      if (source) return;
+      source = new EventSource('/api/events');
+      source.addEventListener('ready', (event) => {
+        const ready = JSON.parse((event as MessageEvent<string>).data) as ReadyEventDto;
+        if (revs.ready(ready.rev)) void client.invalidateQueries();
+      });
+      source.addEventListener('change', (event) => {
+        const change = JSON.parse((event as MessageEvent<string>).data) as ChangeEventDto;
+        revs.change(change.rev);
+        const keys = queryKeysFor(change.tables);
+        if (keys === null) void client.invalidateQueries();
+        else for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+      });
+      source.addEventListener('reset', () => void client.invalidateQueries());
+    };
+    const close = () => {
+      source?.close();
+      source = null;
+    };
+    // Hidden tabs hand their connection back: over HTTP/1.1 a browser keeps only six per server.
+    const onVisibility = () => (document.visibilityState === 'hidden' ? close() : open());
+    if (document.visibilityState !== 'hidden') open();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      close();
+    };
   }, [client, enabled]);
 }

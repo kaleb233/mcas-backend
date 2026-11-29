@@ -90,7 +90,8 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
   - Unveränderte Writes schreiben im Merge-Modus nichts; Löschen ist endgültig (`EntryService.startDelete`).
 - **Live-Ereignisse:** `RowStore.put` meldet jede geschriebene Zeile an den `ChangeBus`, `Database.write` gibt sie erst
   nach dem Commit frei (Rollback verwirft sie). `GET /api/events` (`web/LiveEvents.kt`) streamt `ready`, `change`
-  (300 ms gebündelt), `reset` (nach Wiederherstellen) und `ping`; der Stream ist von der Kompression ausgenommen.
+  (300 ms gebündelt), `reset` (nach Wiederherstellen) und `ping`; der Stream ist von der Kompression ausgenommen und
+  prüft vor jedem Ereignis, ob Session bzw. Gerät noch gelten (`Caller.stillValid`, verlängert die Session nicht).
 - **Seeds** (`db/Seeds.kt`): Symptom- und Labortest-Katalog mit festen UUIDv5-IDs, beim Start und nach jedem
   Wiederherstellen nur eingefügt, wenn die ID fehlt.
 - **Löschen durch den Nutzer** (`EntryService.delete`): optionale Verweise lebender Zeilen auf die gelöschte Zeile
@@ -248,9 +249,10 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 - **Geräte** ([ADR 0017](adr/0017-device-pairing.md)): `POST /api/devices/pairing` (Session) erzeugt einen Einmal-Code
   (10 Minuten, einmalig) samt QR-Matrix (`io.nayuki:qrcodegen`); `POST /api/devices/pair` tauscht ihn gegen einen
   Token, der als `Authorization: Bearer mcas_…` gilt, bis das Gerät getrennt wird. Code und Token liegen nur als
-  SHA-256 in `pairing_codes` bzw. `devices`. Endpunkte mit `Access.SESSION` (Import, Backups, Passwort,
+  SHA-256 in `pairing_codes` bzw. `devices`. Nur `Bearer mcas_…` gilt als Geräte-Token, andere Bearer-Header (vom
+  Reverse Proxy) fallen auf das Cookie zurück. Endpunkte mit `Access.SESSION` (Import, Backups, Gesamtexport, Passwort,
   Geräteverwaltung, Dateien aufräumen) antworten Geräten mit 403 `device_forbidden`. Ein Wiederherstellen übernimmt die
-  aktuelle Geräteliste (`BackupService.preserve`).
+  aktuelle Geräteliste (`BackupService.preserve`) – innerhalb der Schreibsperre von `Database.replaceWith`.
 - **CSRF:** Schreibende Aufrufe müssen den Header `X-Requested-With: mcas` tragen – auch mit Geräte-Token.
 - **Login-Rate-Limit:** höchstens 10 Fehlversuche je Client in 15 Minuten; falsche Kopplungscodes zählen genauso.
 - **Sicherheits-Header:** Content-Security-Policy (je Antwort übersteuerbar, siehe Dateien), `X-Frame-Options: DENY`,
