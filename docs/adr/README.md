@@ -17,6 +17,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0010 | [KI nur optional über OpenAI-kompatible Endpunkte](0010-optional-ai.md) | 26.11.2026 |
 | 0011 | [Öffentlich unter AGPL-3.0](0011-public-agpl.md) | 28.11.2026 |
 | 0012 | [Austesten und Therapiephasen: Vorschlag statt Automatik](0012-challenges-therapy-phases.md) | 28.11.2026 |
+| 0013 | [Labor und Dateien: Werte wie im Befund, Dateien content-adressiert](0013-labs-files.md) | 29.11.2026 |
 
 Vorlage:
 

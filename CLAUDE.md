@@ -15,7 +15,7 @@ Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 | `docs/roadmap.md` | Produktplan, Nutzer-Entscheidungen, Stand, **Spezifikation des nächsten Schritts**, bekannte Grenzen |
 | `docs/architecture.md` | Aufbau Server/Web, Datenfluss, Schreibpfad, Analyse-Pipeline, Auslieferung |
 | `docs/adr/` | Grundsatzentscheidungen mit Begründung (neue Entscheidung = neue ADR-Datei) |
-| `docs/analysis.md` | verbindliche Methodik der Analyse |
+| `docs/analysis.md` | verbindliche Methodik der Analyse, Labor-Einheiten und Tryptase-Regel |
 | `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
@@ -50,23 +50,29 @@ server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
 ├── config/AppConfig.kt   Umgebungsvariablen (MCAS_*, TZ, PUID/PGID nur im Entrypoint)
 ├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool), Tables (Registry, ColType JSON_LIST/JSON), RowStore (Writes + change_log),
-│                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), Seeds (Symptom-Katalog),
+│                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), Seeds (Symptom- und Labortest-Katalog),
 │                         SettingsStore, Jdbc-Helfer
 ├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h),
 │                         AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
 │                         Regimens + TherapyChanges (Medikamentenänderungen), Therapy + BeforeAfter (Adhärenz, Vorher/Nachher),
-│                         ChallengeEvaluator + Safety (Austest-Auswertung, „nur nach ärztlicher Rücksprache“)
+│                         ChallengeEvaluator + Safety (Austest-Auswertung, „nur nach ärztlicher Rücksprache“),
+│                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel)
 ├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (heute für den Import; Basis für künftige Clients)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
 ├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
 │                         EntryService (CRUD, Kataloge, PATCH, prepare-Hook), ScheduleService (Therapiephasen),
-│                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen)
+│                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
+│                         LabService (Labortests, Werte, Befund als Batch, Bericht),
+│                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen)
+├── files/                FileStore (content-adressiert, Staging, Hash-Prüfung), FileTypes (Erkennung am Inhalt),
+│                         Exif (JPEG-Kopf), Thumbnails (ImageIO, abgesichert)
 ├── auth/AuthService      Setup/Login/Sessions/Rate-Limit
 ├── backup/               BackupService (VACUUM INTO, Aufbewahrung, Restore), BackupScheduler
 ├── web/                  Plugins (Security-Header, CSRF, authenticated{}), Routes (/api), WebRoutes (SPA)
 └── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts
-server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql
+server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql,
+                                     V4__labs_attachments.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -77,14 +83,19 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Server-Erweiterungen: food_items (isActive, histamineLevel, isLiberator, isDaoBlocker, tolerance, notes), tags (isActive,
   symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
-  V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste).
+  V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
+  `attachments`.
   Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
   geordnete Dokumente (`food_challenges.steps`) sind `ColType.JSON` (ein Feld, Reihenfolge zählt).
 - `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
   `Tables.app`** – sonst tombstonet ein Ersetzen-Import die Server-Tabellen. Gesamtexport/Backup nutzen `Tables.all`.
 - Symptom-Seeds: ID = UUIDv5(Namespace `4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f`, `"symptom:<seedKey>"`), `name = null` →
   lokalisierter Name (`symptoms.<seedKey>` in i18n). Eingefügt nur, wenn die ID fehlt (auch nicht als Tombstone).
-- **Nie hart löschen** – immer `RowStore.tombstone`. Kataloge: archivieren (`isActive=false`); Löschen nur wenn unbenutzt.
+  Labortest-Seeds genauso mit `"labtest:<seedKey>"` und `labTests.<seedKey>`; `Seeds.ensure` läuft beim Start und
+  nach jedem Wiederherstellen.
+- **Nie hart löschen** – immer `RowStore.tombstone`. Kataloge: archivieren (`isActive=false`); Löschen nur wenn unbenutzt
+  (`usageCount` je Katalog pflegen, sonst ist ein benutzter Eintrag löschbar). `EntryService.delete` setzt optionale
+  Verweise lebender Zeilen auf die gelöschte Zeile auf `null` (generisch über `TableSpec.fks`); der Import nicht.
 - **Jeder Schreibzugriff über `RowStore.put`** innerhalb `db.write { }` → schreibt `change_log` (dessen Key = neue `rev`).
 - `daily_logs`: ID ist **immer** `Ids.dailyLogId(date)` (UUIDv5, Namespace `9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34` – die App muss denselben nutzen).
 - `meal_food_cross_ref` wird nie direkt gesynct: Mahlzeiten tragen `foodIds`.
@@ -101,7 +112,17 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`GET …/evaluation`) schreibt nie; geänderte Mahlzeit-Links müssen lebend sein und das Lebensmittel enthalten.
 - Therapiephasen: keine Überlappung je Medikament (409 `schedule_overlap`), Dosiswechsel über `POST …/change` (atomar).
   Lebensmittel/Medikamente mit Austest bzw. Phase sind „in use“ und kommen nach Handy-Löschung archiviert zurück.
-- Austest-Writes zählen nicht zur Analyse-Cache-Version (`change_log` ohne `food_challenges`); Phasen schon (Blockgrenzen).
+- Austest-, Labor- und Datei-Writes zählen nicht zur Analyse-Cache-Version (`change_log` ohne `food_challenges`,
+  `lab_tests`, `lab_results`, `attachments`); Phasen schon (Blockgrenzen).
+- Laborwerte ([ADR 0013](docs/adr/0013-labs-files.md)): Wert, Vergleichszeichen, Text, Einheit und Referenz **genau wie
+  im Befund**; umgerechnet wird nur in `LabUnits` für Diagramm und Tryptase-Regel (Zehnerpotenzen, nie molar). Ein Befund
+  → viele Werte über `lab_results.attachmentId`. Tryptase-Regel: akut ≥ 1,2 × Basis + 2 ng/ml, Basis = nächster
+  Basiswert ohne Reaktion in den 24 h davor; Wortwahl „erfüllt das Konsens-Kriterium“, nie Diagnose.
+- Dateien: `/data/files/<aa>/<sha256>`, Typ/Größe/Hash immer vom Server (JPEG, PNG, WebP, HEIC/HEIF, PDF – nie SVG,
+  HTML, Text). Pfade **nur** über `FileStore` aus geprüften Hashes (Hashes aus der DB sind nicht vertrauenswürdig).
+  Upload in einem Schritt; Löschen: Tombstone committen, dann im zweiten `db.write` die Datei entfernen, wenn kein
+  lebender Anhang sie noch nutzt. Backups enthalten nur die DB (Entscheidung des Nutzers); „Aufräumen“ nur von Hand
+  und nie für Dateien, die ein aufbewahrtes Backup kennt. `/data/cache` (Vorschaubilder) ist abgeleitet.
 
 ## Reaktionen (Basis der Analyse)
 
@@ -159,6 +180,13 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`nav.challenges`, `soon.challenges`) – bei Skript-Änderungen
   den Bereich mitprüfen; `t()` ist untypisiert, ein gelöschter Schlüssel fällt erst in der Oberfläche auf.
 - Seiten mit ECharts lazy laden (`lazyRouteComponent`), sonst landet ECharts im Haupt-Chunk.
+- Ktor kann gesetzte Header nicht entfernen: Die CSP schreibt `SecurityHeaders` erst beim Senden; eine Route ersetzt
+  sie über das Call-Attribut `CspOverride` (leer = keine CSP, z. B. für PDFs). `LocalPathContent` braucht den
+  Content-Type ausdrücklich (gespeicherte Dateien haben keine Endung). `filename*` nur für Nicht-ASCII-Namen.
+- Bilder dekodieren nur über `Thumbnails` (Pixelgrenzen, PNG-Chunk-Prüfung, `Semaphore(1)`, „pending“-Marker) –
+  `-XX:+ExitOnOutOfMemoryError` beendet sonst bei einem präparierten Bild den Server.
+- E2E-Dateien werden ohne Node-Typen geprüft: `Buffer` über `globalThis` holen (siehe `smoke.spec.ts`). Headless
+  Chromium lädt PDFs herunter statt sie anzuzeigen; HEAD-Anfragen beantwortet der Server nicht (für Header-Checks GET).
 
 ## Roadmap / Status (Details und Spezifikationen: `docs/roadmap.md`)
 
@@ -167,8 +195,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Öffentlich unter AGPL-3.0 (#4); Import-Modus „Nur ergänzen“ (#5)
 - [x] Checkpoint: Homelab-Deploy und echte Daten importiert (28.11.2026) – läuft, kein offenes Feedback
 - [x] Phase 4a – Austesten & Therapiephasen (#7)
-- [ ] **Nächster Schritt: Phase 4b – Labor, Dokumente & Fotos** (Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [x] Phase 4b – Labor, Dokumente & Fotos (#8)
+- [ ] **Nächster Schritt: Phase 4c – Vitals/POTS** (Spezifikation und offene Fragen in `docs/roadmap.md`)
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 3 – mobiler Client: App wird voraussichtlich neu als Client geschrieben, Sync der alten App pausiert
-- [ ] Phase 4c–4d – Vitals/Stehtest, Arztbericht & Notfallausweis
+- [ ] Phase 4d – Arztbericht & Notfallausweis
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
