@@ -379,7 +379,7 @@ class ChallengeTest {
     }
 
     @Test
-    fun `only one challenge runs at a time and finished ones need a verdict`() = withServices(afterWindows()) { services, _ ->
+    fun `only one challenge runs at a time and finished ones need a verdict`(): Unit = withServices(afterWindows()) { services, _ ->
         val world = world(services)
         val first = world.birneChallenge()
         val second = ChallengeInput(world.foods.getValue("Apfel"), "2026-12-01", "ACTIVE", 72, listOf(step(0, "½")))

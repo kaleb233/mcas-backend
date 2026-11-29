@@ -240,6 +240,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Analyse-Ergebnisse sind gecacht (Schlüssel: Parameter + höchste `rev` + Epoche, 10 min); Tests rufen Engines direkt.
 - Kotlin-DTO-Felder mit Default werden im TS-Typ optional (`reasons?: string[]`) – im Web `?? []` nutzen.
 - Backtick-Testnamen in Kotlin dürfen kein `:` enthalten (JVM).
+- Ein `@Test` mit Ausdruck-Rumpf (`= withServices { … }`) darf keinen Wert liefern – JUnit überspringt ihn sonst; der
+  Build bricht dann ab (`junit.platform.discovery.issue.severity.critical=WARNING`). Abhilfe: `(): Unit = …`.
 - DTO-Felder aus `core` sind modulfremd: Kotlin castet sie nicht smart (`if (x.value != null) f(x.value)` scheitert) –
   erst in eine lokale `val` holen. `import` ist ein hartes Schlüsselwort (Endpunkt heißt `importFile`).
 - Server-Sent Events: neue Streams in `Compression` ausnehmen (`excludeContentType`), sonst puffert gzip den Stream.

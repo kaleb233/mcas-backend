@@ -57,7 +57,7 @@ class DatabaseTest {
     }
 
     @Test
-    fun `a restore finishes on the new file before any other statement sees it`() = withServices { services, _ ->
+    fun `a restore finishes on the new file before any other statement sees it`(): Unit = withServices { services, _ ->
         val db = services.db
         db.write { conn -> SettingsStore.put(conn, "probe", "backup") }
         val backup = Files.createTempFile("probe-", ".db")

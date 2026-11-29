@@ -32,6 +32,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // A @Test that returns a value is never run; fail instead of skipping it silently.
+    systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

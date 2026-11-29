@@ -63,6 +63,8 @@ tasks.register("resolveDependencies") {
 
 tasks.test {
     useJUnitPlatform()
+    // A @Test that returns a value is never run; fail instead of skipping it silently.
+    systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
     systemProperty("mcas.repoRoot", rootDir.absolutePath)
     environment("UPDATE_TS_TYPES", System.getenv("UPDATE_TS_TYPES") ?: "")
     testLogging {

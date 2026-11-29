@@ -193,3 +193,5 @@ zusammen in etwa 13 Sekunden.
 - Analyse-Methode geändert → Null-Kalibrierung und Fixture-Erwartungen müssen weiter halten; Abweichungen in
   [analysis.md](analysis.md) und ADR dokumentieren.
 - Keine echten Daten in Tests, Fixtures oder Screenshots.
+- Ein Test, der einen Wert zurückgibt, würde von JUnit stillschweigend übersprungen; `core` und `server` brechen in dem
+  Fall ab (`junit.platform.discovery.issue.severity.critical=WARNING`). So fiel ein Austest-Test auf, der nie lief.
