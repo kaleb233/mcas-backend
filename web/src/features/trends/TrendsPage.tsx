@@ -1,10 +1,11 @@
-import { Group, Paper, SegmentedControl, SimpleGrid, Stack, Text, Title, useComputedColorScheme } from '@mantine/core';
+import { Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Title, useComputedColorScheme } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useDays } from '../../api/hooks';
+import { useCatalog, useChallenges, useDays, useSchedules } from '../../api/hooks';
 import { EChart, type ChartOption } from '../../components/EChart';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
+import { plannedEnd } from '../../lib/challenges';
 import { energyColor } from '../../lib/colors';
 import { dateRange, formatDateShort, shiftDate, today } from '../../lib/dates';
 import { average, movingAverage, round } from '../../lib/stats';
@@ -19,7 +20,45 @@ export function TrendsPage() {
   const from = shiftDate(to, -Number(range) + 1);
   const days = useDays(from, to);
   const catalog = useCatalog();
+  const schedules = useSchedules();
+  const challenges = useChallenges();
+  const [showBands, setShowBands] = useState(true);
   const locale = currentLocale();
+
+  // Phase changes as lines and challenges as bands: long parallel phases as bands would cover everything.
+  const marks = useMemo<Marks>(() => {
+    const index = new Map(dateRange(from, to).map((date, i) => [date, i]));
+    const medName = (id: string) => catalog.data?.medications.find((med) => med.id === id)?.name ?? '?';
+    const phases = [...(schedules.data ?? [])].sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const lines: Marks['lines'] = [];
+    for (const phase of phases) {
+      const same = phases.filter((other) => other.medicationDefId === phase.medicationDefId && other.id !== phase.id);
+      const continues = same.some((other) => other.endDate !== null && shiftDate(other.endDate, 1) >= phase.startDate && other.startDate < phase.startDate);
+      const startIndex = index.get(phase.startDate);
+      if (startIndex !== undefined) {
+        lines.push({ index: startIndex, label: `${medName(phase.medicationDefId)}: ${t(`therapy.kinds.${continues ? 'DOSE_CHANGE' : 'START'}`)}` });
+      }
+      if (phase.endDate) {
+        const stop = shiftDate(phase.endDate, 1);
+        const followed = same.some((other) => other.startDate <= shiftDate(stop, 1) && other.startDate > phase.startDate);
+        const stopIndex = index.get(stop);
+        if (!followed && stopIndex !== undefined) lines.push({ index: stopIndex, label: `${medName(phase.medicationDefId)}: ${t('therapy.kinds.STOP')}` });
+      }
+    }
+    const areas: Marks['areas'] = [];
+    for (const challenge of challenges.data ?? []) {
+      if (challenge.status === 'PLANNED') continue;
+      const end = plannedEnd(challenge);
+      if (end < from || challenge.startDate > to) continue;
+      const food = catalog.data?.foods.find((item) => item.id === challenge.foodItemId)?.name ?? '?';
+      areas.push({
+        from: index.get(challenge.startDate < from ? from : challenge.startDate) ?? 0,
+        to: index.get(end > to ? to : end) ?? 0,
+        label: t('trends.challengeBand', { name: food }),
+      });
+    }
+    return { lines, areas };
+  }, [schedules.data, challenges.data, catalog.data, from, to, t]);
 
   const series = useMemo(() => {
     const byDate = new Map((days.data ?? []).map((d) => [d.date, d]));
@@ -131,6 +170,8 @@ export function TrendsPage() {
         title={t('trends.title')}
         subtitle={t('trends.subtitle')}
         right={
+          <Group gap="md">
+          <Switch label={t('trends.bands')} checked={showBands} onChange={(e) => setShowBands(e.currentTarget.checked)} />
           <SegmentedControl
             value={range}
             onChange={(value) => setRange(value as Range)}
@@ -141,6 +182,7 @@ export function TrendsPage() {
               { value: '365', label: t('table.range365') },
             ]}
           />
+          </Group>
         }
       />
       <Stack gap="lg">
@@ -158,26 +200,55 @@ export function TrendsPage() {
         </SimpleGrid>
         {(days.data?.length ?? 0) === 0 && !days.isLoading && <Text c="dimmed">{t('trends.noData')}</Text>}
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
-          <ChartCard title={t('trends.energy')} option={energyOption} />
-          <ChartCard title={t('trends.symptomTags')} option={symptomOption} />
-          <ChartCard title={t('trends.fluid')} option={fluidOption} />
-          <ChartCard title={t('trends.nightWakes')} option={wakeOption} />
-          <ChartCard title={t('trends.weight')} option={weightOption} />
-          <ChartCard title={`${t('trends.urine')} · ${t('trends.sg')}`} option={urineSgOption} />
-          <ChartCard title={`${t('trends.urine')} · ${t('trends.volume')}`} option={urineVolumeOption} />
+          <ChartCard title={t('trends.energy')} option={energyOption} marks={showBands ? marks : null} />
+          <ChartCard title={t('trends.symptomTags')} option={symptomOption} marks={showBands ? marks : null} />
+          <ChartCard title={t('trends.fluid')} option={fluidOption} marks={showBands ? marks : null} />
+          <ChartCard title={t('trends.nightWakes')} option={wakeOption} marks={showBands ? marks : null} />
+          <ChartCard title={t('trends.weight')} option={weightOption} marks={showBands ? marks : null} />
+          <ChartCard title={`${t('trends.urine')} · ${t('trends.sg')}`} option={urineSgOption} marks={showBands ? marks : null} />
+          <ChartCard title={`${t('trends.urine')} · ${t('trends.volume')}`} option={urineVolumeOption} marks={showBands ? marks : null} />
         </SimpleGrid>
       </Stack>
     </>
   );
 }
 
-function ChartCard({ title, option }: { title: string; option: ChartOption }) {
+interface Marks {
+  lines: { index: number; label: string }[];
+  areas: { from: number; to: number; label: string }[];
+}
+
+/** Adds phase lines and challenge bands to the first series (category indices on the x-axis). */
+function withMarks(option: ChartOption, marks: Marks): ChartOption {
+  const series = (option.series as Record<string, unknown>[] | undefined) ?? [];
+  if (series.length === 0) return option;
+  const first = {
+    ...series[0],
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      lineStyle: { type: 'dashed', color: '#8e24aa', width: 1 },
+      label: { formatter: '{b}', fontSize: 9, position: 'insideEndTop' },
+      data: marks.lines.map((line) => ({ xAxis: line.index, name: line.label })),
+    },
+    markArea: {
+      silent: true,
+      itemStyle: { color: 'rgba(25, 118, 210, 0.10)' },
+      label: { fontSize: 9, position: 'insideTop' },
+      data: marks.areas.map((area) => [{ xAxis: area.from, name: area.label }, { xAxis: area.to }]),
+    },
+  };
+  return { ...option, series: [first, ...series.slice(1)] };
+}
+
+function ChartCard({ title, option, marks }: { title: string; option: ChartOption; marks: Marks | null }) {
+  const shown = useMemo(() => (marks && (marks.lines.length > 0 || marks.areas.length > 0) ? withMarks(option, marks) : option), [option, marks]);
   return (
     <Paper className="mcas-card" p="md">
       <Group justify="space-between" mb="xs">
         <Title order={5}>{title}</Title>
       </Group>
-      <EChart option={option} height={240} />
+      <EChart option={shown} height={240} />
     </Paper>
   );
 }

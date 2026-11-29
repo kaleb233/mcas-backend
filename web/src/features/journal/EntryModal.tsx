@@ -35,7 +35,7 @@ import { EpisodeForm, SymptomForm } from './SymptomForms';
 
 export type EditTarget =
   | { kind: 'drink'; entry?: DrinkDto }
-  | { kind: 'meal'; entry?: MealDto }
+  | { kind: 'meal'; entry?: MealDto; foodIds?: string[] }
   | { kind: 'medication'; entry?: MedicationEntryDto }
   | { kind: 'tag'; entry?: DayTagDto }
   | { kind: 'night'; entry?: NightEntryDto }
@@ -81,7 +81,9 @@ export function EntryModal({ date, target: requested, onClose }: { date: string;
       {target && catalog.data && (
         <div key={`${target.kind}-${target.entry?.id ?? 'new'}`}>
           {target.kind === 'drink' && <DrinkForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'meal' && <MealForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+          {target.kind === 'meal' && (
+            <MealForm date={date} entry={target.entry} presetFoodIds={target.foodIds} catalog={catalog.data} onDone={onClose} />
+          )}
           {target.kind === 'medication' && (
             <MedicationForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />
           )}
@@ -175,7 +177,7 @@ function DrinkForm({ date, entry, catalog, onDone }: FormProps<DrinkDto>) {
   );
 }
 
-function MealForm({ date, entry, catalog, onDone }: FormProps<MealDto>) {
+function MealForm({ date, entry, catalog, onDone, presetFoodIds }: FormProps<MealDto> & { presetFoodIds?: string[] }) {
   const { t } = useTranslation();
   const save = useSaveEntry('meal');
   const saveFood = useSaveCatalogItem('foods');
@@ -183,7 +185,7 @@ function MealForm({ date, entry, catalog, onDone }: FormProps<MealDto>) {
   const [time, setTime] = useState(entry ? timeOf(entry.timestamp) : defaultTime(date));
   const [size, setSize] = useState(entry?.size ?? 'LARGE');
   const [preparation, setPreparation] = useState<string>(entry?.preparation ?? 'NONE');
-  const [foodIds, setFoodIds] = useState<string[]>(entry?.foodIds ?? []);
+  const [foodIds, setFoodIds] = useState<string[]>(entry?.foodIds ?? presetFoodIds ?? []);
   const [comment, setComment] = useState(entry?.comment ?? '');
   const [newFood, setNewFood] = useState('');
 

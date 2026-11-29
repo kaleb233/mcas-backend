@@ -361,6 +361,8 @@ class ImportService(
                 "SELECT DISTINCT x.foodItemId FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0",
                 true,
             ),
+            Triple(Tables.medicationDefs, "SELECT DISTINCT medicationDefId FROM medication_schedules WHERE deleted = 0", true),
+            Triple(Tables.foodItems, "SELECT DISTINCT foodItemId FROM food_challenges WHERE deleted = 0", true),
         )
         for ((parent, sql, _) in refs) {
             for (parentId in conn.query(sql) { it.getString(1) }) {

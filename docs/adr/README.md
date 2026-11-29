@@ -16,6 +16,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) | 26.11.2026 |
 | 0010 | [KI nur optional über OpenAI-kompatible Endpunkte](0010-optional-ai.md) | 26.11.2026 |
 | 0011 | [Öffentlich unter AGPL-3.0](0011-public-agpl.md) | 28.11.2026 |
+| 0012 | [Austesten und Therapiephasen: Vorschlag statt Automatik](0012-challenges-therapy-phases.md) | 28.11.2026 |
 
 Vorlage:
 

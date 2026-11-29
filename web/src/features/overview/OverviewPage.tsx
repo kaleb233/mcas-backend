@@ -5,6 +5,7 @@ import {
   IconArrowRight,
   IconArrowUpRight,
   IconCup,
+  IconFlask2,
   IconInfoCircle,
   IconStethoscope,
   IconToolsKitchen2,
@@ -13,11 +14,11 @@ import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog, useOverview, type EntryKind } from '../../api/hooks';
-import type { KpiDto } from '../../api/types.gen';
+import type { ActiveChallengeDto, CatalogDto, KpiDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
 import { formatNumber, keyLabel, trend, type Trend } from '../../lib/analysis';
-import { formatDateShort, timeOf } from '../../lib/dates';
+import { formatDateShort, formatDateTime, timeOf } from '../../lib/dates';
 import { ORGAN_COLORS } from '../../lib/symptoms';
 import { EvidenceBadge, SevereBadge } from '../analysis/parts';
 
@@ -73,6 +74,7 @@ export function OverviewPage() {
           {t('overview.empty')}
         </Alert>
       )}
+      {data.activeChallenge && <ActiveChallengeCard challenge={data.activeChallenge} catalog={catalog.data} />}
       <SimpleGrid cols={{ base: 1, xs: 2, md: 3, xl: 5 }} spacing="md" mb="lg">
         {data.kpis.map((kpi) => (
           <KpiTile key={kpi.key} kpi={kpi} spark={data.spark[kpi.key] ?? []} />
@@ -280,5 +282,62 @@ function Sparkline({ values, bars, label }: { values: (number | null)[]; bars: b
         />
       ))}
     </svg>
+  );
+}
+
+function ActiveChallengeCard({ challenge, catalog }: { challenge: ActiveChallengeDto; catalog: CatalogDto | undefined }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const locale = currentLocale();
+  const food = catalog?.foods.find((item) => item.id === challenge.foodItemId);
+  return (
+    <Paper className="mcas-card" p="md" mb="lg">
+      <Group justify="space-between" wrap="wrap" gap="sm">
+        <Group gap="sm" wrap="nowrap">
+          <IconFlask2 size={28} color="var(--mantine-primary-color-filled)" />
+          <Stack gap={2}>
+            <Group gap={8}>
+              <Title order={4}>{t('challenges.card.title')}</Title>
+              <Text fw={600}>{food?.name ?? '?'}</Text>
+              <Badge variant="outline" color="gray" tt="none">
+                {t(`challenges.stages.${challenge.stage}`)}
+              </Badge>
+            </Group>
+            <Text size="sm" c="dimmed">
+              {challenge.nextStepDate && challenge.nextStepAmount
+                ? t('challenges.nextStep', { date: formatDateShort(challenge.nextStepDate, locale), amount: challenge.nextStepAmount })
+                : challenge.observationEnd
+                  ? t('challenges.observationUntil', { date: formatDateTime(challenge.observationEnd, locale) })
+                  : ''}
+            </Text>
+          </Stack>
+        </Group>
+        <Group gap="xs">
+          {challenge.abortRecommended && (
+            <Badge color="red" variant="filled" leftSection={<IconAlertTriangle size={12} />}>
+              {t('challenges.card.abort')}
+            </Badge>
+          )}
+          {challenge.safetyRequired && (
+            <Badge color="red" variant="outline" leftSection={<IconStethoscope size={12} />}>
+              {t('challenges.card.safety')}
+            </Badge>
+          )}
+          {challenge.confounders > 0 && (
+            <Badge color="orange" variant="light">
+              {t('challenges.card.confounders', { count: challenge.confounders })}
+            </Badge>
+          )}
+          <Button
+            variant="light"
+            size="xs"
+            rightSection={<IconArrowRight size={14} />}
+            onClick={() => void navigate({ to: '/challenges/$challengeId', params: { challengeId: challenge.id } })}
+          >
+            {t('challenges.open')}
+          </Button>
+        </Group>
+      </Group>
+    </Paper>
   );
 }

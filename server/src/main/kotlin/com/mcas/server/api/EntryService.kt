@@ -287,34 +287,46 @@ class EntryService(private val db: Database, private val store: RowStore) {
 
     // ---- Generic helpers -----------------------------------------------------------------
 
-    private fun <T> create(spec: TableSpec, values: Row, foodIds: List<String>? = null, map: (Stored) -> T): T =
-        db.write { conn ->
-            checkReferences(conn, spec, values, foodIds)
-            val now = store.now()
-            val id = Ids.newId()
-            val data = Values.complete(spec, values + mapOf("id" to id, "createdAt" to now, "updatedAt" to now), null, now)
-            store.put(conn, spec, data, SOURCE, foodIds = foodIds)
-            map(store.get(conn, spec, id)!!)
-        }
+    /**
+     * [prepare] runs inside the write transaction before anything is written: it can reject the write
+     * (throw) or add values that depend on the current state (the row being updated is passed in).
+     */
+    internal fun <T> create(
+        spec: TableSpec,
+        values: Row,
+        foodIds: List<String>? = null,
+        prepare: ((Connection, Stored?) -> Row)? = null,
+        map: (Stored) -> T,
+    ): T = db.write { conn ->
+        val all = values + prepare?.invoke(conn, null).orEmpty()
+        checkReferences(conn, spec, all, foodIds)
+        val now = store.now()
+        val id = Ids.newId()
+        val data = Values.complete(spec, all + mapOf("id" to id, "createdAt" to now, "updatedAt" to now), null, now)
+        store.put(conn, spec, data, SOURCE, foodIds = foodIds)
+        map(store.get(conn, spec, id)!!)
+    }
 
-    private fun <T> update(
+    internal fun <T> update(
         spec: TableSpec,
         id: String,
         baseRev: Long?,
         values: Row,
         foodIds: List<String>? = null,
+        prepare: ((Connection, Stored?) -> Row)? = null,
         map: (Stored) -> T,
     ): T = db.write { conn ->
         val current = requireCurrent(conn, spec, id, baseRev)
-        checkReferences(conn, spec, values, foodIds)
+        val all = values + prepare?.invoke(conn, current).orEmpty()
+        checkReferences(conn, spec, all, foodIds)
         val now = store.now()
         val updatedAt = maxOf(now, current.updatedAt + 1)
-        val data = Values.complete(spec, values + mapOf("updatedAt" to updatedAt), current.data, now)
+        val data = Values.complete(spec, all + mapOf("updatedAt" to updatedAt), current.data, now)
         store.put(conn, spec, data, SOURCE, foodIds = foodIds)
         map(store.get(conn, spec, id)!!)
     }
 
-    private fun requireCurrent(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Stored {
+    internal fun requireCurrent(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Stored {
         val current = store.get(conn, spec, id)
         if (current == null || current.deleted) notFound("${spec.name}/$id")
         if (baseRev == null) badRequest("base_rev_required", "baseRev is required")
@@ -347,9 +359,12 @@ class EntryService(private val db: Database, private val store: RowStore) {
         val sql = when (spec) {
             Tables.containers -> "SELECT COUNT(*) FROM drink_entries WHERE deleted = 0 AND containerId = ?"
             Tables.tags -> "SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?"
-            Tables.medicationDefs -> "SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?"
+            Tables.medicationDefs ->
+                "SELECT (SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?1) + " +
+                    "(SELECT COUNT(*) FROM medication_schedules WHERE deleted = 0 AND medicationDefId = ?1)"
             Tables.foodItems ->
-                "SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 AND x.foodItemId = ?"
+                "SELECT (SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId " +
+                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1)"
             Tables.symptomDefs ->
                 "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"

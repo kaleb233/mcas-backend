@@ -1,7 +1,8 @@
 import { Badge, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconAlertTriangle, IconCup, IconPill, IconStethoscope, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCup, IconFlask2, IconPill, IconStethoscope, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useChallenges } from '../../api/hooks';
 import type { CatalogDto, DayDetailDto } from '../../api/types.gen';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { timeOf } from '../../lib/dates';
@@ -20,6 +21,11 @@ interface Item {
 
 export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog: CatalogDto; onEdit: (target: EditTarget) => void }) {
   const { t } = useTranslation();
+  const challenges = useChallenges();
+  const challengeSteps = new Map<string, number>();
+  for (const challenge of challenges.data ?? []) {
+    challenge.steps.forEach((step, index) => step.mealEntryId && challengeSteps.set(step.mealEntryId, index + 1));
+  }
   const containers = new Map(catalog.containers.map((c) => [c.id, c]));
   const foods = new Map(catalog.foods.map((f) => [f.id, f]));
   const meds = new Map(catalog.medications.map((m) => [m.id, m]));
@@ -49,6 +55,11 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
           {meal.preparation && (
             <Badge size="xs" variant="light" color={meal.preparation === 'LEFTOVER' ? 'red' : 'gray'}>
               {t(`entry.preparations.${meal.preparation}`)}
+            </Badge>
+          )}
+          {challengeSteps.has(meal.id) && (
+            <Badge size="xs" variant="light" color="blue" leftSection={<IconFlask2 size={10} />}>
+              {t('challenges.journalBadge', { n: challengeSteps.get(meal.id) })}
             </Badge>
           )}
         </Group>

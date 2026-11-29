@@ -14,11 +14,12 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconFlask2, IconPlus, IconSearch } from '@tabler/icons-react';
+import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useFoodStats, useSaveCatalogItem } from '../../api/hooks';
-import type { FoodDto, FoodStatDto } from '../../api/types.gen';
+import { useCatalog, useChallenges, useFoodStats, useSaveCatalogItem } from '../../api/hooks';
+import type { ChallengeDto, FoodDto, FoodStatDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
 import { formatPercent } from '../../lib/analysis';
@@ -26,6 +27,7 @@ import { TOLERANCE_COLORS } from '../../lib/colors';
 import { formatDateShort } from '../../lib/dates';
 import { useModalItem } from '../../lib/useModalItem';
 import { EvidenceBadge, SevereBadge } from '../analysis/parts';
+import { InChallengeBadge, VerdictBadge } from '../challenges/parts';
 import { CatalogActions, runSave } from './CatalogShared';
 
 const CATEGORIES = ['MEAT', 'FISH', 'DAIRY', 'GRAIN', 'VEGETABLE', 'FRUIT', 'SWEET', 'OTHER'] as const;
@@ -35,7 +37,22 @@ export function FoodsPage() {
   const { t } = useTranslation();
   const catalog = useCatalog();
   const stats = useFoodStats();
+  const challenges = useChallenges();
+  const navigate = useNavigate();
   const locale = currentLocale();
+  const activeFoods = useMemo(
+    () => new Set((challenges.data ?? []).filter((challenge) => challenge.status === 'ACTIVE').map((challenge) => challenge.foodItemId)),
+    [challenges.data],
+  );
+  const lastChallenge = useMemo(() => {
+    const latest = new Map<string, ChallengeDto>();
+    for (const challenge of challenges.data ?? []) {
+      if (challenge.status !== 'DONE' && challenge.status !== 'ABORTED') continue;
+      const known = latest.get(challenge.foodItemId);
+      if (!known || known.startDate < challenge.startDate) latest.set(challenge.foodItemId, challenge);
+    }
+    return latest;
+  }, [challenges.data]);
   const statsByFood = useMemo(() => new Map((stats.data?.foods ?? []).map((stat) => [stat.foodId, stat])), [stats.data]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -132,9 +149,12 @@ export function FoodsPage() {
                     </Group>
                   </Table.Td>
                   <Table.Td>
-                    <Badge color={TOLERANCE_COLORS[food.tolerance] ?? 'gray'} variant="light">
-                      {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
-                    </Badge>
+                    <Group gap={4}>
+                      <Badge color={TOLERANCE_COLORS[food.tolerance] ?? 'gray'} variant="light">
+                        {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
+                      </Badge>
+                      {activeFoods.has(food.id) && <InChallengeBadge />}
+                    </Group>
                   </Table.Td>
                   <FoodStatCells stat={statsByFood.get(food.id)} locale={locale} />
                 </Table.Tr>
@@ -144,7 +164,17 @@ export function FoodsPage() {
         </Table.ScrollContainer>
       </Paper>
       <Modal opened={editing.opened} onClose={editing.close} onExitTransitionEnd={editing.onExitTransitionEnd} title={<Text fw={700}>{t('foods.title')}</Text>} size="lg">
-        {editing.item !== null && <FoodForm food={editing.item === 'new' ? undefined : editing.item} onClose={editing.close} />}
+        {editing.item !== null && (
+          <FoodForm
+            food={editing.item === 'new' ? undefined : editing.item}
+            lastChallenge={editing.item === 'new' ? undefined : lastChallenge.get(editing.item.id)}
+            onStartChallenge={(food) => {
+              editing.close();
+              void navigate({ to: '/challenges', search: { new: food.id } });
+            }}
+            onClose={editing.close}
+          />
+        )}
       </Modal>
     </>
   );
@@ -192,8 +222,19 @@ function FoodStatCells({ stat, locale }: { stat?: FoodStatDto; locale: string })
   );
 }
 
-function FoodForm({ food, onClose }: { food?: FoodDto; onClose: () => void }) {
+function FoodForm({
+  food,
+  lastChallenge,
+  onStartChallenge,
+  onClose,
+}: {
+  food?: FoodDto;
+  lastChallenge?: ChallengeDto;
+  onStartChallenge: (food: FoodDto) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
+  const locale = currentLocale();
   const save = useSaveCatalogItem('foods');
   const [name, setName] = useState(food?.name ?? '');
   const [category, setCategory] = useState<string>(food?.category ?? 'OTHER');
@@ -266,6 +307,26 @@ function FoodForm({ food, onClose }: { food?: FoodDto; onClose: () => void }) {
           onChange={(value) => setTolerance(value ?? 'UNKNOWN')}
           allowDeselect={false}
         />
+        {food && (
+          <Group justify="space-between" wrap="nowrap">
+            <Group gap={6}>
+              {lastChallenge ? (
+                <>
+                  <Text size="sm">
+                    {t('challenges.lastVerdict', {
+                      verdict: lastChallenge.verdict ? t(`challenges.verdicts.${lastChallenge.verdict}`) : t(`challenges.statuses.${lastChallenge.status}`),
+                      date: formatDateShort(lastChallenge.startDate, locale),
+                    })}
+                  </Text>
+                  <VerdictBadge verdict={lastChallenge.verdict} size="xs" />
+                </>
+              ) : null}
+            </Group>
+            <Button size="xs" variant="light" leftSection={<IconFlask2 size={14} />} onClick={() => onStartChallenge(food)}>
+              {t('challenges.startFor')}
+            </Button>
+          </Group>
+        )}
         <Textarea label={t('foods.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={2} />
         <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
         <CatalogActions kind="foods" item={food} busy={save.isPending} onClose={onClose} />

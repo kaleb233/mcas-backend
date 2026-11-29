@@ -19,7 +19,7 @@ data class FoodInfo(
 
 data class TagInfo(val id: String, val name: String, val category: String)
 
-data class MedicationInfo(val id: String, val name: String, val asNeeded: Boolean)
+data class MedicationInfo(val id: String, val name: String, val asNeeded: Boolean, val kind: String? = null)
 
 data class MealObs(val id: String, val day: Int, val time: Long, val foods: List<String>, val preparation: String?)
 
@@ -27,6 +27,17 @@ data class MealObs(val id: String, val day: Int, val time: Long, val foods: List
 data class TagObs(val id: String, val tagId: String, val day: Int, val time: Long?)
 
 data class MedObs(val id: String, val medicationId: String, val day: Int, val time: Long)
+
+/** A recorded therapy phase; days are indices into the range (may lie outside it), [endDay] inclusive or open. */
+data class ScheduleObs(
+    val id: String,
+    val medicationId: String,
+    val startDay: Int,
+    val endDay: Int?,
+    val dose: Double?,
+    val timesPerDay: Int?,
+    val rampUpDays: Int,
+)
 
 data class DayLog(
     val energy: Int?,
@@ -68,6 +79,8 @@ class AnalysisData(
     val burden: Array<Int?>,
     /** First day with a symptom entry: from then on outcomes are measured differently. */
     val firstSymptomEntryDay: Int?,
+    /** Recorded therapy phases (all of them, not only those overlapping the range). */
+    val schedules: List<ScheduleObs>,
 ) {
     val days: Int get() = dayStart.size - 1
 
@@ -86,6 +99,16 @@ class AnalysisData(
     }
 
     fun isObserved(day: Int) = day in 0 until days && observed[day]
+
+    /**
+     * Days with a check-in and at least two meals. Unlike [observed] this does not depend on symptoms,
+     * so comparing periods is not biased when quiet days are logged less often than bad ones.
+     */
+    fun routineDays(): BooleanArray {
+        val mealsPerDay = IntArray(days)
+        meals.forEach { if (it.day in 0 until days) mealsPerDay[it.day]++ }
+        return BooleanArray(days) { logs[it] != null && mealsPerDay[it] >= MIN_MEALS_FOR_OBSERVED }
+    }
 
     /** Reactions from the chosen sources; symptoms count from [minSeverity]. */
     fun reactions(sources: Set<ReactionSource>, minSeverity: Int): List<Reaction> {
@@ -111,7 +134,7 @@ class AnalysisData(
     /** The same data with other reaction events (used to simulate "no trigger" scenarios). */
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
-        events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay,
+        events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules,
     )
 
     companion object {
@@ -137,9 +160,23 @@ class AnalysisData(
                 TagInfo(rs.getString(1), rs.getString(2), rs.getString(3))
             }.associateBy { it.id }
 
-            val medications = conn.query("SELECT id, name, asNeeded FROM medication_defs WHERE deleted = 0") { rs ->
-                MedicationInfo(rs.getString(1), rs.getString(2), rs.getInt(3) != 0)
+            val medications = conn.query("SELECT id, name, asNeeded, kind FROM medication_defs WHERE deleted = 0") { rs ->
+                MedicationInfo(rs.getString(1), rs.getString(2), rs.getInt(3) != 0, rs.getString(4))
             }.associateBy { it.id }
+
+            val schedules = conn.query(
+                "SELECT id, medicationDefId, startDate, endDate, dose, timesPerDay, rampUpDays FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
+            ) { rs ->
+                ScheduleObs(
+                    id = rs.getString(1),
+                    medicationId = rs.getString(2),
+                    startDay = dayIndex(rs.getString(3)),
+                    endDay = rs.getString(4)?.let(::dayIndex),
+                    dose = rs.getDouble(5).takeUnless { rs.wasNull() },
+                    timesPerDay = rs.getInt(6).takeUnless { rs.wasNull() },
+                    rampUpDays = rs.getInt(7).takeUnless { rs.wasNull() } ?: 0,
+                )
+            }
 
             val mealFoods = HashMap<String, MutableList<String>>()
             conn.query(
@@ -267,6 +304,7 @@ class AnalysisData(
                 observed = observed,
                 burden = burden,
                 firstSymptomEntryDay = firstSymptomEntry,
+                schedules = schedules,
             )
         }
     }

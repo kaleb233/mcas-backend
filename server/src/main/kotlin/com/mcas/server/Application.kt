@@ -2,9 +2,11 @@ package com.mcas.server
 
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.api.ApiException
+import com.mcas.server.api.ChallengeService
 import com.mcas.server.api.DayService
 import com.mcas.server.api.EntryService
 import com.mcas.server.api.ErrorDto
+import com.mcas.server.api.ScheduleService
 import com.mcas.server.auth.AuthService
 import com.mcas.server.backup.BackupScheduler
 import com.mcas.server.backup.BackupService
@@ -65,6 +67,8 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val days = DayService(db, store, config.zone)
     val entries = EntryService(db, store)
     val analysis = AnalysisService(db, config.zone, clock)
+    val schedules = ScheduleService(db, store, entries)
+    val challenges = ChallengeService(db, store, entries, analysis, config.zone)
 
     fun start(): Services {
         db.start()

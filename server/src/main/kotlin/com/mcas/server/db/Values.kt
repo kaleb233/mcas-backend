@@ -30,6 +30,12 @@ object Values {
                 }.getOrElse { throw ValueException("${col.name}: not a JSON list") }
                 else -> throw ValueException("${col.name}: unsupported value")
             }
+            ColType.JSON -> when (value) {
+                is JsonElement -> value
+                is String -> runCatching { Json.parseToJsonElement(value) }.getOrElse { throw ValueException("${col.name}: not JSON") }
+                is List<*>, is Map<*, *> -> toJson(value)
+                else -> throw ValueException("${col.name}: unsupported value")
+            }
             ColType.TEXT -> value.toString()
             ColType.INT -> when (value) {
                 is Number -> value.toLong()
@@ -74,6 +80,7 @@ object Values {
 
     fun same(a: Any?, b: Any?): Boolean = when {
         a == null || b == null -> a == b
+        a is JsonElement || b is JsonElement -> toJson(a) == toJson(b)
         a is Number && b is Number -> {
             val ad = a.toDouble()
             val bd = b.toDouble()
@@ -85,6 +92,7 @@ object Values {
 
     fun toJson(value: Any?): JsonElement = when (value) {
         null -> JsonNull
+        is JsonElement -> value
         is String -> JsonPrimitive(value)
         is Boolean -> JsonPrimitive(value)
         is Number -> JsonPrimitive(value)
@@ -95,8 +103,12 @@ object Values {
 
     fun rowToJson(row: Row): JsonObject = JsonObject(row.mapValues { toJson(it.value) })
 
-    /** Value as written to a column: lists become JSON array text. */
-    fun toDb(value: Any?): Any? = if (value is List<*>) toJson(value).toString() else value
+    /** Value as written to a column: lists and JSON documents become JSON text. */
+    fun toDb(value: Any?): Any? = when (value) {
+        is JsonElement -> value.toString()
+        is List<*> -> toJson(value).toString()
+        else -> value
+    }
 
     /** Decodes a snapshot written by [rowToJson]; numbers come back as Long or Double. */
     fun jsonToRow(json: JsonObject): Row = json.mapValues { (_, element) -> fromJson(element) }

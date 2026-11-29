@@ -207,4 +207,242 @@ data class OverviewDto(
     val hintsTo: String?,
     val hintsTested: Int,
     val hasData: Boolean,
+    val activeChallenge: ActiveChallengeDto? = null,
+)
+
+// ---- Therapy phases ----------------------------------------------------------------------
+
+@Serializable
+data class AdherenceWeekDto(val weekStart: String, val planned: Int, val taken: Int, val ratio: Double?)
+
+@Serializable
+data class AdherenceDayDto(val date: String, val planned: Int, val taken: Int, val logged: Boolean)
+
+/** Planned against logged intakes; days without any medication entry count as not logged, not as missed. */
+@Serializable
+data class AdherenceDto(
+    val scheduleId: String,
+    val planned: Int,
+    /** Intakes up to the plan per day. */
+    val taken: Int,
+    /** Intakes beyond the plan. */
+    val extra: Int,
+    val loggedDays: Int,
+    val unloggedDays: Int,
+    val ratio: Double?,
+    val last28Ratio: Double?,
+    val weeks: List<AdherenceWeekDto>,
+    val days: List<AdherenceDayDto>,
+)
+
+@Serializable
+data class TherapyEffectDto(
+    /** REACTIONS (per 30 days) or BURDEN (mean per day). */
+    val metric: String,
+    val before: Double?,
+    val after: Double?,
+    val beforeTotal: Double,
+    val afterTotal: Double,
+    /** after − before with its 95 % range. */
+    val diff: Double?,
+    val low: Double?,
+    val high: Double?,
+    /** LOWER, HIGHER, NO_CLEAR_DIFFERENCE, COUNTS_ONLY, TOO_LITTLE_DATA or RUNNING. */
+    val category: String,
+    /** The before window was worse than usual: an improvement afterwards is expected anyway. */
+    val beforeAboveUsual: Boolean,
+    /** Counting all observed days instead of routine days gives another category. */
+    val daySelectionSensitive: Boolean,
+)
+
+@Serializable
+data class TherapyConfounderDto(
+    /** OTHER_CHANGE, CHALLENGE, MEASUREMENT_CHANGE, LOW_COVERAGE, COVERAGE_GAP, RESCUE_CHANGE, TAKEN_BEFORE or LOW_ADHERENCE. */
+    val kind: String,
+    val date: String?,
+    val refId: String?,
+    val detail: String?,
+    val value: Double?,
+)
+
+@Serializable
+data class TherapyWeekDto(
+    val weekStart: String,
+    /** EARLIER, BEFORE, RAMP_UP or AFTER. */
+    val segment: String,
+    val burden: Double?,
+    val reactionsPer30: Double?,
+)
+
+@Serializable
+data class TherapyChangeDto(
+    val scheduleId: String,
+    val medicationDefId: String,
+    /** START, DOSE_CHANGE or STOP. */
+    val kind: String,
+    val date: String,
+    val rampUpDays: Int,
+    val beforeFrom: String?,
+    val beforeTo: String?,
+    val afterFrom: String?,
+    val afterTo: String?,
+    val beforeDays: Int,
+    val beforeIncluded: Int,
+    val afterDays: Int,
+    val afterIncluded: Int,
+    val reactions: TherapyEffectDto,
+    val burden: TherapyEffectDto,
+    val confounders: List<TherapyConfounderDto>,
+    val weeks: List<TherapyWeekDto>,
+)
+
+@Serializable
+data class TherapyReportDto(
+    val from: String,
+    val to: String,
+    val windowDays: Int,
+    /** Comparisons with a range: about 5 % of them look different by chance alone. */
+    val comparisons: Int,
+    val adherence: List<AdherenceDto>,
+    val changes: List<TherapyChangeDto>,
+)
+
+// ---- Food challenges -----------------------------------------------------------------------
+
+@Serializable
+data class ChallengeCheckDto(
+    /** STABLE_DAYS, MEDICATION, WASHOUT, KNOWN_FOODS or OTHER_CHALLENGE. */
+    val key: String,
+    /** OK, WARN or UNKNOWN. */
+    val status: String,
+    /** Why: OPEN_EPISODE, RAMP_UP, PHASES_MISSING, FUTURE, … (empty when OK). */
+    val reasons: List<String> = emptyList(),
+    val dates: List<String> = emptyList(),
+    val refIds: List<String> = emptyList(),
+)
+
+@Serializable
+data class ChallengeConfounderDto(
+    /**
+     * NEW_FOOD, SUSPECT_FOOD, TRIGGER_TAG, ACTIVITY, RESCUE_MEDICATION, RECENT_REACTION, MEDICATION_CHANGE,
+     * EXTRA_EXPOSURE, OTHER_CHALLENGE or MISSING_DATA.
+     */
+    val kind: String,
+    val time: Long?,
+    val date: String?,
+    val refId: String?,
+    /** Step whose window it falls into; null for the whole challenge. */
+    val stepIndex: Int?,
+    /** A suspect food in the step meal itself – the strongest confounder. */
+    val inStepMeal: Boolean = false,
+)
+
+@Serializable
+data class ChallengeReactionDto(
+    val start: Long,
+    val delayMin: Int,
+    /** 0-2, 2-8 or 8+ hours after the exposure. */
+    val band: String,
+    val maxSeverity: Int,
+    val grade: Int?,
+    val organSystems: List<String>,
+    val approximate: Boolean,
+    /** Grade ≥ 3 or airway/circulation symptoms. */
+    val critical: Boolean,
+    val episodeId: String?,
+    /** New or suspect foods and trigger tags in the 8 h before the onset. */
+    val competing: List<ChallengeConfounderDto>,
+)
+
+@Serializable
+data class ChallengeStepEvalDto(
+    val index: Int,
+    val plannedDate: String,
+    val exposureTime: Long?,
+    /** LINKED, SUGGESTED, REPLACEMENT or MANUAL. */
+    val exposureSource: String?,
+    val mealId: String?,
+    /** LINK_BROKEN, MULTIPLE or SHIFTED. */
+    val linkProblem: String?,
+    val windowEnd: Long?,
+    val windowComplete: Boolean,
+    /** NOT_LOGGED, PLANNED, SEVERE, UNCLEAR, REACTION, RUNNING, MILD or NONE. */
+    val proposal: String,
+    /** ACTIVE_REACTION, UNTIMED_LATER, UNTIMED_SAME_DAY, UNOBSERVED or MASKED. */
+    val reason: String?,
+    val reasonDates: List<String>,
+    val reactions: List<ChallengeReactionDto>,
+    val mildSymptoms: Int,
+    /** Share of comparable times before the challenge with a reaction onset within 8 h / within this window. */
+    val chance8h: Double?,
+    val chanceWindow: Double?,
+    val chanceComparisons: Int,
+    /** The proposal no longer matches the confirmed outcome (e.g. after a later import). */
+    val confirmedDiffers: Boolean,
+)
+
+@Serializable
+data class SafetyReasonDto(
+    /** SEVERE_REACTION, CRITICAL_SYMPTOM, CRITICAL_UNTIMED, LINKED_EPISODE or CHALLENGE_SEVERE. */
+    val kind: String,
+    val time: Long,
+    val date: String,
+    val grade: Int?,
+    val organSystems: List<String>,
+    val delayMin: Int?,
+    val episodeId: String?,
+    val challengeId: String?,
+)
+
+@Serializable
+data class ChallengeSafetyDto(
+    /** Only after medical consultation: starting needs an explicit confirmation. */
+    val required: Boolean,
+    /** A confirmation exists and is newer than every reason. */
+    val confirmed: Boolean,
+    val reasons: List<SafetyReasonDto>,
+)
+
+@Serializable
+data class ChallengeMealDto(val id: String, val time: Long, val date: String, val foodIds: List<String>)
+
+@Serializable
+data class ChallengeEvaluationDto(
+    val challenge: ChallengeDto,
+    /** PLANNED, RUNNING, OBSERVING, READY or FINISHED. */
+    val stage: String,
+    val nextStepIndex: Int?,
+    val observationEnd: Long?,
+    val steps: List<ChallengeStepEvalDto>,
+    val preconditions: List<ChallengeCheckDto>,
+    val confounders: List<ChallengeConfounderDto>,
+    val safety: ChallengeSafetyDto,
+    /** A step had a reaction from severity 2 or a critical symptom. */
+    val abortRecommended: Boolean,
+    /** Only a suggestion; the verdict is always set by the user. */
+    val suggestedVerdict: String?,
+    val suggestionReasons: List<String>,
+    /** Meals with the food around the challenge, to link steps. */
+    val foodMeals: List<ChallengeMealDto>,
+)
+
+@Serializable
+data class ChallengePrecheckDto(
+    val preconditions: List<ChallengeCheckDto>,
+    val safety: ChallengeSafetyDto,
+    val activeChallengeId: String?,
+)
+
+@Serializable
+data class ActiveChallengeDto(
+    val id: String,
+    val foodItemId: String,
+    val stage: String,
+    val nextStepIndex: Int?,
+    val nextStepDate: String?,
+    val nextStepAmount: String?,
+    val observationEnd: Long?,
+    val abortRecommended: Boolean,
+    val safetyRequired: Boolean,
+    val confounders: Int,
 )

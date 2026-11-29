@@ -1,6 +1,6 @@
 # Roadmap und Produktplan
 
-Stand: 28.11.2026. Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
+Stand: 29.11.2026. Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
 stehen in den [ADRs](adr/README.md), Methodik der Analyse in [analysis.md](analysis.md), KI-Konzept in [ai.md](ai.md).
 
 ## Ziel
@@ -28,6 +28,12 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
 | Histamin-Listen | keine gebündelte SIGHI-Liste (Lizenz); eigene Listen später per CSV-Import | 26.11.2026 | – |
+| Austest-Sicherheit | Bestätigung statt Sperre: Starten nach schweren Reaktionen nur mit ausdrücklicher, frischer Bestätigung „mit Arzt besprochen, unter Aufsicht“ | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
+| Austest-Vorlagen | feste Vorlagen als Startpunkt, Stufen pro Test frei änderbar, keine gespeicherten eigenen Vorlagen | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
+| Therapiephasen | Vorschläge aus der Einnahme-Historie, Übernahme per Klick | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
+| „Kritisch“ | bleibt: Grad ≥ 3 oder jedes Atemwegs-/Kreislauf-Symptom (Analyse und Austest) | 28.11.2026 | [ADR 0008](adr/0008-safety-rules.md) |
+| Abbruch-Empfehlung | jede Reaktion ab Schwere 2 im Stufenfenster; Zufallsrate wird angezeigt | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
+| Vorher/Nachher | 4 Wochen je Seite (geringe Trennschärfe bewusst in Kauf genommen) | 28.11.2026 | [analysis.md](analysis.md#therapiephasen-vorhernachher) |
 
 ## Stand
 
@@ -40,91 +46,53 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | – | Öffentlich unter AGPL-3.0, Installation ohne Login | ✓ [#4](https://github.com/kaleb233/mcas-backend/pull/4) |
 | – | Import-Modus „Nur ergänzen“ für umgewandelte Altdaten | ✓ [#5](https://github.com/kaleb233/mcas-backend/pull/5) |
 | Checkpoint | Homelab-Deploy und Import der echten Daten – läuft, kein offenes Feedback | ✓ 28.11.2026 |
-| **4a** | **Austesten & Therapiephasen** | **nächster Schritt** |
+| 4a | Austesten & Therapiephasen | ✓ [#7](https://github.com/kaleb233/mcas-backend/pull/7) |
+| **4b** | **Labor, Dokumente & Fotos** | **nächster Schritt** (Reihenfolge bestätigst du) |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 3 | Mobiler Client | geplant |
-| 4b–4d | Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis | geplant |
+| 4c–4d | Vitals/Stehtest, Arztbericht & Notfallausweis | geplant |
 | 5 | Ausbau | später |
 
-## Nächster Schritt: Phase 4a – Austesten und Therapiephasen
+## Erledigt: Phase 4a – Austesten und Therapiephasen ([#7](https://github.com/kaleb233/mcas-backend/pull/7))
 
-**Warum jetzt:** Mit echten Daten liefert die Analyse Kandidaten („verdächtig“, „beobachten“). Der Austest ist der
-Schritt vom Hinweis zur Gewissheit. Therapiephasen beantworten, ob ein Medikament wirkt (N-of-1), und geben der
-Analyse saubere Blockgrenzen statt geschätzter.
+Begründungen in [ADR 0012](adr/0012-challenges-therapy-phases.md), Methodik in
+[analysis.md](analysis.md#therapiephasen-vorhernachher).
 
-### Austest-Assistent
+- **Austesten** (`/challenges`, Tabelle `food_challenges`): Assistent (Kandidaten der Analyse oder beliebiges
+  Lebensmittel → Vorlage mit frei änderbaren Stufen → Vorbedingungen und Sicherheit), Stufen mit Mahlzeit-Verknüpfung
+  (auch nach Re-Import), Vorschlag aus Reaktionen im Fenster, Zufallsrate, Störfaktoren, Abbruch-Empfehlung,
+  Urteilsvorschlag; Urteil und Verträglichkeit setzt nur der Mensch („Als Status übernehmen“).
+- **Therapiephasen** (Medikamente → „Therapiephasen“, Tabelle `medication_schedules`): Zeitleiste, Einnahmetreue,
+  Dosiswechsel, Vorschläge aus den Einnahmen, Vorher/Nachher mit kalibriertem Bereich und ehrlichen Hinweisen;
+  Phasen liefern die Blockgrenzen der Analyse.
+- **Abweichungen von der Skizze:** t-Intervall mit Korrelations-Korrektur statt Perzentil-Bootstrap (14–25 %
+  Fehlalarme), Routinetage statt beobachteter Tage, Urteil ohne „abgebrochen“ (ist ein Status), „im Austest“
+  abgeleitet statt als Verträglichkeit gespeichert, zusätzliche Felder `rampUpDays`, `steps[].time`,
+  `safetyConfirmedAt`, Sicherheitsfenster 72 h (Grad ≥ 3) bzw. 24 h (Atemwege/Kreislauf), Phasenwechsel in den
+  Trends als Linien, höchstens ein aktiver Austest.
+- **Ausblick:** ein echter N-of-1-Nachweis (An/Aus/An mit Ärztin/Arzt), eigene Austest-Vorlagen, Erinnerungen an
+  Stufen (Phase 5).
 
-- **Start:** Lebensmittel wählen – vorgeschlagen werden Kandidaten der Analyse auf „beobachten“/„verdächtig“, frei
-  wählbar ist jedes Lebensmittel (z. B. Wiedereinführung nach Karenz).
-- **Vorlage:** z. B. 3 Stufen über 5 Tage (kleine → normale Portion), Beobachtungsfenster 72 h nach der letzten
-  Stufe; Vorlagen anpassbar.
-- **Vorbedingungen**, aus den Daten geprüft und mit Begründung angezeigt:
-  - ≥ 3 stabile Tage vorher (keine Reaktion ab Schwere 2, keine offene Episode)
-  - keine Medikamentenänderung in den letzten 7 Tagen (Therapiephasen)
-  - sonst möglichst nur bekannte, verträgliche Lebensmittel
-- **Während des Tests** warnt das System bei Störfaktoren: neue (bisher nie gegessene) Lebensmittel, andere
-  verdächtige Lebensmittel, Trigger-Tags (Stress, Schlafmangel …), Medikamentenänderung, Bedarfsmedikation (kann
-  Reaktionen maskieren).
-- **Stufen:** Jede Stufe verknüpft eine Mahlzeit (`mealEntryId`). Das Ergebnis wird aus Symptomen/Episoden im Fenster
-  vorgeschlagen (Reaktions-Definition wie in `analysis/Reactions.kt`), der Mensch bestätigt oder korrigiert. Ab einer
-  Reaktion mit Schwere 2 empfiehlt der Assistent den Abbruch.
-- **Urteil:** verträglich / dosisabhängig / nicht verträglich / unklar / abgebrochen. Das **bestätigte** Urteil kann per
-  Klick den Verträglichkeits-Status des Lebensmittels übernehmen – nie automatisch.
-- **Sicherheit:** Steht das Lebensmittel in der Analyse auf „mit Arzt besprechen“ (Reaktion ab Grad 3 oder
-  Atemwege/Kreislauf im Fenster) oder gibt es eine verknüpfte Reaktion ab Grad 3, zeigt der Assistent „nur nach
-  ärztlicher Rücksprache“ und verlangt eine ausdrückliche Bestätigung. Hinweis auf griffbereite Notfallmedikation
-  und den Notruf 112.
+## Nächster Schritt: Phase 4b – Labor, Dokumente, Fotos
 
-### Therapiephasen
-
-- Pro Medikament: Start, Ende (offen möglich), Dosis, Einnahmen pro Tag, Kommentar.
-- **Adhärenz:** tatsächliche Einnahmen (`medication_entries`) gegen den Plan, pro Tag und Woche.
-- **Vorher/Nachher:** Symptomlast (Tagesmittel) und Reaktionen pro 30 Tage vor und nach Start oder Dosisänderung;
-  Unsicherheitsbereich per Block-Bootstrap über Wochenblöcke; einstellbare Anlaufzeit (z. B. wirkt Cromoglicinsäure
-  erst nach Wochen).
-- **Analyse:** Blockgrenzen kommen aus Therapiephasen statt aus geschätzten Regimen (`analysis/Blocks.kt` schätzt heute
-  aus ≥ 14 Einnahmetagen mit Lücken ≤ 7 Tage).
-- Darstellung: Phasen-Zeitleiste auf der Medikamente-Seite, Phasen und Austests als Bänder in den Trends.
-
-### Datenmodell-Entwurf (Migration `V3`)
-
-| Tabelle | Spalten (plus Standardspalten `createdAt`, `updatedAt`, `rev`, `deleted`, `updatedBy`, `origin`) |
-|---|---|
-| `food_challenges` | id, foodItemId, startDate, status (PLANNED/ACTIVE/DONE/ABORTED), observationHours, steps (JSON: dayOffset, amount, mealEntryId?, outcome, note), verdict, comment |
-| `medication_schedules` | id, medicationDefId, startDate, endDate?, dose?, timesPerDay?, comment |
-
-Konventionen wie bei V2: Client-UUIDs, Fremdschlüssel deferred ohne ON DELETE, Tombstones, nicht in `Tables.app`.
-
-### API und Oberfläche (Skizze)
-
-- CRUD `/api/challenges` und `/api/medication-schedules` (mit `baseRev`).
-- `GET /api/challenges/{id}/evaluation`: Vorbedingungen, Störfaktoren, Ergebnisvorschlag je Stufe.
-- `GET /api/analysis/medications`: Vorher/Nachher je Therapiephase.
-- Navigation „Austesten“ (bisher „bald“): Liste geplant/aktiv/abgeschlossen, Assistent, Detail mit Stufen-Zeitleiste;
-  Übersicht: Karte „Aktiver Austest“; Lebensmittel: „Austest starten“; Medikamente: Therapiephasen.
-
-### Tests
-
-- Die Fixture hat bereits einen Medikamentenstart ohne eingebauten Effekt (Cromoglicinsäure ab Tag 60) – Null-Fall für
-  Vorher/Nachher; einen Fall mit eingebautem Effekt synthetisch ergänzen.
-- Austest-Szenarien: verträglich, Reaktion in Stufe 2, Störfaktor während des Tests, Sicherheitshinweis.
-- E2E: Austest anlegen → Stufe erfassen → Ergebnis bestätigen → Status übernehmen.
-
-### Offene Entscheidungen für die Planung
-
-- Sicherheitshinweis nur mit Bestätigung oder bei „mit Arzt besprechen“ hart sperren?
-- Feste Vorlagen oder frei konfigurierbare Stufen?
-- Therapiephasen aus der vorhandenen Einnahme-Historie vorschlagen?
-
-## Danach
-
-### Phase 4b – Labor, Dokumente, Fotos
+**Warum jetzt:** Austest-Ergebnisse und Reaktionen ab Grad 3 brauchen Befunde (Tryptase im Zeitfenster) und Arztbriefe
+an derselben Stelle; Phase 4d (Arztbericht) baut darauf auf.
 
 - **Labor:** Katalog-Seeds (Tryptase, Histamin, N-Methylhistamin, 11β-PGF2α, PGD2, LTE4, DAO-Aktivität, IgE, CRP,
   Blutbild …) wie die Symptom-Seeds (UUIDv5 + `seedKey`); Kontext pro Wert: Basis / akut / Routine; Verlaufsdiagramm.
 - **Tryptase-20 %+2-Regel:** akuter Wert > 1,2 × Basis + 2 ng/ml – mit Formel angezeigt; verknüpfbar mit der Reaktion.
 - **Dokumente & Fotos:** PDFs (Arztbriefe, Befunde) und Fotos von Hautreaktionen in `/data/files/` (content-addressed),
-  verknüpfbar mit Tag, Reaktion oder Laborwert; Galerie mit Vorschaubildern. Fotos werden nie automatisch bewertet.
+  verknüpfbar mit Tag, Reaktion, Laborwert oder Austest; Galerie mit Vorschaubildern. Fotos werden nie automatisch
+  bewertet.
+
+### Offene Entscheidungen für die Planung
+
+- Backups: Dateien unter `/data/files` mit sichern (Archiv neben dem `VACUUM INTO`) oder nur die Datenbank?
+  Größenlimit pro Datei?
+- Vorschaubilder serverseitig erzeugen (Java ImageIO, ohne HEIC) oder im Browser beim Hochladen?
+- Laborwerte mit fester Einheit je Test (Umrechnung beim Erfassen) oder Einheit je Wert speichern?
+
+## Danach
 
 ### Phase 4c – Vitals/POTS
 
@@ -166,7 +134,7 @@ Notfallausweis offline in der App.
 
 | Tabelle | Phase | Inhalt |
 |---|---|---|
-| `food_challenges`, `medication_schedules` | 4a | siehe oben |
+| `food_challenges`, `medication_schedules` | 4a ✓ | siehe oben, [ADR 0012](adr/0012-challenges-therapy-phases.md) |
 | `lab_tests` / `lab_results` | 4b | Katalog (seedKey, Einheit, Referenz, Art) / Wert, Einheit, Referenz-Snapshot, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
 | `attachments` | 4b | id, kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, episodeId?, labResultId?, comment – Inhalt auf der Platte |
 | `vital_entries` / `stand_tests` | 4c | Puls, RR, SpO2, Lage, standTestId? / Protokoll NASA_LEAN/SCHELLONG, Start |
@@ -177,8 +145,8 @@ Notfallausweis offline in der App.
 ## Navigation (Ist und geplant)
 
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
-- **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten (4a) · Berichte (4d)
-- **Daten:** Lebensmittel ✓ · Medikamente ✓ (+ Therapiephasen 4a) · Labor & Dokumente (4b) · Vitals (4c)
+- **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte (4d)
+- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente (4b) · Vitals (4c)
 - **Einstellungen** ✓ (+ Profil 4d, KI-Profile 2c, Geräte 3)
 
 ## Bekannte Grenzen und Tech-Debt
@@ -196,6 +164,14 @@ Notfallausweis offline in der App.
   Zeiträumen spürbar.
 - **Sync-Entwurf pausiert:** `merge/ThreeWayMerge` dient heute nur dem Import.
 - **Fixture-Nächte** liegen auf dem Datum des Morgens (anders als die echte App, die das Abend-Datum speichert).
+- **Vorher/Nachher** mit 4 Wochen je Seite erkennt nur große Änderungen (Halbierung der Reaktionen in ~9–17 %);
+  längere Fenster wären trennschärfer, aber anfälliger für andere Änderungen.
+- **Austest-Fenster** von 72 h enthalten bei häufigen Reaktionen fast immer zufällig eine Reaktion (Testdaten ~78 %);
+  die Zufallsrate steht deshalb an jeder Stufe.
+- **Therapie-Bericht** ist wie die Analyse 10 Minuten gecacht; ein neuer Austest erscheint dort als Störfaktor erst
+  danach.
+- **Phasen-Vorschläge** erkennen nur regelmäßige Einnahmen (≥ 14 Tage, Lücken ≤ 7 Tage); Dosiswechsel innerhalb
+  eines Regimes werden nicht vorgeschlagen.
 
 ## Bewusst nicht geplant
 

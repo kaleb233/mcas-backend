@@ -1,7 +1,10 @@
 package com.mcas.server.api
 
+import com.mcas.server.AppJson
 import com.mcas.server.db.Stored
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 // ---- Catalogs ----------------------------------------------------------------------------
@@ -148,6 +151,109 @@ data class MedicationDefInput(
     val excipients: String? = null,
     val baseRev: Long? = null,
 )
+
+// ---- Therapy phases ----------------------------------------------------------------------
+
+@Serializable
+data class ScheduleDto(
+    val id: String,
+    val medicationDefId: String,
+    val startDate: String,
+    /** Last day of the phase (inclusive); null while it is ongoing. */
+    val endDate: String?,
+    val dose: Double?,
+    val timesPerDay: Int?,
+    /** Days the therapy needs to take effect; the before/after comparison starts after them. */
+    val rampUpDays: Int?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class ScheduleInput(
+    val medicationDefId: String,
+    val startDate: String,
+    val endDate: String? = null,
+    val dose: Double? = null,
+    val timesPerDay: Int? = null,
+    val rampUpDays: Int? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+/** Ends a phase the day before [date] and starts a new one with the new dose from [date]. */
+@Serializable
+data class ScheduleChangeInput(
+    val date: String,
+    val dose: Double? = null,
+    val timesPerDay: Int? = null,
+    val rampUpDays: Int? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+/** A regular regimen recognised in the intake history, offered as a phase to adopt. */
+@Serializable
+data class ScheduleSuggestionDto(
+    val medicationDefId: String,
+    val startDate: String,
+    val endDate: String?,
+    val timesPerDay: Int?,
+    val dose: Double?,
+    val intakeDays: Int,
+)
+
+// ---- Food challenges -----------------------------------------------------------------------
+
+@Serializable
+data class ChallengeStepDto(
+    /** Days after the challenge start. */
+    val dayOffset: Int,
+    val amount: String,
+    val mealEntryId: String? = null,
+    /** Exposure time: taken from the linked meal or entered by hand; survives a deleted meal. */
+    val time: Long? = null,
+    /** What the user confirmed: NONE, MILD, REACTION, SEVERE or UNCLEAR. */
+    val outcome: String? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class ChallengeDto(
+    val id: String,
+    val foodItemId: String,
+    val startDate: String,
+    /** PLANNED, ACTIVE, DONE or ABORTED. */
+    val status: String,
+    val observationHours: Int,
+    val steps: List<ChallengeStepDto>,
+    /** TOLERATED, DOSE_DEPENDENT, NOT_TOLERATED or UNCLEAR – only ever set by the user. */
+    val verdict: String?,
+    /** When the user confirmed "discussed with a doctor, supervised" (needed to start after severe reactions). */
+    val safetyConfirmedAt: Long?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class ChallengeInput(
+    val foodItemId: String,
+    val startDate: String,
+    val status: String = "PLANNED",
+    val observationHours: Int = 72,
+    val steps: List<ChallengeStepDto> = emptyList(),
+    val verdict: String? = null,
+    val safetyConfirmed: Boolean = false,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class ApplyVerdictInput(val foodBaseRev: Long)
 
 // ---- Entries -----------------------------------------------------------------------------
 
@@ -569,6 +675,35 @@ fun Stored.toMedicationDefDto() = MedicationDefDto(
     asNeeded = bool("asNeeded"),
     brand = strOrNull("brand"),
     excipients = strOrNull("excipients"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toChallengeDto() = ChallengeDto(
+    id = id,
+    foodItemId = str("foodItemId"),
+    startDate = str("startDate"),
+    status = str("status"),
+    observationHours = int("observationHours"),
+    steps = AppJson.decodeFromJsonElement(ListSerializer(ChallengeStepDto.serializer()), data["steps"] as JsonElement),
+    verdict = strOrNull("verdict"),
+    safetyConfirmedAt = longOrNull("safetyConfirmedAt"),
+    comment = strOrNull("comment"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toScheduleDto() = ScheduleDto(
+    id = id,
+    medicationDefId = str("medicationDefId"),
+    startDate = str("startDate"),
+    endDate = strOrNull("endDate"),
+    dose = doubleOrNull("dose"),
+    timesPerDay = intOrNull("timesPerDay"),
+    rampUpDays = intOrNull("rampUpDays"),
+    comment = strOrNull("comment"),
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),

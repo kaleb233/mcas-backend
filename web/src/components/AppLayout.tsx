@@ -100,7 +100,7 @@ export function AppLayout() {
         { label: t('nav.overview'), icon: <IconLayoutDashboard size={18} />, to: '/overview' },
         { label: t('nav.trends'), icon: <IconChartLine size={18} />, to: '/trends' },
         { label: t('nav.analysis'), icon: <IconMicroscope size={18} />, to: '/analysis' },
-        { label: t('nav.challenges'), icon: <IconFlask2 size={18} />, to: '/soon/challenges', soon: 'challenges' },
+        { label: t('nav.challenges'), icon: <IconFlask2 size={18} />, to: '/challenges' },
         { label: t('nav.reports'), icon: <IconFileText size={18} />, to: '/soon/reports', soon: 'reports' },
       ],
     },

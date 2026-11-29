@@ -20,11 +20,13 @@ In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --no
 |---|---|
 | `DatabaseTest` | Migration legt alle Tabellen an; parallele Schreibzugriffe werden serialisiert und bekommen eindeutige, steigende `rev`; Tagesprotokoll-IDs sind deterministisch (UUIDv5) |
 | `MergeAndCsvTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen), CSV-Quoting und -Parser wie im App-Export |
-| `ImportTest` | App-Backup und CSV-ZIP vollständig importiert; erneuter Import ändert nichts; Web-Änderungen überleben, Handy-Änderungen und -Löschungen kommen an; Konflikte im Bericht; älteres Backup abgelehnt (außer `force`); Ersetzen behält Server-Felder; auf dem Handy gelöschter, noch benutzter Tag kommt archiviert zurück; „Nur ergänzen“ fügt nur hinzu, ordnet Kataloge per Name zu und übersteht spätere Handy-Importe; Server-Backups werden nicht als Handy-Import angenommen |
+| `ImportTest` | App-Backup und CSV-ZIP vollständig importiert; Lebensmittel/Medikamente, die ein Austest bzw. eine Phase nutzt, kommen nach Handy-Löschung archiviert zurück, Ersetzen lässt beide Tabellen unberührt; erneuter Import ändert nichts; Web-Änderungen überleben, Handy-Änderungen und -Löschungen kommen an; Konflikte im Bericht; älteres Backup abgelehnt (außer `force`); Ersetzen behält Server-Felder; auf dem Handy gelöschter, noch benutzter Tag kommt archiviert zurück; „Nur ergänzen“ fügt nur hinzu, ordnet Kataloge per Name zu und übersteht spätere Handy-Importe; Server-Backups werden nicht als Handy-Import angenommen |
 | `ApiTest` | Setup-, Session- und CSRF-Regeln; Login-Rate-Limit; CRUD mit `baseRev`-Konflikten (409 `stale`); Mahlzeiten behalten ihre Lebensmittel, benutzte Katalogeinträge sind nicht löschbar; PATCH setzt und löscht einzelne Felder; Upload-Import per HTTP |
 | `BackupTest` | Backup ist eine lesbare SQLite-Kopie, Wiederherstellung bringt den alten Stand zurück, Aufbewahrung täglich/wöchentlich/monatlich, nur Server-Backups sind wiederherstellbar |
 | `SymptomsTest` | Symptom-Seeds deterministisch und nicht wieder eingefügt, Symptomlast, Ersetzen-Import lässt Server-Tabellen unberührt, Reaktions-Cluster, Zeitfenster-Timeline mit Nacht-Korrektur |
 | `AnalysisTest` | siehe unten |
+| `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren) und Kalibrierung der Entscheidungsregel (siehe unten) |
+| `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
@@ -70,6 +72,8 @@ Testdaten, und läuft nur weiter, wenn ein Test es verlangt.
   - Höchstens 10 % der Läufe dürfen einen „verdächtigen“ Kandidaten liefern, bei Auslösern wie bei Tagen.
   - Gemessen mit 300 Läufen: 3,7 % bzw. 3,3 %.
   - **Jede Änderung an der Methode muss diesen Test bestehen.**
+- **Null-Kalibrierung mit Therapiephasen:** derselbe Lauf mit Phasen (Cromoglicinsäure mit 28 Tagen Anlaufzeit,
+  Famotidin-Dosiswechsel) als Blockgrenzen, ebenfalls ≤ 10 %.
 - **Tage:** Stress ist das stärkste Tag-Merkmal bei Reaktionstagen und auffällig bei Energie-Tiefs.
 - **Ausschlüsse:** Mahlzeiten während einer aktiven Reaktion sind ausgeschlossen; Mahlzeiten in den 24 h danach werden
   bewertet, aber nur mit derselben Phase verglichen.
@@ -82,17 +86,39 @@ eignet sich ein temporärer Test, der nur mit einer Umgebungsvariable läuft
 (`if (System.getenv("PROBE") != "1") return`), Aufruf mit
 `PROBE=1 ./gradlew :server:test --tests '*Probe*' -i`. Vor dem Commit wieder löschen.
 
+## Vorher/Nachher-Kalibrierung (`TherapyTest`)
+
+- **Reiner Kern** (`BeforeAfter`, ohne Datenbank): je 1000 simulierte Paare von 4-Wochen-Fenstern ohne Effekt mit
+  latentem AR(1)-Schubprozess (φ = 0 und 0,8; 0,07 und 0,45 Reaktionen pro Tag; 10 % fehlende Tage) – Bereich schließt
+  0 in höchstens 10 % aus. Der Test rechnet ohne Vorgeschichte (strenger als im Betrieb); mit Vorgeschichte wie in
+  der Auswertung gemessen: 3,7–7,6 %. Zusätzlich 500 Läufe mit gemischten Tagen der Fixture.
+- **Null-Fall der Fixture:** Cromoglicinsäure ab 22.09.2026 ohne eingebauten Effekt – mit 0 und 28 Tagen Anlaufzeit
+  „kein klarer Unterschied“, der Regression-zur-Mitte-Hinweis greift. 14 Tage Anlaufzeit werden bewusst nicht
+  geprüft: Das Nachher-Fenster sind zufällig die besten 4 Wochen der Testdaten.
+- **Eingebauter Effekt:** 80 % der Symptom-Tags ab dem Start (per ID-Hash) entfernt → „weniger“.
+- **Regression zur Mitte:** Startet die Therapie direkt nach dem schlechtesten Monat, erkennt der Hinweis mindestens
+  70 % der Schein-Besserungen.
+
+Hinweis zur Laufzeit: Die Kalibrierungen laufen in wenigen Sekunden; beide Null-Kalibrierungen der Auslöser-Analyse
+zusammen in etwa 13 Sekunden.
+
 ## Web
 
-- **Vitest** (`web/src/lib/lib.test.ts`): Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen,
-  Symptom-Schwere-Zyklus, Symptomlast, Analyse-Formatierung. Deutsche Prozentangaben enthalten ein geschütztes
+- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`): Statistik-Helfer, Datumslogik (Nacht nach
+  Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast, Analyse-Formatierung; Austest-Vorlagen,
+  Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei „unklar“), Aktualisierungs-Body. Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
 - **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
   1. Setup, Fixture-Import, Tagebuch (Trinken, Energie, Symptom, Reaktion mit Grad 3)
   2. Reaktionen mit Vorgeschichte, Tabelle, Trends, Lebensmittel
   3. Analyse: Tomate verdächtig, Arzt-Hinweis bei Lachs, Drilldown, Tage, Zusammenhänge
   4. Übersicht, Dunkelmodus
-  5. Zweiter Test: Session übersteht ein Neuladen
+  5. Zweiter Test: Lebensmittel „Hirse“ anlegen → Austest aus dem Katalog-Dialog starten (Vorlage Standard) →
+     Stufe 1 per „Mahlzeit erfassen“, „keine Reaktion“ bestätigen → Übersicht zeigt den aktiven Austest →
+     „verträglich“ abschließen → Status übernehmen → Lebensmittel-Tabelle zeigt „verträglich“; Sicherheitshinweis
+     bei Lachs (Grad-3-Reaktion aus dem ersten Test), Starten erst mit Häkchen; Therapiephase für Cromoglicinsäure
+     aus den Vorschlägen übernehmen → Zeitleiste und Vorher/Nachher; Trends mit Phasen und Austest
+  6. Dritter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.
