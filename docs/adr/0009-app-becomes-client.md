@@ -1,6 +1,7 @@
 # 0009 – Die App wird Client des Backends, Sync pausiert
 
-- **Status:** angenommen
+- **Status:** überholt (29.11.2026) – der mobile Client ist in der [Roadmap unter Phase 3](../roadmap.md) entschieden;
+  eine neue ADR folgt mit Phase 3
 - **Datum:** 26.11.2026
 
 ## Kontext
@@ -14,7 +15,7 @@ Der Nutzer will die App voraussichtlich neu als Client dieses Backends schreiben
 - App-Härtung und Outbox-Sync sind pausiert; die alte App bleibt Datenquelle (Backup → Import).
 - Neue Server-Tabellen müssen nicht Room-kompatibel sein.
 - `sync-protocol.md` bleibt Referenz für Identität (Client-UUIDs, UUIDv5 für Tageslogs und Seeds), Merge und Tombstones.
-- Das App-Repo `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo). Ein Merge auf dessen `main` baut
+- Das App-Repo bleibt privat (Signier-Keystore im Repo). Ein Merge auf dessen `main` baut
   automatisch ein Release-APK, das über die installierte App geht – dort nie ohne getestete Vorschau-APK mergen.
 
 ## Konsequenzen

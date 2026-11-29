@@ -23,7 +23,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Stack | Backend Kotlin/Ktor, Frontend React + TypeScript | 26.11.2026 | [ADR 0005](adr/0005-web-stack.md) |
 | Module | **gewählt:** Labor, Dokumente & Fotos, Vitals/POTS · **bewusst nicht:** Wetter/Pollen, Zyklus | 26.11.2026 | – |
 | Reihenfolge | Phase 2 vor dem Homelab-Checkpoint | 26.11.2026 | – |
-| App | wird voraussichtlich neu als Client dieses Backends geschrieben; Sync der alten App pausiert | 26.11.2026 | [ADR 0009](adr/0009-app-becomes-client.md) |
+| Mobiler Client | native Android-App im eigenen Repo `kaleb233/mcas-app-android`, neu entworfen allein aus Server, REST-API, Doku und Web-App | 29.11.2026 | Phase 3 unten |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -61,7 +61,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
 | 4c | Vitals & Stehtest (POTS) | ✓ [#9](https://github.com/kaleb233/mcas-backend/pull/9) |
 | 4d | Arztbericht & Notfallausweis | ✓ [#10](https://github.com/kaleb233/mcas-backend/pull/10) |
-| **3** | **Mobiler Client** | **nächster Schritt** (Vorschlag, Reihenfolge bestätigst du) |
+| **3** | **Neuer mobiler Client** (native Android-App) | **nächster Schritt** |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -103,7 +103,7 @@ Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in
   einem Schritt, „Aufräumen“ nur von Hand und mit Rücksicht auf aufbewahrte Backups, `/api/info` nennt das
   Upload-Limit, Reaktionen per Link (`/reactions?episode=`) aufrufbar.
 - **Ausblick:** Volltextsuche in PDFs (Phase 5), Laborwerte und ausgewählte Fotos im Arztbericht (4d), Erfassen per
-  Foto in der neuen App (Phase 3).
+  Foto im mobilen Client (Phase 3).
 
 ## Erledigt: Phase 4c – Vitals und Stehtest ([#9](https://github.com/kaleb233/mcas-backend/pull/9))
 
@@ -152,29 +152,64 @@ Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
   - Die Karte zeigt auch für Kontakte und Ärztinnen/Ärzte „+N“, nicht nur für Diagnosen, Medikamente und
     Unverträglichkeiten.
   - Tags aus der App stehen in der Symptom-Tabelle ohne Schwere („–“), weil sie keine tragen.
-- **Ausblick:** Bericht aus der KI-Auswertung erklären lassen (2c), Notfallausweis offline in der neuen App (3),
+- **Ausblick:** Bericht aus der KI-Auswertung erklären lassen (2c), Notfallausweis offline im mobilen Client (3),
   Vorlagen je Anlass (Allergologie, Hausarzt, Notaufnahme), falls Häkchen nicht reichen.
 
-## Nächster Schritt: Phase 3 – Mobiler Client (Vorschlag)
+## Nächster Schritt: Phase 3 – Neuer mobiler Client
 
-**Warum jetzt:** Die Module aus Phase 4 sind fertig. Symptome mit Schwere, Reaktionen, Messungen, Stehtests, Labor
-und Fotos lassen sich aber nur in der Web-App erfassen; die alte App kennt Symptome nur als Tags ohne Schwere, und
-jeder Abgleich läuft über Backup → Import. Ein Client, der direkt mit dem Server spricht, hat den größten Alltagsnutzen. Die Alternative,
-Phase 2c (KI, optional), braucht einen eigenen Endpunkt und hilft im Alltag weniger.
+**Warum jetzt:** Alle Module aus Phase 4 sind fertig. Einziger Client dieses Servers ist bisher die Web-App, und die
+ist für den Desktop gebaut. Symptome, Reaktionen und Messungen entstehen aber unterwegs; dafür fehlt ein mobiler
+Client, der direkt mit diesem Server spricht.
 
-- **Server:** Geräte-Token (gehasht, widerrufbar, Koppeln per QR-Code), OpenAPI-Dokumentation, Writes, die eine
-  Offline-Warteschlange vertragen (Client-UUIDs, idempotent, `baseRev` und feldweiser Merge), optional
-  Live-Aktualisierung per SSE.
-- **Client:** Erfassen unterwegs (Trinken, Mahlzeit, Medikament, Symptom, Reaktion, Messung), Notfallausweis offline.
+**Entschieden (29.11.2026):**
+- Eine **native Android-App** im eigenen Repo `kaleb233/mcas-app-android`.
+- Sie wird neu entworfen, allein aus diesem Server, seiner REST-API und Doku sowie der Web-App. Die Web-App ist die
+  fachliche Referenz fürs Erfassen: Eintragsarten, Formulare, Validierung, API-Hooks.
+- Vertrag des Clients ist die REST-API (DTOs), nicht das Datenbankschema.
+- Gearbeitet wird nur in `mcas-backend` und `mcas-app-android`; keine weiteren Repos einbinden.
+
+**Server-Teil** (Mindestumfang):
+- Geräte-Token: gehasht, widerrufbar, Koppeln per QR-Code
+- OpenAPI-Dokumentation
+- Writes, die eine Offline-Warteschlange vertragen: vom Client erzeugte UUIDs, idempotente Wiederholungen, `baseRev`
+  und feldweiser Merge mit dem vorhandenen `ThreeWayMerge`. Tagesprotokolle tragen die deterministische ID aus
+  `Ids.dailyLogId`; gelöscht wird nur per Tombstone ([ADR 0004](adr/0004-tombstones-changelog-baserev.md)).
+- optional Live-Aktualisierung per SSE
+
+**Vorgehen:**
+1. Planen.
+2. Offene Entscheidungen mit dem Nutzer klären, jeweils mit Empfehlung zuerst.
+3. Plan zur Freigabe vorlegen.
+4. Umsetzen mit Tests.
+
+Phase 3 ist groß: Schneide sie in Teilphasen, z. B. 3a Server-Grundlagen für Clients in `mcas-backend` und 3b Client
+in `mcas-app-android`, je Teilphase ein PR. In der Cloud-Session ist kein Android-SDK vorinstalliert: Die APK baut die
+CI des Client-Repos, und der Nutzer testet sie auf dem Handy.
 
 ### Offene Entscheidungen für die Planung
 
-- Neue native App (Kotlin/Compose, Repo `mcas-app`) oder die vorhandene Web-App als installierbare PWA mit
-  Offline-Erfassung? Die PWA ist deutlich kleiner und nutzt alle Seiten; die native App bringt Health Connect,
-  Widgets und Erinnerungen (Phase 5) näher.
-- Offline: volle Offline-Erfassung mit Warteschlange oder „nur online (VPN), sonst Hinweis“?
-- Umfang der ersten Version: nur Erfassen oder auch Ansehen (Tagebuch, Übersicht, Ausweis)?
-- Übergang: alte App parallel weiter (Import „Abgleich“), bis die neue alles kann, oder Wechsel mit einmaligem Import?
+Jeweils mit Empfehlung und Aufwand:
+- **Offline:** Erfassung mit Warteschlange oder nur online?
+- **Umfang der ersten Version:** welche Eintragsarten, nur Erfassen oder auch Ansehen, Notfallausweis offline?
+- **Geräte koppeln:** Ablauf, Gültigkeit, Widerruf.
+- **Verbindung:** Die Server-Adresse ist frei einzutragen. Android blockiert Klartext-HTTP standardmäßig: HTTPS
+  voraussetzen oder HTTP (z. B. im VPN) ausdrücklich erlauben?
+- **App-ID (Paketname):** legt der Nutzer fest.
+- **Build und Release:** Signier-Schlüssel nur als CI-Secret, Vorschau-APK je Branch, Release erst nach Test durch
+  den Nutzer?
+- **Technik im Client:** Architektur, lokale Datenhaltung, Hintergrund-Sync und Gestaltung, jeweils mit Begründung.
+
+### Verbindlich (Server und Client)
+
+- Sicherheitsregeln aus [ADR 0008](adr/0008-safety-rules.md) und 0012–0015:
+  - nie automatisch einen Verträglichkeits-Status setzen
+  - keine Diagnosen oder Dosen vorschlagen
+  - nach schweren Reaktionen „mit Arzt besprechen“
+  - keine Wörter wie „positiv“, „negativ“, „normal“, „unauffällig“ oder „durch“
+- Die Null-Kalibrierung in `AnalysisTest` muss weiter bestehen.
+- Texte immer auf Deutsch und Englisch; nach DTO-Änderungen die TS-Typen neu erzeugen.
+- Keine echten Daten, Schlüssel oder Tokens in Tests, Screenshots oder Commits (`mcas-backend` ist öffentlich).
+- Abweichungen vom freigegebenen Plan in PR und Doku benennen.
 
 ## Danach
 
@@ -183,18 +218,11 @@ Phase 2c (KI, optional), braucht einen eigenen Endpunkt und hilft im Alltag weni
 Eigener OpenAI-kompatibler Endpunkt; Stufe 1 erklären, Stufe 2 Vorschläge, Stufe 3 Chat und Entwürfe (zusammen mit
 Phase 4). Opt-in, datensparsam, die KI rechnet und schreibt nie selbst. Vollständig in [ai.md](ai.md).
 
-### Phase 3 – Mobiler Client
-
-- Vorgeschlagen als nächster Schritt (siehe oben); Grundlage ist [ADR 0009](adr/0009-app-becomes-client.md).
-- Bis dahin: Erfassen in der bestehenden App und regelmäßig Backup → Import (Abgleich).
-- [sync-protocol.md](sync-protocol.md) ist pausiert, seine Identitäts-, Merge- und Tombstone-Regeln gelten aber für
-  jeden Client, der offline arbeitet.
-
 ### Phase 5 – Ausbau
 
 Health Connect (Puls, Schlaf, Schritte, Gewicht), Erinnerungen (Medikamente, Austest-Stufen), Duplikate im
 Lebensmittel-Katalog zusammenführen, multivariates Modell („Fass-Modell“, experimentell), Volltextsuche in PDFs,
-Notfallausweis offline in der App.
+Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 
 ## Geplante Tabellen (Gesamtbild)
 
@@ -228,7 +256,8 @@ Notfallausweis offline in der App.
 - **Bundle-Größe:** ECharts-Chunk ~640 kB, Haupt-Chunk ~1,2 MB – Code-Splitting bei Gelegenheit.
 - **Analyse-Cache:** pro Parameter und Datenstand, 10 Minuten; die erste Rechnung nach einer Änderung dauert bei langen
   Zeiträumen spürbar.
-- **Sync-Entwurf pausiert:** `merge/ThreeWayMerge` dient heute nur dem Import.
+- **Client-Writes:** `merge/ThreeWayMerge` dient heute nur dem Import; feldweiser Merge für Client-Writes kommt mit
+  Phase 3.
 - **Fixture-Nächte** liegen auf dem Datum des Morgens (anders als die echte App, die das Abend-Datum speichert).
 - **Vorher/Nachher** mit 4 Wochen je Seite erkennt nur große Änderungen (Halbierung der Reaktionen in ~9–17 %);
   längere Fenster wären trennschärfer, aber anfälliger für andere Änderungen.
