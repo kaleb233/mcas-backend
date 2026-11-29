@@ -13,13 +13,17 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0006 | [Was als Reaktion zählt](0006-reaction-definition.md) | 26.11.2026 |
 | 0007 | [Analyse-Methodik: geschichteter Vergleich und Tages-Verschiebetest](0007-analysis-method.md) | 26.11.2026 |
 | 0008 | [Sicherheitsregeln für Hinweise](0008-safety-rules.md) | 26.11.2026 |
-| 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) – überholt, siehe Roadmap Phase 3 | 26.11.2026 |
+| 0009 | [Die App wird Client des Backends, Sync pausiert](0009-app-becomes-client.md) – ersetzt durch 0016 | 26.11.2026 |
 | 0010 | [KI nur optional über OpenAI-kompatible Endpunkte](0010-optional-ai.md) | 26.11.2026 |
 | 0011 | [Öffentlich unter AGPL-3.0](0011-public-agpl.md) | 28.11.2026 |
 | 0012 | [Austesten und Therapiephasen: Vorschlag statt Automatik](0012-challenges-therapy-phases.md) | 28.11.2026 |
 | 0013 | [Labor und Dateien: Werte wie im Befund, Dateien content-adressiert](0013-labs-files.md) | 29.11.2026 |
 | 0014 | [Vitals und Stehtest: Ruhewerte abgeleitet, zwei Befunde statt Urteil](0014-vitals-stand-test.md) | 29.11.2026 |
 | 0015 | [Arztbericht und Notfallausweis: Druckseiten im Browser, Profil selbst eingetragen](0015-doctor-report-emergency-card.md) | 29.11.2026 |
+| 0016 | [Mobiler Client: nativ, drei Modi, API als Vertrag, gemeinsamer Kern](0016-mobile-client.md) | 29.11.2026 |
+| 0017 | [Geräte koppeln und Geräte-Token](0017-device-pairing.md) | 29.11.2026 |
+| 0018 | [Writes für Clients: Client-IDs, Idempotenz, feldweiser Merge, Live-Aktualisierung](0018-client-writes.md) | 29.11.2026 |
+| 0019 | [Mobile Gestaltung: Design-System aus der Web-App, Freigabe per Screenshots](0019-mobile-design.md) | 29.11.2026 |
 
 Vorlage:
 

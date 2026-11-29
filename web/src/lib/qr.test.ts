@@ -10,7 +10,7 @@ describe('QR code drawing', () => {
 
   it('counts down to zero and never below', () => {
     expect(formatCountdown(10 * 60_000, 0)).toBe('10:00');
-    expect(formatCountdown(65_500, 0)).toBe('1:06');
+    expect(formatCountdown(65_500, 0)).toBe('1:05');
     expect(formatCountdown(1_000, 5_000)).toBe('0:00');
   });
 });

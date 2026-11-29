@@ -1,8 +1,9 @@
-# Sync protocol v1 (planned for phase 3)
+# Sync protocol v1 (superseded)
 
-> **On hold (2026-11-26):** the Android app will probably be rewritten as a client of this backend instead of
-> syncing its own Room database. If that happens, the outbox/trigger design below is not needed; the identity,
-> merge and tombstone rules still apply to any client that works offline. Kept for reference.
+> **Superseded (2026-11-29):** the mobile client is a new native app with three modes
+> ([ADR 0016](adr/0016-mobile-client.md)). Identity, client ids, retries, the field-wise merge and final deletions
+> are now defined in [ADR 0018](adr/0018-client-writes.md); the change feed and batch push follow with the sync mode
+> (phase 3e in the [roadmap](roadmap.md)). This draft for syncing the old app's Room database is kept for reference only.
 
 Status: design, not implemented yet. The rules below came out of an adversarial design review and are
 binding for the implementation. Phases 0–1 already lay the groundwork on the server: `rev`, `deleted`,

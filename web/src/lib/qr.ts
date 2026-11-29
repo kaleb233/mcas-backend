@@ -23,8 +23,8 @@ export function qrPath(modules: string[], quiet = QR_QUIET_ZONE): string {
   return parts.join('');
 }
 
-/** "9:05" for the time left until [expiresAt]; "0:00" once it has passed. */
+/** "9:05" for the time left until [expiresAt] (whole seconds left); "0:00" once it has passed. */
 export function formatCountdown(expiresAt: number, now: number): string {
-  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const seconds = Math.max(0, Math.floor((expiresAt - now) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
