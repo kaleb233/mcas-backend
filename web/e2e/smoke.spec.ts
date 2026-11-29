@@ -634,6 +634,19 @@ test('pair a device with the QR code and disconnect it', async ({ page, playwrig
   await withoutToasts(page);
   await shot(page, '41-devices');
 
+  // Live update: what the phone writes shows up in the open journal without a reload.
+  await page.goto('/journal?date=2026-11-20');
+  await expect(page.getByRole('heading', { name: 'Tagesverlauf' })).toBeVisible();
+  const id = '6f1c2b8e-3d4a-4b5c-9d6e-7f8a9b0c1d2e';
+  const drink = { id, date: '2026-11-20', timestamp: Date.parse('2026-11-20T10:30:00+01:00'), volumeMl: 330, comment: 'vom Handy' };
+  const created = await phone.post('/api/drinks', { data: drink, headers: { ...auth, 'X-Mcas-Merge': 'fields' } });
+  expect(created.status()).toBe(201);
+  await expect(page.getByText('vom Handy')).toBeVisible({ timeout: 10_000 });
+  // Sending it again (lost response) creates no second entry.
+  expect((await phone.post('/api/drinks', { data: drink, headers: { ...auth, 'X-Mcas-Merge': 'fields' } })).status()).toBe(201);
+  await expect(page.getByText('vom Handy')).toHaveCount(1);
+
+  await page.goto('/settings?tab=devices');
   await page.getByRole('button', { name: 'Trennen' }).click();
   await page.getByRole('button', { name: 'Wirklich trennen?' }).click();
   await expect(page.getByText('Noch kein Gerät gekoppelt.')).toBeVisible();

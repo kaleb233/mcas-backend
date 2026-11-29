@@ -48,7 +48,7 @@ import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError } from '../api/client';
-import { useInfo, useMe, type EntryKind } from '../api/hooks';
+import { useInfo, useLiveUpdates, useMe, type EntryKind } from '../api/hooks';
 import { clearJob } from '../lib/reports';
 
 interface NavItem {
@@ -65,6 +65,7 @@ export function AppLayout() {
   const [opened, { toggle, close }] = useDisclosure();
   const info = useInfo();
   const me = useMe();
+  useLiveUpdates(Boolean(me.data));
   const { setColorScheme } = useMantineColorScheme();
   const scheme = useComputedColorScheme('light');
 

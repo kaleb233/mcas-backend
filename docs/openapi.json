@@ -492,6 +492,31 @@
         }
       }
     },
+    "/api/events": {
+      "get": {
+        "operationId": "getEvents",
+        "summary": "Live updates as server-sent events: ready, change (ChangeEventDto), reset (reload everything), ping",
+        "tags": [
+          "Devices"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/days": {
       "get": {
         "operationId": "getDays",
@@ -8162,6 +8187,10 @@
           "maxFileBytes": {
             "type": "integer",
             "format": "int64"
+          },
+          "apiVersion": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -8171,7 +8200,8 @@
           "timeZone",
           "needsSetup",
           "serverTime",
-          "maxFileBytes"
+          "maxFileBytes",
+          "apiVersion"
         ]
       },
       "KpiDto": {

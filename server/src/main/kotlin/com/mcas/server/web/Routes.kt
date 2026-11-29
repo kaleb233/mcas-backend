@@ -1,5 +1,6 @@
 package com.mcas.server.web
 
+import com.mcas.core.api.API_VERSION
 import com.mcas.core.api.Crud
 import com.mcas.core.api.Endpoints
 import com.mcas.core.api.InfoDto
@@ -103,6 +104,8 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.revokeDevice) { io { s.devices.revoke(path("id")) } }
     serve(Endpoints.thisDevice) { io { s.devices.get(call.caller.deviceId!!) } }
     serve(Endpoints.unpair) { io { s.devices.revoke(call.caller.deviceId!!) } }
+
+    serve(Endpoints.events) { liveEvents(s) }
 
     serve(Endpoints.days) {
         val today = LocalDate.now(s.config.zone)
@@ -296,6 +299,7 @@ private fun info(s: Services) = InfoDto(
     needsSetup = s.auth.needsSetup(),
     serverTime = System.currentTimeMillis(),
     maxFileBytes = s.config.maxFileBytes,
+    apiVersion = API_VERSION,
 )
 
 /** The address the app should use: MCAS_BASE_URL if set, otherwise the one this request came in on. */

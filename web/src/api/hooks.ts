@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { queryKeysFor } from '../lib/live';
 import { api } from './client';
 import type {
   ApplyVerdictInput,
@@ -72,6 +74,7 @@ import type {
   DoctorReportDto,
   ProfileDto,
   ProfileInput,
+  ChangeEventDto,
   DeviceDto,
   PairingCodeDto,
 } from './types.gen';
@@ -692,4 +695,24 @@ export function useRevokeDevice() {
     mutationFn: (id: string) => api.delete<void>(`/devices/${id}`),
     onSettled: () => client.invalidateQueries({ queryKey: keys.devices }),
   });
+}
+
+/**
+ * Keeps the open views current while another device or tab writes: listens to the server's event stream
+ * (`/api/events`) and refreshes the affected queries. The browser reconnects by itself.
+ */
+export function useLiveUpdates(enabled: boolean) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!enabled || typeof EventSource === 'undefined') return;
+    const source = new EventSource('/api/events');
+    source.addEventListener('change', (event) => {
+      const change = JSON.parse((event as MessageEvent<string>).data) as ChangeEventDto;
+      const keys = queryKeysFor(change.tables);
+      if (keys === null) void client.invalidateQueries();
+      else for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+    });
+    source.addEventListener('reset', () => void client.invalidateQueries());
+    return () => source.close();
+  }, [client, enabled]);
 }

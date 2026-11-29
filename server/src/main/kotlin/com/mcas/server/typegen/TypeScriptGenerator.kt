@@ -61,6 +61,8 @@ import com.mcas.core.api.DoctorReportDto
 import com.mcas.core.api.ProfileDto
 import com.mcas.core.api.ProfileInput
 import com.mcas.core.api.DeviceDto
+import com.mcas.core.api.ChangeEventDto
+import com.mcas.core.api.ReadyEventDto
 import com.mcas.core.api.PairInput
 import com.mcas.core.api.PairResultDto
 import com.mcas.core.api.PairingCodeDto
@@ -91,6 +93,7 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     StandTestItemDto.serializer(), StandTestEvaluationDto.serializer(), StandTestPrecheckDto.serializer(),
     ProfileDto.serializer(), ProfileInput.serializer(), DoctorReportDto.serializer(),
     PairingCodeDto.serializer(), PairInput.serializer(), PairResultDto.serializer(), DeviceDto.serializer(),
+    ReadyEventDto.serializer(), ChangeEventDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

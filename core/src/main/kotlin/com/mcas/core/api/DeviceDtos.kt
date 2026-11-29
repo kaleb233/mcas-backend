@@ -47,3 +47,11 @@ data class DeviceDto(
     /** Last request with the device's token (updated at most every 5 minutes). */
     val lastSeenAt: Long?,
 )
+
+/** First event of `GET /api/events`: the newest rev when the stream started. */
+@Serializable
+data class ReadyEventDto(val rev: Long)
+
+/** Event `change`: rows of these tables were written (bundled over a moment); `sources` are `web` or `device:<id>`. */
+@Serializable
+data class ChangeEventDto(val rev: Long, val tables: List<String>, val sources: List<String>)

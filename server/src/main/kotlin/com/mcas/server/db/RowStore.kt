@@ -33,7 +33,10 @@ data class ChangeLogEntry(
  * Generic access to the mirror tables. Every write appends to change_log; the generated
  * change_log key becomes the row's rev, assigned inside the caller's write transaction.
  */
-class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
+class RowStore(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val changes: ChangeBus? = null,
+) {
 
     fun now(): Long = clock()
 
@@ -86,6 +89,7 @@ class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
         snapshot[Meta.DELETED] = deleted
         if (effectiveFoods != null) snapshot[Tables.FOOD_IDS] = effectiveFoods
         val rev = appendLog(conn, spec.name, id, if (deleted) "delete" else "upsert", snapshot, source)
+        changes?.record(spec.name, rev, source)
 
         val columns = spec.colNames
         val values = columns.map { Values.toDb(data[it]) }

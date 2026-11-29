@@ -9,6 +9,7 @@ export interface InfoDto {
   needsSetup: boolean;
   serverTime: number;
   maxFileBytes: number;
+  apiVersion: number;
 }
 
 export interface UserDto {
@@ -1542,4 +1543,14 @@ export interface DeviceDto {
   appVersion: string | null;
   createdAt: number;
   lastSeenAt: number | null;
+}
+
+export interface ReadyEventDto {
+  rev: number;
+}
+
+export interface ChangeEventDto {
+  rev: number;
+  tables: string[];
+  sources: string[];
 }

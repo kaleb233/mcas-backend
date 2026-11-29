@@ -128,6 +128,11 @@ object Endpoints {
     val thisDevice = get<DeviceDto>("/api/devices/me", "The calling device", "Devices", Access.DEVICE)
     val unpair = send<Unit, Unit>(Method.DELETE, "/api/devices/me", "Disconnect the calling device", "Devices", access = Access.DEVICE)
 
+    val events = download(
+        "/api/events", "Live updates as server-sent events: ready, change (ChangeEventDto), reset (reload everything), ping",
+        "Devices", "text/event-stream",
+    )
+
     // ---- Journal -------------------------------------------------------------------------
 
     val days = get<List<DaySummaryDto>>("/api/days", "One summary per day with data (default: the last 30 days)", "Journal", query = listOf(FROM, TO))

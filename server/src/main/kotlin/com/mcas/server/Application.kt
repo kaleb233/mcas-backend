@@ -18,6 +18,7 @@ import com.mcas.server.auth.DeviceService
 import com.mcas.server.backup.BackupScheduler
 import com.mcas.server.backup.BackupService
 import com.mcas.server.config.AppConfig
+import com.mcas.server.db.ChangeBus
 import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Seeds
@@ -43,6 +44,7 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
+import io.ktor.server.plugins.compression.excludeContentType
 import io.ktor.server.plugins.compression.matchContentType
 import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -72,14 +74,16 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
         System.setProperty("java.awt.headless", "true")
     }
 
-    val db = Database(config.dbFile)
-    val store = RowStore(clock)
+    val changes = ChangeBus()
+    val db = Database(config.dbFile, changes = changes)
+    val store = RowStore(clock, changes)
     val auth = AuthService(db, clock)
     val devices = DeviceService(db, clock)
     val backups = BackupService(
         db, config.backupDir, config.zone, clock,
         afterRestore = { conn -> Seeds.ensure(conn, store) },
         preserve = { conn -> devices.capture(conn).let { rows -> { restored -> devices.reinstate(restored, rows) } } },
+        restored = { changes.reset() },
     )
     val imports = ImportService(db, store, backups)
     val files = FileStore(config.filesDir, config.cacheDir)
@@ -138,6 +142,8 @@ fun Application.mcasModule(services: Services, startScheduler: Boolean = false) 
         gzip {
             minimumSize(1024)
             matchContentType(ContentType.Application.Json, ContentType.Text.Any, ContentType.Application.JavaScript)
+            // An event stream must reach the client event by event, not when a compression buffer is full.
+            excludeContentType(ContentType.Text.EventStream)
         }
     }
     install(CallLogging) {

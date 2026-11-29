@@ -595,6 +595,8 @@ data class InfoDto(
     val serverTime: Long,
     /** Upload limit for one photo or document. */
     val maxFileBytes: Long,
+    /** Level of the client API ([API_VERSION]); clients check it before they pair. */
+    val apiVersion: Int,
 )
 
 @Serializable

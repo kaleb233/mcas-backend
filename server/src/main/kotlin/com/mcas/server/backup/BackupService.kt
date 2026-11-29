@@ -34,6 +34,8 @@ class BackupService(
     private val afterRestore: (java.sql.Connection) -> Unit = {},
     /** Captures state that must survive a restore (paired devices) and returns how to put it back. */
     private val preserve: (java.sql.Connection) -> (java.sql.Connection) -> Unit = { {} },
+    /** After a restore has completed (live updates tell clients to reload). */
+    private val restored: () -> Unit = {},
 ) {
     private val log = LoggerFactory.getLogger(BackupService::class.java)
     private val stampFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -126,6 +128,7 @@ class BackupService(
             afterRestore(conn)
             reinstate(conn)
         }
+        restored()
         log.warn("Database restored from {} (safety backup {})", file.name, safety.name)
         return safety
     }

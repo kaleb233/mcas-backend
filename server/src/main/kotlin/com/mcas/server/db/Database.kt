@@ -25,7 +25,12 @@ import kotlin.concurrent.write
  * so read-then-write never hits SQLITE_BUSY_SNAPSHOT) and a small pool of query-only readers.
  * A read/write gate lets restore swap the database file while no statement is running.
  */
-class Database(private val dbFile: Path, private val readerCount: Int = 4) : Closeable {
+class Database(
+    private val dbFile: Path,
+    private val readerCount: Int = 4,
+    /** Told about every commit and rollback (live updates). */
+    private val changes: ChangeBus? = null,
+) : Closeable {
     private val log = LoggerFactory.getLogger(Database::class.java)
     private val gate = ReentrantReadWriteLock(true)
     private val writeLock = ReentrantLock(true)
@@ -100,9 +105,11 @@ class Database(private val dbFile: Path, private val readerCount: Int = 4) : Clo
             try {
                 val result = block(connection)
                 connection.execScript("COMMIT")
+                changes?.committed()
                 result
             } catch (t: Throwable) {
                 runCatching { connection.execScript("ROLLBACK") }
+                changes?.rolledBack()
                 throw t
             }
         }
