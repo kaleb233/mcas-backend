@@ -383,6 +383,127 @@ test('labs, tryptase rule, documents and photos', async ({ page }) => {
   await expect(page.getByText('Backups enthalten nur die Datenbank', { exact: false })).toBeVisible();
 });
 
+test('vitals, stand test entered afterwards and guided with reload', async ({ page }) => {
+  // A fixed browser clock: the guided test jumps through its minutes instead of waiting 20 minutes.
+  await page.clock.install({ time: new Date('2026-11-20T09:00:00+01:00') });
+  await login(page);
+  // Two weeks of synthetic resting values for the charts.
+  for (let i = 0; i < 14; i++) {
+    const date = `2026-11-${String(6 + i).padStart(2, '0')}`;
+    const timestamp = new Date(`${date}T07:30:00+01:00`).getTime();
+    await api(page, 'post', '/vitals', { date, timestamp, position: 'SITTING', heartRate: 62 + (i % 5), systolic: 112 + (i % 4), diastolic: 72 + (i % 3) });
+  }
+
+  // A single measurement with key 8 in the journal.
+  await page.goto('/journal?date=2026-11-20');
+  await expect(page.getByRole('heading', { name: 'Tagesverlauf' })).toBeVisible();
+  await page.keyboard.press('8');
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Puls').fill('72');
+  await dialog.getByLabel('Systolisch').fill('118');
+  await dialog.getByLabel('Diastolisch').fill('76');
+  await dialog.getByLabel('SpO₂').fill('98');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Puls 72 · RR 118/76 · SpO₂ 98 % (sitzend)')).toBeVisible();
+
+  // A test from a practice, entered afterwards: two standing readings ≥ 30 above rest, no pressure drop.
+  await page.goto('/vitals?tab=stand-tests');
+  await page.getByRole('button', { name: 'Nachtragen' }).click();
+  await page.getByLabel('Beginn (Liegen)').fill('07:30');
+  const values: [string, number, number?, number?][] = [
+    ['Liegen 8', 68, 120, 80],
+    ['Liegen 9', 70],
+    ['Liegen 10', 73, 118, 78],
+    ['Stehen 1', 88, 116, 80],
+    ['Stehen 3', 96, 114, 82],
+    ['Stehen 5', 104, 115, 81],
+    ['Stehen 10', 107, 113, 82],
+  ];
+  for (const [row, pulse, systolic, diastolic] of values) {
+    await page.getByLabel(`Puls ${row}`, { exact: true }).fill(String(pulse));
+    if (systolic) await page.getByLabel(`Systolisch ${row}`, { exact: true }).fill(String(systolic));
+    if (diastolic) await page.getByLabel(`Diastolisch ${row}`, { exact: true }).fill(String(diastolic));
+  }
+  await page.getByRole('button', { name: 'Beschwerden Stehen 5' }).click();
+  await page.locator('.mantine-Popover-dropdown').getByText('Schwindel', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page).toHaveURL(/\/vitals\/stand-tests\/[\w-]+$/);
+  await expect(page.getByText('entspricht dem Puls-Kriterium', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Puls-Anstieg ≥ 30\/min ohne Blutdruckabfall – entspricht dem Puls-Kriterium der POTS-Konsensdefinition/)).toBeVisible();
+  await expect(page.getByText('2 von 4 Messungen (Stehminute 1–10) mindestens 30/min über dem Ruhewert')).toBeVisible();
+  await expect(page.getByText('Höchster Anstieg: +35,5/min in Minute 10')).toBeVisible();
+  await expect(page.getByText('kein Abfall', { exact: true })).toBeVisible();
+  await expect(page.getByText('Schwindel')).toBeVisible();
+  await withoutToasts(page);
+  await page.waitForTimeout(1500);
+  await shot(page, 'stand-test');
+
+  // Guided: start, jump to minute 8, reload in the middle, continue, stand up, finish.
+  await page.goto('/vitals/stand-tests/new?mode=guided');
+  await expect(page.getByRole('button', { name: 'Test starten' })).toBeDisabled();
+  await page.getByText('Eine zweite Person ist dabei').click();
+  await page.getByText('Eine Liege oder ein Bett steht direkt daneben').click();
+  await page.getByText('Nach früherer Ohnmacht im Stehen').click();
+  await page.getByRole('button', { name: 'Test starten' }).click();
+  const clock = page.getByTestId('stand-test-clock');
+  await expect(clock).toHaveText(/^0:0\d$/);
+  await expect(page.getByRole('button', { name: 'Abbrechen & hinlegen' })).toBeVisible();
+  await page.clock.fastForward('08:05');
+  await expect(page.getByText('Jetzt messen: Puls und Blutdruck')).toBeVisible();
+  await page.getByLabel('Puls', { exact: true }).fill('66');
+  await page.getByLabel('Systolisch', { exact: true }).fill('118');
+  await page.getByLabel('Diastolisch', { exact: true }).fill('76');
+
+  await page.reload();
+  await expect(page.getByText(/Geführter Stehtest vom .* – noch nicht gespeichert/)).toBeVisible();
+  await page.getByRole('button', { name: 'Fortsetzen' }).click();
+  await expect(page.getByLabel('Puls', { exact: true })).toHaveValue('66');
+  await page.clock.fastForward('02:00');
+  await expect(page.getByText('Jetzt aufstehen', { exact: true })).toBeVisible();
+  await page.getByLabel('Puls', { exact: true }).fill('70');
+  await page.getByLabel('Systolisch', { exact: true }).fill('116');
+  await page.getByLabel('Diastolisch', { exact: true }).fill('75');
+  await page.getByRole('button', { name: 'Ich stehe' }).click();
+  await expect(clock).toHaveText(/^0:0\d$/);
+  await page.clock.fastForward('03:01');
+  await expect(page.getByText('Minute 3 von 10', { exact: false })).toBeVisible();
+  await page.getByLabel('Puls', { exact: true }).fill('84');
+  await page.getByLabel('Systolisch', { exact: true }).fill('112');
+  await page.getByLabel('Diastolisch', { exact: true }).fill('78');
+  await page.getByText('Herzklopfen', { exact: true }).click();
+  await withoutToasts(page);
+  await shot(page, 'stand-test-guided');
+  await page.clock.fastForward('02:00');
+  await expect(page.getByText('Minute 5 von 10', { exact: false })).toBeVisible();
+  await page.getByLabel('Puls', { exact: true }).fill('88');
+  await page.clock.fastForward('05:00');
+  await expect(page.getByRole('button', { name: 'Test beenden & speichern' })).toBeVisible();
+  await page.getByLabel('Puls', { exact: true }).fill('90');
+  await page.getByLabel('Systolisch', { exact: true }).fill('110');
+  await page.getByLabel('Diastolisch', { exact: true }).fill('76');
+  await page.getByRole('button', { name: 'Test beenden & speichern' }).click();
+  await expect(page).toHaveURL(/\/vitals\/stand-tests\/[\w-]+$/);
+  await expect(page.getByText(/Kein Puls-Anstieg ≥ 30\/min. Das schließt POTS nicht aus/)).toBeVisible();
+  await expect(page.getByText('geführt · vollständig', { exact: false })).toBeVisible();
+
+  // The list, the measurements page, trends and table.
+  await page.goto('/vitals?tab=stand-tests');
+  await expect(page.getByText('entspricht dem Puls-Kriterium')).toBeVisible();
+  await expect(page.getByText('nicht erfüllt')).toBeVisible();
+  await page.goto('/vitals');
+  await expect(page.getByRole('heading', { name: 'Messungen' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '118/76' })).toBeVisible();
+  await withoutToasts(page);
+  await page.waitForTimeout(1500);
+  await shot(page, 'vitals');
+  await page.goto('/trends');
+  await expect(page.getByRole('heading', { name: 'Ruhepuls' })).toBeVisible();
+  await page.goto('/table');
+  await expect(page.getByRole('columnheader', { name: 'Puls (sitzend)' })).toBeVisible();
+});
+
 test('session survives reload and logout protects the api', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Benutzername').fill('kaleb');
