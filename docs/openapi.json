@@ -22,6 +22,9 @@
       "name": "Account"
     },
     {
+      "name": "Devices"
+    },
+    {
       "name": "Journal"
     },
     {
@@ -288,6 +291,205 @@
           "invalid_credentials",
           "password_too_short"
         ]
+      }
+    },
+    "/api/devices/pairing": {
+      "post": {
+        "operationId": "postDevicesPairing",
+        "summary": "A new one-time pairing code (10 minutes); older unused codes stop working",
+        "tags": [
+          "Devices"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCodeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/pair": {
+      "post": {
+        "operationId": "postDevicesPair",
+        "summary": "Pair a device with a pairing code; answers with the device token",
+        "tags": [
+          "Devices"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairResultDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "invalid_code",
+          "rate_limited"
+        ]
+      }
+    },
+    "/api/devices": {
+      "get": {
+        "operationId": "getDevices",
+        "summary": "Paired devices",
+        "tags": [
+          "Devices"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{id}": {
+      "delete": {
+        "operationId": "deleteDevicesById",
+        "summary": "Disconnect a device; its token stops working at once",
+        "tags": [
+          "Devices"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/me": {
+      "get": {
+        "operationId": "getDevicesMe",
+        "summary": "The calling device",
+        "tags": [
+          "Devices"
+        ],
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDevicesMe",
+        "summary": "Disconnect the calling device",
+        "tags": [
+          "Devices"
+        ],
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/days": {
@@ -7009,6 +7211,48 @@
           "duringReaction"
         ]
       },
+      "DeviceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastSeenAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "appVersion",
+          "createdAt",
+          "lastSeenAt"
+        ]
+      },
       "DoctorReportDto": {
         "type": "object",
         "properties": {
@@ -9000,6 +9244,84 @@
           "hasData"
         ]
       },
+      "PairInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "deviceName"
+        ]
+      },
+      "PairResultDto": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserDto"
+          },
+          "info": {
+            "$ref": "#/components/schemas/InfoDto"
+          }
+        },
+        "required": [
+          "deviceId",
+          "token",
+          "user",
+          "info"
+        ]
+      },
+      "PairingCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "url": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "qr": {
+            "$ref": "#/components/schemas/QrCodeDto"
+          }
+        },
+        "required": [
+          "code",
+          "expiresAt",
+          "url",
+          "link",
+          "qr"
+        ]
+      },
       "PasswordChangeInput": {
         "type": "object",
         "properties": {
@@ -9393,6 +9715,25 @@
           "name",
           "dose",
           "instructions"
+        ]
+      },
+      "QrCodeDto": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "size",
+          "modules"
         ]
       },
       "RecentReactionDto": {

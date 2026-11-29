@@ -3,6 +3,8 @@ package com.mcas.server.web
 import com.mcas.core.api.Crud
 import com.mcas.core.api.Endpoints
 import com.mcas.core.api.InfoDto
+import com.mcas.core.api.PairResultDto
+import com.mcas.core.api.PairingCodeDto
 import com.mcas.server.Services
 import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.api.ApiException
@@ -12,6 +14,8 @@ import com.mcas.server.api.UploadParams
 import com.mcas.server.api.Validation
 import com.mcas.server.api.badRequest
 import com.mcas.server.auth.AuthService
+import com.mcas.server.auth.DeviceService
+import com.mcas.server.auth.PairingQr
 import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
 import com.mcas.server.files.FileTypes
@@ -49,17 +53,7 @@ fun Route.publicRoutes(s: Services) {
         call.respondText("ok")
     }
 
-    serve(Endpoints.info) {
-        InfoDto(
-            name = "MCAS Tracker Server",
-            version = s.config.version,
-            schemaVersion = s.db.schemaVersion,
-            timeZone = s.config.zone.id,
-            needsSetup = io { s.auth.needsSetup() },
-            serverTime = System.currentTimeMillis(),
-            maxFileBytes = s.config.maxFileBytes,
-        )
-    }
+    serve(Endpoints.info) { io { info(s) } }
 
     serve(Endpoints.openApi) { OpenApiGenerator.document }
 
@@ -76,6 +70,12 @@ fun Route.publicRoutes(s: Services) {
         session.user
     }
 
+    serve(Endpoints.pair) {
+        val clientKey = call.request.origin.remoteHost
+        val paired = io { s.devices.pair(input.code, input.deviceName, input.platform, input.appVersion, clientKey) }
+        PairResultDto(paired.deviceId, paired.token, paired.user, io { info(s) })
+    }
+
     serve(Endpoints.logout) {
         val token = call.request.cookies[AuthService.COOKIE]
         io { s.auth.logout(token) }
@@ -85,13 +85,24 @@ fun Route.publicRoutes(s: Services) {
     }
 }
 
-fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
+fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.me) { call.caller.user }
 
     serve(Endpoints.changePassword) {
         val caller = call.caller
         io { s.auth.changePassword(caller.user.id, input.currentPassword, input.newPassword, caller.sessionToken!!) }
     }
+
+    serve(Endpoints.createPairingCode) {
+        val code = io { s.devices.createCode(call.caller.user.id) }
+        val url = call.serverUrl(s)
+        val link = PairingQr.link(url, code.code)
+        PairingCodeDto(DeviceService.formatCode(code.code), code.expiresAt, url, link, PairingQr.matrix(link))
+    }
+    serve(Endpoints.deviceList) { io { s.devices.list() } }
+    serve(Endpoints.revokeDevice) { io { s.devices.revoke(path("id")) } }
+    serve(Endpoints.thisDevice) { io { s.devices.get(call.caller.deviceId!!) } }
+    serve(Endpoints.unpair) { io { s.devices.revoke(call.caller.deviceId!!) } }
 
     serve(Endpoints.days) {
         val today = LocalDate.now(s.config.zone)
@@ -274,6 +285,23 @@ private fun <I, D> Route.crud(
     serve(endpoints.create) { io { create(input) } }
     serve(endpoints.update) { io { update(path("id"), input) } }
     serve(endpoints.delete) { io { entries.delete(spec, path("id"), query("baseRev")?.toLongOrNull()) } }
+}
+
+private fun info(s: Services) = InfoDto(
+    name = "MCAS Tracker Server",
+    version = s.config.version,
+    schemaVersion = s.db.schemaVersion,
+    timeZone = s.config.zone.id,
+    needsSetup = s.auth.needsSetup(),
+    serverTime = System.currentTimeMillis(),
+    maxFileBytes = s.config.maxFileBytes,
+)
+
+/** The address the app should use: MCAS_BASE_URL if set, otherwise the one this request came in on. */
+private fun ApplicationCall.serverUrl(s: Services): String = s.config.baseUrl ?: run {
+    val origin = request.origin
+    val defaultPort = (origin.scheme == "https" && origin.serverPort == 443) || (origin.scheme == "http" && origin.serverPort == 80)
+    "${origin.scheme}://${origin.serverHost}${if (defaultPort) "" else ":${origin.serverPort}"}"
 }
 
 private fun ApplicationCall.setSessionCookie(s: Services, token: String, expiresAt: Long) {

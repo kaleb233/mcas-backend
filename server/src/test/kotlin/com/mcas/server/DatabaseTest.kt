@@ -17,10 +17,10 @@ class DatabaseTest {
             conn.query("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(1) }.toSet()
         }
         Tables.all.forEach { assertTrue(it.name in tables, "missing ${it.name}") }
-        listOf("meal_food_cross_ref", "change_log", "import_base", "users", "sessions", "settings").forEach {
+        listOf("meal_food_cross_ref", "change_log", "import_base", "users", "sessions", "settings", "devices", "pairing_codes").forEach {
             assertTrue(it in tables, "missing $it")
         }
-        assertEquals("6", services.db.schemaVersion)
+        assertEquals("7", services.db.schemaVersion)
     }
 
     @Test

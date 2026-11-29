@@ -14,6 +14,7 @@ import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
 import com.mcas.server.api.VitalService
 import com.mcas.server.auth.AuthService
+import com.mcas.server.auth.DeviceService
 import com.mcas.server.backup.BackupScheduler
 import com.mcas.server.backup.BackupService
 import com.mcas.server.config.AppConfig
@@ -74,7 +75,12 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val db = Database(config.dbFile)
     val store = RowStore(clock)
     val auth = AuthService(db, clock)
-    val backups = BackupService(db, config.backupDir, config.zone, clock) { conn -> Seeds.ensure(conn, store) }
+    val devices = DeviceService(db, clock)
+    val backups = BackupService(
+        db, config.backupDir, config.zone, clock,
+        afterRestore = { conn -> Seeds.ensure(conn, store) },
+        preserve = { conn -> devices.capture(conn).let { rows -> { restored -> devices.reinstate(restored, rows) } } },
+    )
     val imports = ImportService(db, store, backups)
     val files = FileStore(config.filesDir, config.cacheDir)
     val thumbnails = Thumbnails(files)

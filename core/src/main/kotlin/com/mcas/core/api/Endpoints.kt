@@ -113,6 +113,21 @@ object Endpoints {
         access = Access.SESSION, errors = listOf(ErrorCodes.INVALID_CREDENTIALS, ErrorCodes.PASSWORD_TOO_SHORT),
     )
 
+    // ---- Devices -------------------------------------------------------------------------
+
+    val createPairingCode = send<Unit, PairingCodeDto>(
+        Method.POST, "/api/devices/pairing", "A new one-time pairing code (10 minutes); older unused codes stop working", "Devices",
+        status = 201, access = Access.SESSION,
+    )
+    val pair = send<PairInput, PairResultDto>(
+        Method.POST, "/api/devices/pair", "Pair a device with a pairing code; answers with the device token", "Devices",
+        status = 201, access = Access.PUBLIC, errors = listOf(ErrorCodes.INVALID_CODE, ErrorCodes.RATE_LIMITED),
+    )
+    val deviceList = get<List<DeviceDto>>("/api/devices", "Paired devices", "Devices", Access.SESSION)
+    val revokeDevice = send<Unit, Unit>(Method.DELETE, "/api/devices/{id}", "Disconnect a device; its token stops working at once", "Devices", access = Access.SESSION)
+    val thisDevice = get<DeviceDto>("/api/devices/me", "The calling device", "Devices", Access.DEVICE)
+    val unpair = send<Unit, Unit>(Method.DELETE, "/api/devices/me", "Disconnect the calling device", "Devices", access = Access.DEVICE)
+
     // ---- Journal -------------------------------------------------------------------------
 
     val days = get<List<DaySummaryDto>>("/api/days", "One summary per day with data (default: the last 30 days)", "Journal", query = listOf(FROM, TO))

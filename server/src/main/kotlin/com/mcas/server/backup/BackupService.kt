@@ -32,6 +32,8 @@ class BackupService(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Runs in the first write after a restore, e.g. to add seeds an older backup does not have yet. */
     private val afterRestore: (java.sql.Connection) -> Unit = {},
+    /** Captures state that must survive a restore (paired devices) and returns how to put it back. */
+    private val preserve: (java.sql.Connection) -> (java.sql.Connection) -> Unit = { {} },
 ) {
     private val log = LoggerFactory.getLogger(BackupService::class.java)
     private val stampFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -117,10 +119,12 @@ class BackupService(
     fun restore(file: Path): BackupDto {
         validate(file)
         val safety = create("pre-restore")
+        val reinstate = db.read(preserve)
         db.replaceWith(file)
         db.write { conn ->
             SettingsStore.put(conn, SettingsStore.SERVER_EPOCH, Ids.newId())
             afterRestore(conn)
+            reinstate(conn)
         }
         log.warn("Database restored from {} (safety backup {})", file.name, safety.name)
         return safety

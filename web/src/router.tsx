@@ -12,7 +12,7 @@ import { SettingsPage, type SettingsTab } from './features/settings/SettingsPage
 import { TablePage } from './features/table/TablePage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode', 'vital'];
-const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
+const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'devices', 'account', 'appearance', 'about'];
 const REPORT_TABS: ReportsTab[] = ['doctor', 'card'];
 const VITALS_TABS: VitalsTab[] = ['measurements', 'stand-tests'];
 const LAB_TABS: LabsTab[] = ['results', 'files'];

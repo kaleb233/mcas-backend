@@ -1470,3 +1470,39 @@ export interface ReportStandTestDto {
   bloodPressure: BloodPressureFindingDto;
   doctorReasons: string[];
 }
+
+export interface PairingCodeDto {
+  code: string;
+  expiresAt: number;
+  url: string;
+  link: string;
+  qr: QrCodeDto;
+}
+
+export interface QrCodeDto {
+  size: number;
+  modules: string[];
+}
+
+export interface PairInput {
+  code: string;
+  deviceName: string;
+  platform?: string | null;
+  appVersion?: string | null;
+}
+
+export interface PairResultDto {
+  deviceId: string;
+  token: string;
+  user: UserDto;
+  info: InfoDto;
+}
+
+export interface DeviceDto {
+  id: string;
+  name: string;
+  platform: string | null;
+  appVersion: string | null;
+  createdAt: number;
+  lastSeenAt: number | null;
+}

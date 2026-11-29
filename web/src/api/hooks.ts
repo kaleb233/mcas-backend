@@ -72,6 +72,8 @@ import type {
   DoctorReportDto,
   ProfileDto,
   ProfileInput,
+  DeviceDto,
+  PairingCodeDto,
 } from './types.gen';
 
 export const keys = {
@@ -105,6 +107,7 @@ export const keys = {
   standTestPrecheck: ['vitals', 'standTests', 'precheck'] as const,
   profile: ['profile'] as const,
   doctorReport: (from: string, to: string) => ['reports', 'doctor', from, to] as const,
+  devices: ['devices'] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -669,5 +672,24 @@ export function useDoctorReport(from: string, to: string, enabled = true) {
     enabled,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
+  });
+}
+
+// ---- Paired devices ----------------------------------------------------------------------------
+
+/** Paired devices; [refetchInterval] polls while a pairing code is on screen. */
+export function useDevices(refetchInterval: number | false = false) {
+  return useQuery({ queryKey: keys.devices, queryFn: () => api.get<DeviceDto[]>('/devices'), refetchInterval });
+}
+
+export function useCreatePairingCode() {
+  return useMutation({ mutationFn: () => api.post<PairingCodeDto>('/devices/pairing') });
+}
+
+export function useRevokeDevice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/devices/${id}`),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.devices }),
   });
 }

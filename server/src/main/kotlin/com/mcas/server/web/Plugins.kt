@@ -3,6 +3,8 @@ package com.mcas.server.web
 import com.mcas.server.api.ApiException
 import com.mcas.core.api.UserDto
 import com.mcas.server.auth.AuthService
+import com.mcas.server.auth.DeviceService
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -53,7 +55,7 @@ val SecurityHeaders = createApplicationPlugin("SecurityHeaders") {
 }
 
 /**
- * Cookie-authenticated API calls that change state must carry `X-Requested-With: mcas`.
+ * API calls that change state must carry `X-Requested-With: mcas` (the mobile app sends it as well).
  * Browsers never send that header cross-site without a CORS preflight, which the server
  * does not allow, so forged form posts from other sites are rejected.
  */
@@ -78,11 +80,20 @@ val ApplicationCall.caller: Caller
 
 class RequireSessionConfig {
     lateinit var auth: AuthService
+    lateinit var devices: DeviceService
 }
 
 private val RequireSession = createRouteScopedPlugin("RequireSession", ::RequireSessionConfig) {
     val auth = pluginConfig.auth
+    val devices = pluginConfig.devices
     onCall { call ->
+        val bearer = call.request.headers[HttpHeaders.Authorization]?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+        if (bearer != null) {
+            val device = withContext(Dispatchers.IO) { devices.authenticate(bearer.substring(7).trim()) }
+                ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+            call.attributes.put(CallerKey, Caller(device.user, null, device.deviceId))
+            return@onCall
+        }
         val token = call.request.cookies[AuthService.COOKIE]
         val user = withContext(Dispatchers.IO) { auth.authenticate(token) }
             ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
@@ -97,10 +108,13 @@ private object AuthenticatedSelector : RouteSelector() {
     override fun toString(): String = "(authenticated)"
 }
 
-/** Routes inside require a valid session cookie; the user is available as [sessionUser]. */
-fun Route.authenticated(auth: AuthService, build: Route.() -> Unit): Route {
+/** Routes inside require a session cookie or a device token (`Authorization: Bearer`); see [caller]. */
+fun Route.authenticated(auth: AuthService, devices: DeviceService, build: Route.() -> Unit): Route {
     val route = createChild(AuthenticatedSelector)
-    route.install(RequireSession) { this.auth = auth }
+    route.install(RequireSession) {
+        this.auth = auth
+        this.devices = devices
+    }
     route.build()
     return route
 }
