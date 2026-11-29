@@ -446,3 +446,89 @@ data class ActiveChallengeDto(
     val safetyRequired: Boolean,
     val confounders: Int,
 )
+
+// ---- Lab report ----------------------------------------------------------------------------
+
+@Serializable
+data class LabReportDto(
+    /** Tests that have at least one value. */
+    val tests: List<LabTestReportDto>,
+    /** One entry per acute tryptase value, newest first. */
+    val tryptase: List<TryptaseRuleDto>,
+)
+
+@Serializable
+data class LabTestReportDto(
+    val labTestId: String,
+    val count: Int,
+    val latest: LabResultDto?,
+    /** HIGH or LOW: the latest value against its own reference. */
+    val latestFlag: String?,
+    /** One series per group of comparable units; values are only converted within a group. */
+    val series: List<LabSeriesDto>,
+)
+
+@Serializable
+data class LabSeriesDto(
+    /** Display unit (the test's unit when comparable); null for values without unit. */
+    val unit: String?,
+    val points: List<LabPointDto>,
+)
+
+@Serializable
+data class LabPointDto(
+    val resultId: String,
+    val date: String,
+    /** Sampling time, or noon of the date when unknown (only for plotting). */
+    val time: Long,
+    val timed: Boolean,
+    val value: Double,
+    val comparator: String?,
+    /** The number differs from the report because it was converted to the series unit (e.g. mg/dl → mg/l). */
+    val converted: Boolean,
+    val refLow: Double?,
+    val refHigh: Double?,
+    val context: String,
+    /** HIGH or LOW against the value's own reference. */
+    val flag: String?,
+)
+
+@Serializable
+data class TryptaseRuleDto(
+    val resultId: String,
+    val date: String,
+    val timestamp: Long?,
+    val episodeId: String?,
+    /** Unit of every number in this entry. */
+    val unit: String,
+    val value: Double?,
+    val comparator: String?,
+    /** MET, NOT_MET, UNCLEAR, NO_BASELINE, UNIT_NOT_COMPARABLE or NO_VALUE. */
+    val outcome: String,
+    val baseline: TryptaseBaselineDto?,
+    /** Other usable baselines with their own threshold and outcome, nearest first. */
+    val alternatives: List<TryptaseBaselineDto>,
+    /** EARLY (< 30 min), OPTIMAL (30 min–2 h), WINDOW (2–4 h), LATE (> 4 h), BEFORE_ONSET or UNKNOWN. */
+    val timing: String,
+    /** Minutes from the start of the linked reaction to the draw. */
+    val latencyMin: Int?,
+    /** OUTSIDE_WINDOW, LOW_INFORMATIVE, BASELINE_AFTER_REACTION, DEPENDS_ON_BASELINE. */
+    val notes: List<String>,
+)
+
+@Serializable
+data class TryptaseBaselineDto(
+    val resultId: String,
+    val date: String,
+    val timestamp: Long?,
+    val value: Double,
+    val comparator: String?,
+    /** 1.2 × baseline + 2 ng/ml; for a baseline like "< 1.0" this is a bound in the same direction. */
+    val threshold: Double,
+    val thresholdComparator: String?,
+    val outcome: String,
+    /** Drawn during a reaction or less than 24 h after its end (consensus: at least 24 h symptom-free). */
+    val afterReaction: Boolean,
+    /** Hours after the end of that reaction; 0 = during it; null = only known by day. */
+    val hoursAfterReaction: Double?,
+)

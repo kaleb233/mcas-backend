@@ -2,6 +2,11 @@ package com.mcas.server.typegen
 
 import com.mcas.server.api.ApplyVerdictInput
 import com.mcas.server.api.BackupDto
+import com.mcas.server.api.LabReportDto
+import com.mcas.server.api.LabResultBatchInput
+import com.mcas.server.api.LabResultDto
+import com.mcas.server.api.LabResultInput
+import com.mcas.server.api.LabTestInput
 import com.mcas.server.api.ChallengeDto
 import com.mcas.server.api.ChallengeEvaluationDto
 import com.mcas.server.api.ChallengeInput
@@ -62,6 +67,8 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     ScheduleDto.serializer(), ScheduleInput.serializer(), ScheduleChangeInput.serializer(), ScheduleSuggestionDto.serializer(),
     TherapyReportDto.serializer(), ChallengeDto.serializer(), ChallengeInput.serializer(), ApplyVerdictInput.serializer(),
     ChallengeEvaluationDto.serializer(), ChallengePrecheckDto.serializer(),
+    LabTestInput.serializer(), LabResultDto.serializer(), LabResultInput.serializer(), LabResultBatchInput.serializer(),
+    LabReportDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

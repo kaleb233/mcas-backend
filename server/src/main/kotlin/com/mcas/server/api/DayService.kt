@@ -39,6 +39,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
             nightEntries = store.list(conn, Tables.nightEntries, where(), listOf(date), "wakeTime").map { it.toNightEntryDto() },
             symptoms = store.list(conn, Tables.symptomEntries, where(), listOf(date), "timestamp").map { it.toSymptomEntryDto() },
             episodes = store.list(conn, Tables.episodes, where(), listOf(date), "startTime").map { it.toEpisodeDto() },
+            labResults = store.list(conn, Tables.labResults, where(), listOf(date), "COALESCE(timestamp, 0), rowid").map { it.toLabResultDto() },
         )
     }
 
@@ -227,7 +228,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
 
             conn.query(
                 """
-                SELECT e.id, e.date, e.timestamp, e.severity, e.timeApprox, e.episodeId, d.organSystem
+                SELECT e.id, e.date, e.timestamp, e.severity, e.timeApprox, e.episodeId, d.organSystem, e.durationMin
                 FROM symptom_entries e JOIN symptom_defs d ON d.id = e.symptomDefId
                 WHERE e.deleted = 0 AND e.date BETWEEN ? AND ?
                 """.trimIndent(),
@@ -247,6 +248,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
                         refId = rs.getString(1),
                         episodeId = rs.getString(6),
                         approximate = rs.getInt(5) != 0,
+                        durationMin = rs.getInt(8).takeUnless { rs.wasNull() },
                     )
                 }
             }

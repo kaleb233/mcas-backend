@@ -91,6 +91,7 @@ data class CatalogDto(
     val tags: List<TagDto>,
     val medications: List<MedicationDefDto>,
     val symptoms: List<SymptomDefDto>,
+    val labTests: List<LabTestDto>,
 )
 
 @Serializable
@@ -460,6 +461,7 @@ data class DayDetailDto(
     val nightEntries: List<NightEntryDto>,
     val symptoms: List<SymptomEntryDto>,
     val episodes: List<EpisodeDto>,
+    val labResults: List<LabResultDto>,
 )
 
 @Serializable
@@ -588,6 +590,89 @@ data class ImportReportDto(
     val conflicts: List<ImportConflictDto>,
     val warnings: List<String>,
     val preImportBackup: String?,
+)
+
+// ---- Lab values, documents and photos -------------------------------------------------------
+
+@Serializable
+data class LabTestDto(
+    val id: String,
+    /** Set for built-in tests; the web app shows a localized name while [name] is null. */
+    val seedKey: String?,
+    val name: String?,
+    val category: String,
+    val specimen: String,
+    /** Pre-fills new values; each value keeps the unit of its report. */
+    val unit: String?,
+    val sortOrder: Int,
+    val isActive: Boolean,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class LabTestInput(
+    /** Null keeps the localized name of a built-in test; required for own tests. */
+    val name: String? = null,
+    val category: String = "OTHER",
+    val specimen: String = "OTHER",
+    val unit: String? = null,
+    val sortOrder: Int = 0,
+    val isActive: Boolean = true,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class LabResultDto(
+    val id: String,
+    val labTestId: String,
+    val date: String,
+    /** Sampling time, if known. */
+    val timestamp: Long?,
+    val value: Double?,
+    /** "<", "<=", ">" or ">=" for values reported at a limit ("< 1,0"). */
+    val comparator: String?,
+    /** Qualitative result ("negativ") when there is no number. */
+    val valueText: String?,
+    val unit: String?,
+    val refLow: Double?,
+    val refHigh: Double?,
+    val refText: String?,
+    /** BASELINE, ACUTE or ROUTINE. */
+    val context: String,
+    val episodeId: String?,
+    /** The report this value comes from. */
+    val attachmentId: String?,
+    val comment: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class LabResultInput(
+    val labTestId: String,
+    val date: String,
+    val timestamp: Long? = null,
+    val value: Double? = null,
+    val comparator: String? = null,
+    val valueText: String? = null,
+    val unit: String? = null,
+    val refLow: Double? = null,
+    val refHigh: Double? = null,
+    val refText: String? = null,
+    val context: String = "ROUTINE",
+    val episodeId: String? = null,
+    val attachmentId: String? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+/** All values of one report, saved together or not at all. */
+@Serializable
+data class LabResultBatchInput(
+    val results: List<LabResultInput>,
 )
 
 // ---- Mappers -----------------------------------------------------------------------------
@@ -744,6 +829,41 @@ fun Stored.toDailyLogDto() = DailyLogDto(
     urinSG = doubleOrNull("urinSG"),
     comment = strOrNull("comment"),
     symptomFree = data["symptomFree"] as Boolean?,
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toLabTestDto() = LabTestDto(
+    id = id,
+    seedKey = strOrNull("seedKey"),
+    name = strOrNull("name"),
+    category = str("category"),
+    specimen = str("specimen"),
+    unit = strOrNull("unit"),
+    sortOrder = int("sortOrder"),
+    isActive = bool("isActive"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toLabResultDto() = LabResultDto(
+    id = id,
+    labTestId = str("labTestId"),
+    date = str("date"),
+    timestamp = longOrNull("timestamp"),
+    value = doubleOrNull("value"),
+    comparator = strOrNull("comparator"),
+    valueText = strOrNull("valueText"),
+    unit = strOrNull("unit"),
+    refLow = doubleOrNull("refLow"),
+    refHigh = doubleOrNull("refHigh"),
+    refText = strOrNull("refText"),
+    context = str("context"),
+    episodeId = strOrNull("episodeId"),
+    attachmentId = strOrNull("attachmentId"),
+    comment = strOrNull("comment"),
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),

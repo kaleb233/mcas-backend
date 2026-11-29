@@ -11,6 +11,7 @@ import com.mcas.server.api.DrinkInput
 import com.mcas.server.api.EntryService
 import com.mcas.server.api.FoodInput
 import com.mcas.server.api.InfoDto
+import com.mcas.server.api.LabResultBatchInput
 import com.mcas.server.api.MealInput
 import com.mcas.server.api.MedicationDefInput
 import com.mcas.server.api.MedicationEntryInput
@@ -218,6 +219,18 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
             val input = call.receive<ScheduleChangeInput>()
             call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.schedules.change(call.parameters["id"]!!, input) })
         }
+
+        crud(s.entries, "/lab-tests", Tables.labTests, s.labs::createTest, s.labs::updateTest)
+        get("/lab-results") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.labs.results(q["testId"], q["episodeId"], q["from"], q["to"]) })
+        }
+        post("/lab-results/batch") {
+            val input = call.receive<LabResultBatchInput>()
+            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.labs.createBatch(input) })
+        }
+        crud(s.entries, "/lab-results", Tables.labResults, s.labs::createResult, s.labs::updateResult)
+        get("/labs/report") { call.respond(withContext(Dispatchers.IO) { s.labs.report() }) }
 
         get("/history/{table}/{id}") {
             call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })

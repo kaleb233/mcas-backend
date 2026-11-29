@@ -54,31 +54,56 @@ object Seeds {
 
     fun symptomId(key: String): String = Ids.uuidV5(NAMESPACE, "symptom:$key").toString()
 
+    /** [unit] only pre-fills new values; reference ranges differ between labs and are entered per value. */
+    data class LabTestSeed(val key: String, val category: String, val specimen: String, val unit: String, val sortOrder: Int)
+
+    const val TRYPTASE = "tryptase"
+
+    val labTests: List<LabTestSeed> = listOf(
+        LabTestSeed(TRYPTASE, "MAST_CELL", "SERUM", "µg/l", 10),
+        LabTestSeed("histamine", "MAST_CELL", "PLASMA", "ng/ml", 20),
+        LabTestSeed("n_methylhistamine", "MAST_CELL", "URINE_SPOT", "µg/g Krea", 30),
+        LabTestSeed("pgf2a", "MAST_CELL", "URINE_24H", "ng/24h", 40),
+        LabTestSeed("pgd2", "MAST_CELL", "PLASMA", "pg/ml", 50),
+        LabTestSeed("lte4", "MAST_CELL", "URINE_SPOT", "pg/mg Krea", 60),
+        LabTestSeed("kit_d816v", "MAST_CELL", "WHOLE_BLOOD", "%", 70),
+        LabTestSeed("dao", "MAST_CELL", "SERUM", "U/ml", 80),
+        LabTestSeed("ige_total", "IMMUNE", "SERUM", "kU/l", 10),
+        LabTestSeed("crp", "INFLAMMATION", "SERUM", "mg/l", 10),
+        LabTestSeed("leukocytes", "BLOOD_COUNT", "WHOLE_BLOOD", "G/l", 10),
+        LabTestSeed("eosinophils", "BLOOD_COUNT", "WHOLE_BLOOD", "G/l", 20),
+        LabTestSeed("basophils", "BLOOD_COUNT", "WHOLE_BLOOD", "G/l", 30),
+        LabTestSeed("hemoglobin", "BLOOD_COUNT", "WHOLE_BLOOD", "g/dl", 40),
+        LabTestSeed("platelets", "BLOOD_COUNT", "WHOLE_BLOOD", "G/l", 50),
+    )
+
+    fun labTestId(key: String): String = Ids.uuidV5(NAMESPACE, "labtest:$key").toString()
+
     /** Inserts missing seeds; returns how many were added. */
     fun ensure(conn: Connection, store: RowStore): Int {
         var added = 0
         for (seed in symptoms) {
-            val id = symptomId(seed.key)
-            val exists = conn.queryOne("SELECT 1 FROM symptom_defs WHERE id = ?", id) { true } == true
-            if (exists) continue
-            val data = Values.complete(
-                Tables.symptomDefs,
-                mapOf(
-                    "id" to id,
-                    "seedKey" to seed.key,
-                    "name" to null,
-                    "organSystem" to seed.organSystem,
-                    "sortOrder" to seed.sortOrder,
-                    "isActive" to true,
-                    "createdAt" to 0L,
-                    "updatedAt" to 0L,
-                ),
-                null,
-                0L,
+            val values = mapOf(
+                "seedKey" to seed.key, "name" to null, "organSystem" to seed.organSystem, "sortOrder" to seed.sortOrder, "isActive" to true,
             )
-            store.put(conn, Tables.symptomDefs, data, "seed")
-            added++
+            if (insertIfMissing(conn, store, Tables.symptomDefs, symptomId(seed.key), values)) added++
+        }
+        for (seed in labTests) {
+            val values = mapOf(
+                "seedKey" to seed.key, "name" to null, "category" to seed.category, "specimen" to seed.specimen,
+                "unit" to seed.unit, "sortOrder" to seed.sortOrder, "isActive" to true,
+            )
+            if (insertIfMissing(conn, store, Tables.labTests, labTestId(seed.key), values)) added++
         }
         return added
+    }
+
+    /** A seed whose id exists – even as a tombstone – is never inserted again. */
+    private fun insertIfMissing(conn: Connection, store: RowStore, spec: TableSpec, id: String, values: Row): Boolean {
+        val exists = conn.queryOne("SELECT 1 FROM ${spec.name} WHERE id = ?", id) { true } == true
+        if (exists) return false
+        val data = Values.complete(spec, values + mapOf("id" to id, "createdAt" to 0L, "updatedAt" to 0L), null, 0L)
+        store.put(conn, spec, data, "seed")
+        return true
     }
 }

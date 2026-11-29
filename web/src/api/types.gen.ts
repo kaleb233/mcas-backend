@@ -37,6 +37,7 @@ export interface CatalogDto {
   tags: TagDto[];
   medications: MedicationDefDto[];
   symptoms: SymptomDefDto[];
+  labTests: LabTestDto[];
 }
 
 export interface ContainerDto {
@@ -108,6 +109,20 @@ export interface SymptomDefDto {
   updatedAt: number;
 }
 
+export interface LabTestDto {
+  id: string;
+  seedKey: string | null;
+  name: string | null;
+  category: string;
+  specimen: string;
+  unit: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DayDetailDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -118,6 +133,7 @@ export interface DayDetailDto {
   nightEntries: NightEntryDto[];
   symptoms: SymptomEntryDto[];
   episodes: EpisodeDto[];
+  labResults: LabResultDto[];
 }
 
 export interface DailyLogDto {
@@ -220,6 +236,27 @@ export interface EpisodeDto {
   grade: number;
   suspectedFoodIds: string[];
   suspectedTagIds: string[];
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LabResultDto {
+  id: string;
+  labTestId: string;
+  date: string;
+  timestamp: number | null;
+  value: number | null;
+  comparator: string | null;
+  valueText: string | null;
+  unit: string | null;
+  refLow: number | null;
+  refHigh: number | null;
+  refText: string | null;
+  context: string;
+  episodeId: string | null;
+  attachmentId: string | null;
   comment: string | null;
   rev: number;
   createdAt: number;
@@ -904,4 +941,97 @@ export interface ChallengePrecheckDto {
   preconditions: ChallengeCheckDto[];
   safety: ChallengeSafetyDto;
   activeChallengeId: string | null;
+}
+
+export interface LabTestInput {
+  name?: string | null;
+  category?: string;
+  specimen?: string;
+  unit?: string | null;
+  sortOrder?: number;
+  isActive?: boolean;
+  baseRev?: number | null;
+}
+
+export interface LabResultInput {
+  labTestId: string;
+  date: string;
+  timestamp?: number | null;
+  value?: number | null;
+  comparator?: string | null;
+  valueText?: string | null;
+  unit?: string | null;
+  refLow?: number | null;
+  refHigh?: number | null;
+  refText?: string | null;
+  context?: string;
+  episodeId?: string | null;
+  attachmentId?: string | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface LabResultBatchInput {
+  results: LabResultInput[];
+}
+
+export interface LabReportDto {
+  tests: LabTestReportDto[];
+  tryptase: TryptaseRuleDto[];
+}
+
+export interface LabTestReportDto {
+  labTestId: string;
+  count: number;
+  latest: LabResultDto | null;
+  latestFlag: string | null;
+  series: LabSeriesDto[];
+}
+
+export interface LabSeriesDto {
+  unit: string | null;
+  points: LabPointDto[];
+}
+
+export interface LabPointDto {
+  resultId: string;
+  date: string;
+  time: number;
+  timed: boolean;
+  value: number;
+  comparator: string | null;
+  converted: boolean;
+  refLow: number | null;
+  refHigh: number | null;
+  context: string;
+  flag: string | null;
+}
+
+export interface TryptaseRuleDto {
+  resultId: string;
+  date: string;
+  timestamp: number | null;
+  episodeId: string | null;
+  unit: string;
+  value: number | null;
+  comparator: string | null;
+  outcome: string;
+  baseline: TryptaseBaselineDto | null;
+  alternatives: TryptaseBaselineDto[];
+  timing: string;
+  latencyMin: number | null;
+  notes: string[];
+}
+
+export interface TryptaseBaselineDto {
+  resultId: string;
+  date: string;
+  timestamp: number | null;
+  value: number;
+  comparator: string | null;
+  threshold: number;
+  thresholdComparator: string | null;
+  outcome: string;
+  afterReaction: boolean;
+  hoursAfterReaction: number | null;
 }
