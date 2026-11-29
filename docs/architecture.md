@@ -14,6 +14,9 @@ flowchart LR
         Api["REST /api"] --> Store
         Api --> Read["DayService<br/>EntryService"]
         Api --> Analysis["AnalysisService<br/>Auslöser · Tage · Zusammenhänge"]
+        Api --> Report["ReportService<br/>Arztbericht"]
+        Report --> Analysis
+        Report --> Db
         Store --> Db[("SQLite<br/>/data/mcas.db")]
         Read --> Db
         Analysis --> Db
@@ -37,7 +40,7 @@ Anfragen zur Laufzeit.
 | `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
 | `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Vitals (`VitalService`), Stehtest (`StandTestService`) |
+| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Vitals (`VitalService`), Stehtest (`StandTestService`), Profil (`ProfileService`), Arztbericht (`ReportService`) |
 | `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel; Ruhewerte und Stehtest-Auswertung |
 | `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
 | `auth/` | Setup, Login, Sessions, Rate-Limit |
@@ -52,7 +55,7 @@ Anfragen zur Laufzeit.
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
 - **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`,
-  `V4__labs_attachments.sql`, `V5__vitals_stand_tests.sql`), WAL und Fremdschlüssel an.
+  `V4__labs_attachments.sql`, `V5__vitals_stand_tests.sql`, `V6__profile.sql`), WAL und Fremdschlüssel an.
 - **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
   wie die Austest-Stufen, als ein Feld verglichen), Nullbarkeit, Fremdschlüssel und für App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
   Fremdschlüssel-Reihenfolge).
@@ -156,6 +159,27 @@ Begründungen in [ADR 0014](adr/0014-vitals-stand-test.md), Rechenregeln in
 - Beide Tabellen sind server-eigen (kein `appCsvHeader`). Stehtest-Beschwerden sind keine Symptom-Einträge und damit
   nie Reaktionen.
 
+### Profil, Arztbericht und Notfallausweis
+
+Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
+
+| Teil | Aufgabe |
+|---|---|
+| `db/Tables.profile` | genau eine Zeile mit fester ID (`UUIDv5(Seeds.NAMESPACE, "profile:singleton")`): Person, Diagnosen, Unverträglichkeiten, Notfallmedikation, Kontakte, Ärztinnen/Ärzte (JSON-Dokumente), Notfallplan mit „von“ und „Stand“, Narkose-Hinweise, Notizen |
+| `api/ProfileService` | `GET /api/profile` (ohne Zeile ein leeres Profil mit `rev = 0`), `PUT /api/profile` als Upsert mit `baseRev` – eigener Schreibweg wie `patchDailyLog`, weil `create()` zufällige IDs vergibt |
+| `api/ReportService` | `GET /api/reports/doctor?from&to` → `DoctorReportDto`; liest, schreibt nie. Nutzt `AnalysisData`, `Reactions.cluster`, `Safety.critical`, `Adherence`, `RestingVitals`, `LabService`, `StandTestEvaluator` und die Auslöser-Analyse des Standard-Zeitraums |
+
+- Dienste mit eigenem Lesezugriff (Profil, Auslöser-Analyse, Labor, Stehtests, Fotos) laufen vor dem gemeinsamen
+  `db.read`, alles Übrige in einer Lesetransaktion.
+- `GET /api/attachments` filtert zusätzlich nach `from`, `to` und `kind` (Foto-Auswahl des Berichts).
+- `profile` ist server-eigen (kein `appCsvHeader`): in Gesamtexport und Backup, nicht im App-Import, nicht in der
+  Cache-Version der Analyse.
+- **Druckseiten** (`/print/report`, `/print/card`) sind Routen außerhalb von `AppLayout` mit eigener Anmelde-Prüfung
+  (`PrintLayout`). Der Bericht liest den Druckauftrag aus `localStorage` (`mcas.report.job`, beim Abmelden gelöscht),
+  der Ausweis das gespeicherte Profil. Druck-CSS in `styles.css` (`.mcas-paper` für den Bericht, `.mcas-ec-*` für den
+  Ausweis), `@page` je Seite in einem eigenen `<style>`; `data-ready` erst nach `document.fonts.ready` und
+  `img.decode()`. Das Wochen-Diagramm rendert als SVG (`EChart` mit `renderer="svg"`, `light`, fester Breite).
+
 ### Analyse
 
 Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
@@ -184,6 +208,7 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
    - `/api/lab-tests`, `/api/lab-results` (CRUD, `/batch`), `/api/labs/report`
    - `/api/attachments` (Upload, PUT, DELETE, `/{id}/content`, `/{id}/thumbnail`), `/api/files/stats`, `/cleanup`
    - `/api/vitals` (CRUD), `/api/vitals/report`, `/api/stand-tests` (CRUD), `/{id}/evaluation`, `/precheck`
+   - `/api/profile` (GET, PUT), `/api/reports/doctor`
 
 ### Authentifizierung und Sicherheit
 
@@ -214,19 +239,19 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 
 | Bereich | Inhalt |
 |---|---|
-| `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse, Labor, Vitals) |
-| `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper, `PageHeader`, Picker |
-| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Vitals & Stehtest, Einstellungen, Auth |
+| `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse, Labor, Vitals, Berichte, Druckseiten); Druckseiten hängen direkt an der Wurzel, nicht an `AppLayout` |
+| `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper (Canvas oder SVG), `PageHeader`, Picker |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Vitals & Stehtest, Berichte (Arztbericht, Notfallausweis, Druckseiten), Einstellungen, Auth |
 | `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
 | `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
-| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt), Vitals (Formatierung, Hauptlage, Messplan, Uhr des geführten Tests, Entwurf) |
+| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt), Vitals (Formatierung, Hauptlage, Messplan, Uhr des geführten Tests, Entwurf), Berichte (Zeitraum, Druckauftrag, ganze Einträge mit „+N“), Profil (Bereinigen, Sortierung der Unverträglichkeiten, Übernahme aus dem Katalog ohne Dosis) |
 
 - **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`,
   `overview` und `challenges`; Katalogänderungen invalidieren `catalog` und `analysis`; Phasen zusätzlich `schedules`
   und `challenges`; Laborwerte `labs` und `day`; Dateien `attachments`, `files`, `day` und `labs`; Einträge auch
   `vitals` (Reaktionen bestimmen die Ruhewerte, Mahlzeiten und Trinken die Stehtest-Rahmenbedingungen); Stehtests
-  `vitals` und `day`.
-- **Code-Splitting:** Trends, Analyse, Medikamente, Labor und Vitals laden lazy, damit ECharts nicht im Haupt-Chunk landet.
+  `vitals` und `day`; das Profil `profile` und `reports`. Die Druckseite des Berichts lädt nicht bei Fokus neu.
+- **Code-Splitting:** Trends, Analyse, Medikamente, Labor, Vitals, Berichte und Druckseiten laden lazy, damit ECharts nicht im Haupt-Chunk landet.
 - **Gestaltung:** Mantine-Theme mit Teal der App, Hell/Dunkel; Diagramme mit ECharts, eine y-Achse pro Diagramm,
   Status-Farben nur mit Icon und Text.
 

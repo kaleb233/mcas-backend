@@ -471,7 +471,7 @@ class AnalysisService(
         }
 
         /** Not analysed at all; vital_entries only by the correlations. */
-        private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "vital_entries")
+        private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "profile", "vital_entries")
 
         const val DEFAULT_DAYS = 730
         const val MAX_DAYS = 3660L

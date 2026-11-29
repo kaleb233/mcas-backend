@@ -47,12 +47,22 @@ class AttachmentService(
 ) {
     private val log = LoggerFactory.getLogger(AttachmentService::class.java)
 
-    fun list(episodeId: String?, challengeId: String?, date: String?): List<AttachmentDto> = db.read { conn ->
+    fun list(
+        episodeId: String?,
+        challengeId: String?,
+        date: String?,
+        from: String? = null,
+        to: String? = null,
+        kind: String? = null,
+    ): List<AttachmentDto> = db.read { conn ->
         val where = StringBuilder("deleted = 0")
         val args = mutableListOf<Any?>()
         episodeId?.let { where.append(" AND episodeId = ?"); args += it }
         challengeId?.let { where.append(" AND challengeId = ?"); args += it }
         date?.let { where.append(" AND date = ?"); args += Validation.date(it) }
+        from?.let { where.append(" AND date >= ?"); args += Validation.date(it, "from") }
+        to?.let { where.append(" AND date <= ?"); args += Validation.date(it, "to") }
+        kind?.let { where.append(" AND kind = ?"); args += Validation.oneOf(it, "kind", KINDS) }
         store.list(conn, Tables.attachments, where.toString(), args, "date DESC, COALESCE(timestamp, 0) DESC, rowid DESC").map(::dto)
     }
 

@@ -42,6 +42,9 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Stehtest-Erfassung | geführt (Countdown, Ton, Werte je Minute) und nachtragen (gleiche Tabelle ohne Uhr) | 29.11.2026 | [ADR 0014](adr/0014-vitals-stand-test.md) |
 | Messgeräte | Pulsoximeter + Blutdruckgerät → Messplan: liegend Puls 8–10, RR 8 und 10; stehend Puls jede Minute, RR 1/3/5/10 | 29.11.2026 | [analysis.md](analysis.md#vitals-ruhewerte-und-stehtest) |
 | Vitals in der Analyse | Trends, Tabelle und Zusammenhänge; nicht in Auslöser- und Tage-Analyse | 29.11.2026 | [ADR 0014](adr/0014-vitals-stand-test.md) |
+| Arztbericht | Druckseite im Browser („Drucken“ bzw. „Als PDF speichern“), kein PDF aus dem Server | 29.11.2026 | [ADR 0015](adr/0015-doctor-report-emergency-card.md) |
+| Auslöser im Bericht | „verdächtig“ und „beobachten“ (eigene, nachrangige Tabelle mit Zufallsrate) | 29.11.2026 | [ADR 0015](adr/0015-doctor-report-emergency-card.md) |
+| Notfallausweis | Scheckkarte + A6-Beiblatt auf einem A4-Blatt, Überschriften Deutsch/Englisch | 29.11.2026 | [ADR 0015](adr/0015-doctor-report-emergency-card.md) |
 
 ## Stand
 
@@ -57,9 +60,9 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 4a | Austesten & Therapiephasen | ✓ [#7](https://github.com/kaleb233/mcas-backend/pull/7) |
 | 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
 | 4c | Vitals & Stehtest (POTS) | ✓ [#9](https://github.com/kaleb233/mcas-backend/pull/9) |
-| **4d** | **Arztbericht & Notfallausweis** | **nächster Schritt** (Reihenfolge bestätigst du) |
+| 4d | Arztbericht & Notfallausweis | ✓ [#10](https://github.com/kaleb233/mcas-backend/pull/10) |
+| **3** | **Mobiler Client** | **nächster Schritt** (Vorschlag, Reihenfolge bestätigst du) |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
-| 3 | Mobiler Client | geplant |
 | 5 | Ausbau | später |
 
 ## Erledigt: Phase 4a – Austesten und Therapiephasen ([#7](https://github.com/kaleb233/mcas-backend/pull/7))
@@ -124,28 +127,54 @@ Begründungen in [ADR 0014](adr/0014-vitals-stand-test.md), Rechenregeln in
   DTOs und Lese-Sichten beide Tabellen gemeinsam betreffen.
 - **Ausblick:** Stehtests im Arztbericht (4d), Puls aus Health Connect (Phase 5), Messerinnerungen (Phase 5).
 
-## Nächster Schritt: Phase 4d – Arztbericht und Notfallausweis
+## Erledigt: Phase 4d – Arztbericht und Notfallausweis ([#10](https://github.com/kaleb233/mcas-backend/pull/10))
 
-**Warum jetzt:** Alle Bausteine für einen Bericht sind da (Reaktionen, Therapiephasen, Austeste, Labor mit
-Tryptase-Regel, Fotos, Stehtests). Ein Bericht für Arzttermine ist der direkteste Nutzen aus den gesammelten Daten,
-der Notfallausweis der wichtigste Schutz im Alltag.
+Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
 
-- **Arztbericht** für einen Zeitraum, druckoptimiert („Als PDF speichern“): Kennzahlen und Symptomhäufigkeit nach
-  Organsystem, Reaktionen mit Grad, Auslöser und Akut-Medikation, Therapiephasen und Adhärenz, Labor inklusive
-  Tryptase-Regel, Auslöser-Hinweise und Austest-Ergebnisse, sichere und zu meidende Lebensmittel, Stehtests,
-  ausgewählte Fotos.
-- **Notfallausweis:** Profil mit Diagnosen, Unverträglichkeiten inklusive Hilfsstoffen, Notfallmedikation und
-  Dosierung, Kontakte, behandelnde Ärztin/behandelnder Arzt, Hinweise für Narkose/Kontrastmittel; druckbare
-  Scheckkarte.
-- **Profil** als Singleton-Tabelle `profile` (Bericht-Kopf und Ausweis).
+- **Arztbericht** (Berichte → Arztbericht, `GET /api/reports/doctor`): Zeitraum (1/3/6/12 Monate oder frei),
+  Abschnitte per Häkchen, ausgewählte Fotos, „Anliegen und Fragen für den Termin“. Die Druckseite zeigt Kopf mit
+  Profil, Kennzahlen mit Wochen-Diagramm und Ruhewerten, Symptome je Organsystem, Episoden und kritische Reaktionen
+  mit Akut-Medikation und Tryptase-Regel, Medikamente und Therapiephasen mit Einnahmetreue, Labor, Auslöser-Hinweise
+  („verdächtig“ und nachrangig „beobachten“) mit Austesten, Lebensmittel nach eigener Einstufung, Stehtests und Fotos
+  – in der Wortwahl der App, als A4 zum Drucken oder „Als PDF speichern“.
+- **Notfallausweis** (Berichte → Notfallausweis, Tabelle `profile`): Profil mit Diagnosen (gesichert/Verdacht),
+  Notfallmedikation, Notfallplan, Unverträglichkeiten, Narkose-Hinweisen, Kontakten und Ärztinnen/Ärzten, alles selbst
+  eingetragen; Live-Vorschau. Druck auf einem A4-Blatt: Scheckkarte 85,6 × 54 mm (vorne/hinten, nur ganze Einträge,
+  sonst „+N → Beiblatt“) und A6-Beiblatt mit allem, Überschriften Deutsch/Englisch, 50-mm-Prüflinie.
+- **Abweichungen vom Plan:**
+  - Das Profil liegt unter Berichte → Notfallausweis statt unter Einstellungen (es dient vor allem dem Ausweis, die
+    Vorschau steht daneben).
+  - Kein Vorher/Nachher im Bericht.
+  - Listen-Grenzen je Art statt „je Liste ≤ 20“: Unverträglichkeiten bis 50 (Hilfsstoff-Listen sind lang), Diagnosen
+    bis 20, Notfallmedikation, Kontakte und Ärztinnen/Ärzte je bis 10.
+  - Die ComingSoon-Seite entfällt, weil nichts mehr „bald“ kommt.
+  - Der Abschnitt „Stehtests“ zeigt nur Stehtests; die Ruhewerte stehen im Überblick.
+  - Die Karte zeigt auch für Kontakte und Ärztinnen/Ärzte „+N“, nicht nur für Diagnosen, Medikamente und
+    Unverträglichkeiten.
+  - Tags aus der App stehen in der Symptom-Tabelle ohne Schwere („–“), weil sie keine tragen.
+- **Ausblick:** Bericht aus der KI-Auswertung erklären lassen (2c), Notfallausweis offline in der neuen App (3),
+  Vorlagen je Anlass (Allergologie, Hausarzt, Notaufnahme), falls Häkchen nicht reichen.
+
+## Nächster Schritt: Phase 3 – Mobiler Client (Vorschlag)
+
+**Warum jetzt:** Die Module aus Phase 4 sind fertig. Symptome mit Schwere, Reaktionen, Messungen, Stehtests, Labor
+und Fotos lassen sich aber nur in der Web-App erfassen; die alte App kennt Symptome nur als Tags ohne Schwere, und
+jeder Abgleich läuft über Backup → Import. Ein Client, der direkt mit dem Server spricht, hat den größten Alltagsnutzen. Die Alternative,
+Phase 2c (KI, optional), braucht einen eigenen Endpunkt und hilft im Alltag weniger.
+
+- **Server:** Geräte-Token (gehasht, widerrufbar, Koppeln per QR-Code), OpenAPI-Dokumentation, Writes, die eine
+  Offline-Warteschlange vertragen (Client-UUIDs, idempotent, `baseRev` und feldweiser Merge), optional
+  Live-Aktualisierung per SSE.
+- **Client:** Erfassen unterwegs (Trinken, Mahlzeit, Medikament, Symptom, Reaktion, Messung), Notfallausweis offline.
 
 ### Offene Entscheidungen für die Planung
 
-- Format: druckoptimierte Seite im Browser („Als PDF speichern“) oder ein vom Server erzeugtes PDF?
-- Umfang: feste Abschnitte mit Auswahl per Häkchen oder eine Vorlage pro Anlass (Allergologie, Hausarzt, Notaufnahme)?
-- Auslöser-Hinweise im Bericht: nur „verdächtig“ mit Evidenzhinweis, auch „beobachten“, oder gar nicht?
-- Notfallausweis: nur Deutsch oder Deutsch und Englisch (Reisen)? Format Scheckkarte (gefaltet) oder A6?
-- Diagnosen und Notfallplan: frei eingetragen oder aus Listen (z. B. Notfallmedikation aus dem Medikamenten-Katalog)?
+- Neue native App (Kotlin/Compose, Repo `mcas-app`) oder die vorhandene Web-App als installierbare PWA mit
+  Offline-Erfassung? Die PWA ist deutlich kleiner und nutzt alle Seiten; die native App bringt Health Connect,
+  Widgets und Erinnerungen (Phase 5) näher.
+- Offline: volle Offline-Erfassung mit Warteschlange oder „nur online (VPN), sonst Hinweis“?
+- Umfang der ersten Version: nur Erfassen oder auch Ansehen (Tagebuch, Übersicht, Ausweis)?
+- Übergang: alte App parallel weiter (Import „Abgleich“), bis die neue alles kann, oder Wechsel mit einmaligem Import?
 
 ## Danach
 
@@ -156,10 +185,7 @@ Phase 4). Opt-in, datensparsam, die KI rechnet und schreibt nie selbst. Vollstä
 
 ### Phase 3 – Mobiler Client
 
-- Die Android-App wird voraussichtlich neu als Client dieses Servers geschrieben ([ADR 0009](adr/0009-app-becomes-client.md)).
-- Der Server braucht dafür: Geräte-Token (gehasht, widerrufbar, Koppeln per QR-Code), OpenAPI-Dokumentation, eine
-  API, die eine Offline-Warteschlange verträgt (Client-UUIDs, idempotente Writes, `baseRev` und feldweiser Merge),
-  optional Live-Aktualisierung per SSE.
+- Vorgeschlagen als nächster Schritt (siehe oben); Grundlage ist [ADR 0009](adr/0009-app-becomes-client.md).
 - Bis dahin: Erfassen in der bestehenden App und regelmäßig Backup → Import (Abgleich).
 - [sync-protocol.md](sync-protocol.md) ist pausiert, seine Identitäts-, Merge- und Tombstone-Regeln gelten aber für
   jeden Client, der offline arbeitet.
@@ -178,16 +204,16 @@ Notfallausweis offline in der App.
 | `lab_tests` / `lab_results` | 4b ✓ | Katalog (seedKey, Art, Material, Vorbelegung der Einheit) / Wert, Vergleichszeichen oder Text, Einheit und Referenz wie im Befund, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
 | `attachments` | 4b ✓ | kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, timestamp?, episodeId?, challengeId?, comment – Inhalt in `/data/files` |
 | `vital_entries` / `stand_tests` | 4c ✓ | date, timestamp, position SUPINE/SITTING/STANDING, heartRate?, systolic?, diastolic?, spo2?, comment / date, startTime, protocol NASA_LEAN/SCHELLONG, mode GUIDED/MANUAL, status COMPLETED/ABORTED, abortedAtMinute?, abortReason?, readings (JSON), comment |
-| `profile` | 4d | Singleton für Notfallausweis und Bericht-Kopf |
+| `profile` | 4d ✓ | genau eine Zeile (feste ID): name?, birthDate?, bloodType?, diagnoses, intolerances, emergencyMeds, contacts, doctors (JSON-Dokumente), emergencyPlan?, emergencyPlanAuthor?, emergencyPlanDate?, anesthesiaNotes?, notes? |
 | `devices`, `pairing_codes`, `api_tokens` | 3 | nur Server |
 | KI-Profile | 2c | nur Server, API-Key verschlüsselt |
 
 ## Navigation (Ist und geplant)
 
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
-- **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte (4d)
+- **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte ✓ (Arztbericht, Notfallausweis mit Profil)
 - **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals ✓
-- **Einstellungen** ✓ (+ Profil 4d, KI-Profile 2c, Geräte 3)
+- **Einstellungen** ✓ (+ Geräte 3, KI-Profile 2c)
 
 ## Bekannte Grenzen und Tech-Debt
 
@@ -225,6 +251,14 @@ Notfallausweis offline in der App.
 - **Ruhewerte** erkennen Messungen während einer Reaktion nur über die Zeit; ein Symptom ohne Dauer gilt 1 h. Trends,
   Tabelle und Zusammenhänge zeigen nur die Hauptlage; wer selten misst (unter etwa 7 Messtagen in 4 Wochen), bekommt
   keine Zusammenhänge zum Ruhepuls.
+
+- **Druck** hängt vom Browser ab: Kopf- und Fußzeilen und „An Seite anpassen“ stellt man im Druckdialog ab;
+  Seitenumbrüche und wiederholte Tabellenköpfe können je Browser abweichen. Die CI prüft nur Chromium.
+- **Kartenmaß** stimmt nur bei 100 % Druckgröße; die 50-mm-Linie auf dem Blatt dient zum Nachmessen. Sehr lange
+  Einträge passen trotz „+N“ nicht auf die Karte – die Seite warnt dann.
+- **Auslöser-Hinweise im Bericht** stammen aus dem Analysezeitraum (bis 2 Jahre), nicht aus dem Berichtszeitraum, und
+  können sich für einen vergangenen Bericht mit neuen Daten ändern.
+- **Fotos im Bericht** nur als JPEG/PNG (die Vorschaubilder); WebP und HEIC fehlen in der Auswahl.
 
 ## Bewusst nicht geplant
 

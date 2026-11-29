@@ -504,6 +504,106 @@ test('vitals, stand test entered afterwards and guided with reload', async ({ pa
   await expect(page.getByRole('columnheader', { name: 'Puls (sitzend)' })).toBeVisible();
 });
 
+/** Pages in a PDF from Chromium (each page object carries "/Type /Page"). */
+function pdfPages(pdf: unknown): { pages: number; a4: boolean } {
+  const text = (pdf as { toString(encoding: string): string }).toString('latin1');
+  const box = /\/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]/.exec(text);
+  // A4 is 595.3 × 841.9 pt; Chromium rounds the page to whole device pixels.
+  const a4 = box !== null && Math.abs(Number(box[1]) - 595.3) < 2 && Math.abs(Number(box[2]) - 841.9) < 2;
+  return { pages: (text.match(/\/Type\s*\/Page(?!s)/g) ?? []).length, a4 };
+}
+
+test("doctor's report and emergency card print as A4", async ({ page }) => {
+  // The report presets count back from today: a fixed browser day keeps the test data inside "1 Monat".
+  await page.clock.install({ time: new Date('2026-11-21T10:00:00+01:00') });
+  await login(page);
+  await api(page, 'post', '/medications', { name: 'Adrenalin-Autoinjektor', unit: 'Stück', kind: 'EMERGENCY', asNeeded: true, defaultDose: 0.3 });
+
+  // Profile: everything entered by hand, the catalogue only fills in the name.
+  await page.goto('/reports?tab=card');
+  await expect(page.getByRole('button', { name: 'Ausweis drucken' })).toBeDisabled();
+  await page.getByLabel('Name').first().fill('Alex Beispiel');
+  await page.getByRole('button', { name: 'Diagnose hinzufügen' }).click();
+  await page.getByLabel('Diagnose', { exact: true }).fill('Mastzellaktivierungssyndrom (MCAS)');
+  await page.getByRole('combobox', { name: 'Status' }).click();
+  await page.getByRole('option', { name: 'Verdacht' }).click();
+  await page.getByRole('button', { name: /Notfall-Medikament\(e\) aus dem Katalog übernehmen/ }).click();
+  await expect(page.getByLabel('Präparat')).toHaveValue('Adrenalin-Autoinjektor');
+  await expect(page.getByLabel('Dosis (laut Plan)')).toHaveValue('');
+  await page.getByLabel('Dosis (laut Plan)').fill('0,3 mg');
+  await page.getByLabel('Anwendung').fill('in den Oberschenkel, dann 112');
+  await page.getByLabel('Notfallplan', { exact: true }).fill('Laut Notfallplan der Allergologie vom 03.11.2026 (synthetisch).');
+  await page.getByLabel('Plan von (Ärztin/Arzt)').fill('Dr. Muster');
+  await page.getByRole('button', { name: 'Unverträglichkeit hinzufügen' }).click();
+  await page.getByLabel('Stoff oder Lebensmittel').fill('Codein');
+  // Mantine's switch input covers its label.
+  await page.getByRole('switch', { name: 'schwer' }).check();
+  await page.getByRole('button', { name: 'Kontakt hinzufügen' }).click();
+  await page.getByLabel('Name').nth(1).fill('Sam Beispiel');
+  await page.getByLabel('Telefon').first().fill('+49 170 0000000');
+  await page.getByRole('button', { name: 'Profil speichern' }).click();
+  await expect(page.getByText('Profil gespeichert')).toBeVisible();
+  await withoutToasts(page);
+  await shot(page, 'card-editor');
+
+  const [card] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Ausweis drucken' }).click()]);
+  await expect(card.locator('[data-ready="true"]')).toBeVisible({ timeout: 30_000 });
+  const front = card.getByTestId('card-front');
+  await expect(front).toContainText('V. a. / suspected: Mastzellaktivierungssyndrom (MCAS)');
+  await expect(front).toContainText('Notruf / Emergency: 112');
+  await expect(card.getByTestId('card-back')).toContainText('Adrenalin-Autoinjektor – 0,3 mg');
+  await expect(card.getByTestId('card-back')).toContainText('Codein (schwer / severe)');
+  await expect(card.getByTestId('card-sheet')).toContainText('Dr. Muster');
+  const box = await front.boundingBox();
+  expect(Math.abs((box?.width ?? 0) - 323.5)).toBeLessThan(1.5);
+  expect(Math.abs((box?.height ?? 0) - 204.1)).toBeLessThan(1.5);
+  const cardPdf = pdfPages(await card.pdf({ path: shots ? `${shots}/emergency-card.pdf` : undefined, preferCSSPageSize: true, printBackground: true }));
+  expect(cardPdf).toEqual({ pages: 1, a4: true });
+  await shot(card, 'emergency-card');
+  await card.close();
+
+  // Doctor's report: last month, one photo, a question for the appointment.
+  await page.goto('/reports');
+  await page.getByText('1 Monat', { exact: true }).click();
+  await page.getByRole('button', { name: 'Rötung Unterarm' }).click();
+  await expect(page.getByRole('button', { name: 'Rötung Unterarm' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Anliegen und Fragen für den Termin').fill('Seit Oktober häufiger Herzrasen – Stehtest besprechen?');
+  await withoutToasts(page);
+  await shot(page, 'report-builder');
+  const [report] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Vorschau & Drucken' }).click()]);
+  const paper = report.getByTestId('print-report');
+  await expect(report.locator('[data-ready="true"]')).toBeVisible({ timeout: 30_000 });
+  await expect(paper.getByRole('heading', { name: 'Arztbericht' })).toBeVisible();
+  await expect(paper).toContainText('Alex Beispiel');
+  await expect(paper).toContainText('Verdacht: Mastzellaktivierungssyndrom (MCAS)');
+  await expect(paper).toContainText('Seit Oktober häufiger Herzrasen');
+  await expect(paper.getByRole('cell', { name: 'Grad 3' }).first()).toBeVisible();
+  await expect(paper.locator('h3:text-is("verdächtig") + table')).toContainText('Tomate');
+  await expect(paper).toContainText('Kriterium erfüllt');
+  await expect(paper).toContainText('entspricht dem Puls-Kriterium');
+  await expect.poll(() => paper.getByRole('img', { name: 'Rötung Unterarm' }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  expect(await report.title()).toContain('Arztbericht');
+  await shot(report, 'report');
+  const reportPdf = pdfPages(await report.pdf({ path: shots ? `${shots}/report.pdf` : undefined, preferCSSPageSize: true }));
+  expect(reportPdf.a4).toBe(true);
+  expect(reportPdf.pages).toBeGreaterThanOrEqual(2);
+
+  // Paper stays black on white in dark mode.
+  await report.evaluate(() => localStorage.setItem('mcas.color-scheme', 'dark'));
+  await report.reload();
+  await expect(report.locator('[data-ready="true"]')).toBeVisible({ timeout: 30_000 });
+  expect(await report.getByTestId('print-report').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(17, 17, 17)');
+  await report.evaluate(() => localStorage.setItem('mcas.color-scheme', 'light'));
+  await report.close();
+
+  // Logging out removes the questions for the appointment from the browser.
+  expect(await page.evaluate(() => localStorage.getItem('mcas.report.job'))).toContain('Herzrasen');
+  await page.getByRole('button', { name: 'kaleb' }).click();
+  await page.getByRole('menuitem', { name: 'Abmelden' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await page.evaluate(() => localStorage.getItem('mcas.report.job'))).toBeNull();
+});
+
 test('session survives reload and logout protects the api', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Benutzername').fill('kaleb');

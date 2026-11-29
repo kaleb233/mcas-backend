@@ -277,13 +277,25 @@ object Tables {
         ),
     )
 
+    /** One row with a fixed id (`ProfileService.ID`); the lists are documents entered by the person. */
+    val profile = TableSpec(
+        name = "profile",
+        cols = listOf(
+            id(), text("name", nullable = true, inApp = false), text("birthDate", nullable = true, inApp = false),
+            text("bloodType", nullable = true, inApp = false), json("diagnoses"), json("intolerances"), json("emergencyMeds"),
+            json("contacts"), json("doctors"), text("emergencyPlan", nullable = true, inApp = false),
+            text("emergencyPlanAuthor", nullable = true, inApp = false), text("emergencyPlanDate", nullable = true, inApp = false),
+            text("anesthesiaNotes", nullable = true, inApp = false), text("notes", nullable = true, inApp = false), created(), updated(),
+        ),
+    )
+
     /** All synced tables in foreign-key-safe order (parents first). */
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
         episodes, symptomEntries, medicationSchedules, foodChallenges,
         labTests, attachments, labResults,
-        vitalEntries, standTests,
+        vitalEntries, standTests, profile,
     )
 
     /** Tables that exist in the app's schema v1 – the only ones phone backups can import or replace. */

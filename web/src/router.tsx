@@ -1,7 +1,6 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router';
 import type { EntryKind } from './api/hooks';
 import { AppLayout } from './components/AppLayout';
-import { ComingSoonPage, type SoonFeature } from './components/ComingSoon';
 import { LoginPage, SetupPage } from './features/auth/AuthPages';
 import { ChallengeDetailPage } from './features/challenges/ChallengeDetailPage';
 import { ChallengesPage } from './features/challenges/ChallengesPage';
@@ -14,7 +13,7 @@ import { TablePage } from './features/table/TablePage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode', 'vital'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['reports'];
+const REPORT_TABS: ReportsTab[] = ['doctor', 'card'];
 const VITALS_TABS: VitalsTab[] = ['measurements', 'stand-tests'];
 const LAB_TABS: LabsTab[] = ['results', 'files'];
 const MEDICATION_TABS: MedicationsTab[] = ['phases', 'catalog'];
@@ -162,6 +161,38 @@ const standTestRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/vitals/StandTestDetailPage'), 'StandTestDetailPage'),
 });
 
+export type ReportsTab = 'doctor' | 'card';
+
+export interface ReportsSearch {
+  tab?: ReportsTab;
+}
+
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reports',
+  validateSearch: (search: Record<string, unknown>): ReportsSearch => ({
+    tab: REPORT_TABS.includes(search.tab as ReportsTab) ? (search.tab as ReportsTab) : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/reports/ReportsPage'), 'ReportsPage'),
+});
+
+/** Print pages: outside the app frame, which would shift the paper; the layout checks the session itself. */
+const printRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/print',
+  component: lazyRouteComponent(() => import('./features/reports/PrintPages'), 'PrintLayout'),
+});
+const printReportRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/report',
+  component: lazyRouteComponent(() => import('./features/reports/PrintPages'), 'PrintReportPage'),
+});
+const printCardRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/card',
+  component: lazyRouteComponent(() => import('./features/reports/PrintPages'), 'PrintCardPage'),
+});
+
 const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/overview', component: OverviewPage });
 
 export type AnalysisTab = 'triggers' | 'days' | 'correlations';
@@ -194,18 +225,10 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
-const soonRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: '/soon/$feature',
-  beforeLoad: ({ params }) => {
-    if (!SOON.includes(params.feature as SoonFeature)) throw redirect({ to: '/journal' });
-  },
-  component: ComingSoonPage,
-});
-
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
+  printRoute.addChildren([printReportRoute, printCardRoute]),
   appRoute.addChildren([
     indexRoute,
     journalRoute,
@@ -223,7 +246,7 @@ const routeTree = rootRoute.addChildren([
     standTestNewRoute,
     standTestRoute,
     settingsRoute,
-    soonRoute,
+    reportsRoute,
   ]),
 ]);
 

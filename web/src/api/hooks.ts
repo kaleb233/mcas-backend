@@ -69,6 +69,9 @@ import type {
   VitalDto,
   VitalInput,
   VitalsReportDto,
+  DoctorReportDto,
+  ProfileDto,
+  ProfileInput,
 } from './types.gen';
 
 export const keys = {
@@ -100,6 +103,8 @@ export const keys = {
   standTests: ['vitals', 'standTests'] as const,
   standTest: (id: string) => ['vitals', 'standTests', 'evaluation', id] as const,
   standTestPrecheck: ['vitals', 'standTests', 'precheck'] as const,
+  profile: ['profile'] as const,
+  doctorReport: (from: string, to: string) => ['reports', 'doctor', from, to] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -531,6 +536,9 @@ export interface AttachmentFilter {
   episodeId?: string;
   challengeId?: string;
   date?: string;
+  from?: string;
+  to?: string;
+  kind?: 'PHOTO' | 'DOCUMENT';
 }
 
 export function useAttachments(filter: AttachmentFilter = {}, enabled = true) {
@@ -632,5 +640,34 @@ export function useDeleteStandTest() {
   return useMutation({
     mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/stand-tests/${id}?baseRev=${rev}`),
     onSettled: invalidate,
+  });
+}
+
+// ---- Profile and doctor's report --------------------------------------------------------------
+
+export function useProfile() {
+  return useQuery({ queryKey: keys.profile, queryFn: () => api.get<ProfileDto>('/profile') });
+}
+
+export function useSaveProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ProfileInput) => api.put<ProfileDto>('/profile', input),
+    onSuccess: (profile) => client.setQueryData(keys.profile, profile),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.profile });
+      void client.invalidateQueries({ queryKey: ['reports'] });
+    },
+  });
+}
+
+/** A printed snapshot: no refetch on focus, so the page does not change while the print dialog is open. */
+export function useDoctorReport(from: string, to: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.doctorReport(from, to),
+    queryFn: () => api.get<DoctorReportDto>(`/reports/doctor?from=${from}&to=${to}`),
+    enabled,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }
