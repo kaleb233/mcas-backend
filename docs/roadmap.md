@@ -194,7 +194,7 @@ Komponenten passend zur Web-App fest und zeigt sie an Muster-Ansichten mit synth
 nach der Freigabe der Screenshots durch den Nutzer entstehen Funktionen. Vor jedem PR werden alle Bilder angesehen, der
 PR zeigt sie.
 
-### Erledigt: Phase 3a – Server-Grundlagen für Clients
+### Erledigt: Phase 3a – Server-Grundlagen für Clients (#12)
 
 - **Gemeinsamer Kern** (`core`, [ADR 0016](adr/0016-mobile-client.md)): alle DTOs, Endpunkt-Beschreibungen
   (`Endpoints`, 116 Operationen), Fehlercodes, erlaubte Werte und Grenzen der Tagebuch-Eingaben (`Rules`), IDs,

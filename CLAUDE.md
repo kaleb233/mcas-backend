@@ -278,7 +278,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4c – Vitals & Stehtest (#9)
 - [x] Phase 4d – Arztbericht & Notfallausweis (#10)
 - [x] Phase 3a – Server-Grundlagen für Clients: `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes,
-  Live-Aktualisierung
+  Live-Aktualisierung (#12)
 - [ ] **Nächster Schritt: Phase 3b – App-Gerüst, CI, Design-System** im Repo `mcas-app-android` (Freigabe des Designs
   per Screenshots vor allen Funktionen, ADR 0019); danach 3c Client-Modus, 3d Standalone, 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)

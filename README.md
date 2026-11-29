@@ -163,7 +163,7 @@ Weitere Dokumentation:
   - [ ] Stufe 2 – Vorschläge zum Bestätigen: Auslöser aus Notizen, Lebensmittel-Eigenschaften und Dubletten, Hilfsstoff-Check bei Medikamenten
   - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
 - [ ] **Phase 3** – Native Android-App: Client dieses Servers, standalone oder mit Abgleich, später mit Erfassen per Sprache und Foto
-  - [x] 3a – Server-Grundlagen: gemeinsamer Kern, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung
+  - [x] 3a – Server-Grundlagen: gemeinsamer Kern, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung (#12)
   - [ ] 3b – App-Gerüst und Design-System (Freigabe per Screenshots)
   - [ ] 3c – Client-Modus; danach Standalone, Abgleich und weitere Funktionen
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
