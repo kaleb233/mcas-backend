@@ -220,7 +220,7 @@ PR zeigt sie.
 ### Nächster Schritt: Phase 3b – App: Gerüst, CI, Design-System
 
 - Gradle-Projekt (AGP 9.5, Kotlin 2.4.21, Gradle 9.9.3), Module `:app` und `:designsystem`, Submodul `backend/` mit
-  `core`; minSdk 29, compile/targetSdk 36.
+  `core`; minSdk 29, targetSdk 36 (höchste Robolectric-Stufe), compileSdk 37.2 (verlangt das Compose-BOM 2026.11).
 - CI: Lint, Unit- und Screenshot-Tests, Vorschau-APK (`.preview`) je PR, signiertes Release (`v0.1.N`) bei Merge.
 - Design-System und Komponenten-Katalog, Muster-Ansichten (Einrichtung, Koppeln, Heute, Erfassen, Verlauf,
   Reaktionen, Notfallausweis, Einstellungen), Screenshot-Matrix → Freigabe durch den Nutzer.
@@ -239,7 +239,7 @@ PR zeigt sie.
     rm -rf /tmp/cmdline
   fi
   yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-  "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+  "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
   printf 'export ANDROID_HOME=%s\nexport ANDROID_SDK_ROOT=%s\n' "$SDK" "$SDK" > /etc/profile.d/android-sdk.sh
   [ -d mcas-app-android ] && echo "sdk.dir=$SDK" > mcas-app-android/local.properties
   [ -d mcas-app-android ] && git -C mcas-app-android submodule update --init --recursive

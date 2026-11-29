@@ -32,4 +32,5 @@ der Cloud-Session nur über Bilder prüfen; der Nutzer will sie vor allen Funkti
 - Web und App sehen gleich aus; ein Design-Fehler fällt als Bild-Diff auf, bevor er beim Nutzer landet.
 - Für die Screenshot-Tests braucht die Cloud-Session ein Android-SDK (Setup-Skript der Umgebung); gebaut und geprüft
   wird zusätzlich in der CI des App-Repos.
-- Robolectric unterstützt höchstens API 36 – compile/targetSdk folgen Robolectric.
+- Robolectric unterstützt höchstens API 36 – targetSdk folgt Robolectric (Tests laufen mit `sdk = 36`); compileSdk ist
+  37.2, weil das Compose-BOM 2026.11 es verlangt.
