@@ -66,7 +66,8 @@ server/src/main/kotlin/com/mcas/server/
 │                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
 │                         LabService (Labortests, Werte, Befund als Batch, Bericht),
 │                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen),
-│                         VitalService (Messungen, Bericht), StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung)
+│                         VitalService (Messungen, Bericht), StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung),
+│                         ProfileService (Singleton-Profil, Upsert mit baseRev), ReportService + ReportDtos (Arztbericht)
 ├── files/                FileStore (content-adressiert, Staging, Hash-Prüfung), FileTypes (Erkennung am Inhalt),
 │                         Exif (JPEG-Kopf), Thumbnails (ImageIO, abgesichert)
 ├── auth/AuthService      Setup/Login/Sessions/Rate-Limit
@@ -74,7 +75,7 @@ server/src/main/kotlin/com/mcas/server/
 ├── web/                  Plugins (Security-Header, CSRF, authenticated{}), Routes (/api), WebRoutes (SPA)
 └── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts
 server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql,
-                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql
+                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql, V6__profile.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -86,9 +87,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
   V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
-  `attachments`; V5 `vital_entries`, `stand_tests`.
+  `attachments`; V5 `vital_entries`, `stand_tests`; V6 `profile` (genau eine Zeile).
   Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
-  geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`) sind `ColType.JSON` (ein Feld, Reihenfolge zählt).
+  geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`, die Listen in `profile`) sind `ColType.JSON`
+  (ein Feld, Reihenfolge zählt).
 - `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
   `Tables.app`** – sonst tombstonet ein Ersetzen-Import die Server-Tabellen. Gesamtexport/Backup nutzen `Tables.all`.
 - Symptom-Seeds: ID = UUIDv5(Namespace `4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f`, `"symptom:<seedKey>"`), `name = null` →
@@ -114,7 +116,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`GET …/evaluation`) schreibt nie; geänderte Mahlzeit-Links müssen lebend sein und das Lebensmittel enthalten.
 - Therapiephasen: keine Überlappung je Medikament (409 `schedule_overlap`), Dosiswechsel über `POST …/change` (atomar).
   Lebensmittel/Medikamente mit Austest bzw. Phase sind „in use“ und kommen nach Handy-Löschung archiviert zurück.
-- Austest-, Labor-, Datei- und Stehtest-Writes zählen nicht zur Analyse-Cache-Version (`AnalysisService.IGNORED_TABLES`);
+- Austest-, Labor-, Datei-, Stehtest- und Profil-Writes zählen nicht zur Analyse-Cache-Version (`AnalysisService.IGNORED_TABLES`);
   `vital_entries` zählt nur für die Zusammenhänge (`version(withVitals = true)`); Phasen schon (Blockgrenzen).
 - Laborwerte ([ADR 0013](docs/adr/0013-labs-files.md)): Wert, Vergleichszeichen, Text, Einheit und Referenz **genau wie
   im Befund**; umgerechnet wird nur in `LabUnits` für Diagramm und Tryptase-Regel (Zehnerpotenzen, nie molar). Ein Befund
@@ -133,6 +135,17 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   ≥ 2 Messungen der Stehminuten 1–10; Blutdruck-Abfall ≥ 20/10. „Entspricht dem Puls-Kriterium“ nur mit gemessenem
   Blutdruck ohne Abfall; abgebrochene/kurze Tests nie „nicht erfüllt“; Minute 0 zählt nicht. Wortwahl nie
   „positiv/negativ/normal/unauffällig“, kein POTS-Badge; Sicherheits-Checkliste nur im Browser (Bestätigung, keine Sperre).
+- Profil ([ADR 0015](docs/adr/0015-doctor-report-emergency-card.md)): genau eine Zeile mit fester ID
+  `UUIDv5(Seeds.NAMESPACE, "profile:singleton")`, Upsert per `PUT /api/profile` mit `baseRev` (0 = noch keins). Alles
+  trägt die Person ein: **nie** Diagnosen vorschlagen (auch nicht aus Analyse, Tryptase oder Stehtest), Übernahme aus
+  dem Katalog nur per Knopf und **nie mit Dosis**. Nicht im App-Import, aber in Gesamtexport und Backup.
+- Arztbericht (`GET /api/reports/doctor`): stellt nur zusammen, rechnet nichts Neues und schreibt nie. Auslöser-Hinweise
+  („verdächtig“ + nachrangig „beobachten“) aus dem Standard-Analysezeitraum, Austeste nur mit dem Urteil des Menschen,
+  kein Vorher/Nachher, Tagebuch-Notizen nur mit Häkchen. Wortwahl wie in der App („nach“, nie „durch“) – ein Vitest
+  prüft `reports`, `profile` und `card`.
+- Notfallausweis: nie still kürzen – auf der Karte nur ganze Einträge, sonst „+N → Beiblatt / see sheet“, plus
+  Überlauf-Prüfung im DOM; das Beiblatt hat alles. Überschriften über `i18n.getFixedT('de'/'en')`. Druckauftrag des
+  Berichts in `localStorage` (`mcas.report.job`, nie in der URL), beim Abmelden löschen.
 
 ## Reaktionen (Basis der Analyse)
 
@@ -190,7 +203,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Analyse-Ergebnisse sind gecacht (Schlüssel: Parameter + höchste `rev` + Epoche, 10 min); Tests rufen Engines direkt.
 - Kotlin-DTO-Felder mit Default werden im TS-Typ optional (`reasons?: string[]`) – im Web `?? []` nutzen.
 - Backtick-Testnamen in Kotlin dürfen kein `:` enthalten (JVM).
-- i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`nav.challenges`, `soon.challenges`) – bei Skript-Änderungen
+- i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`profile.severe`, `card.severe`) – bei Skript-Änderungen
   den Bereich mitprüfen; `t()` ist untypisiert, ein gelöschter Schlüssel fällt erst in der Oberfläche auf.
 - Seiten mit ECharts lazy laden (`lazyRouteComponent`), sonst landet ECharts im Haupt-Chunk.
 - Ktor kann gesetzte Header nicht entfernen: Die CSP schreibt `SecurityHeaders` erst beim Senden; eine Route ersetzt
@@ -204,6 +217,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   drosseln Hintergrund-Tabs und gesperrte Bildschirme. Ton nur per Oszillator (CSP sperrt `data:`-Audio),
   `AudioContext` im Klick erzeugen; Wake Lock gibt es nur im sicheren Kontext. Im E2E die Zeit per
   `page.clock.install` + `fastForward` vorspulen (Uhr läuft danach normal weiter – Anzeigen mit Regex prüfen).
+- Druckseiten (`/print/*`, außerhalb von `AppLayout`): eigene CSS-Klassen mit Präfix (`.mcas-paper`, `.mcas-ec-*`) –
+  `.mcas-card` ist die Karten-Klasse der ganzen App (ein Konflikt ließ alle Karten auf 85,6 mm schrumpfen). `@page`
+  je Druckseite als eigenes `<style>`; Papier immer schwarz auf weiß (Dunkelmodus egal); Diagramme mit
+  `renderer="svg"`, fester Breite, ohne Animation; `data-ready` erst nach `document.fonts.ready` + `img.decode()`.
+  Im E2E `page.pdf({ preferCSSPageSize: true })` (nur Chromium; A4 kommt als 594,96 × 841,92 pt). Mantine-`Switch`:
+  das unsichtbare Input liegt über dem Label – im E2E `getByRole('switch', { name }).check()`.
 
 ## Roadmap / Status (Details und Spezifikationen: `docs/roadmap.md`)
 
@@ -214,7 +233,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4a – Austesten & Therapiephasen (#7)
 - [x] Phase 4b – Labor, Dokumente & Fotos (#8)
 - [x] Phase 4c – Vitals & Stehtest (#9)
-- [ ] **Nächster Schritt: Phase 4d – Arztbericht & Notfallausweis** (Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [x] Phase 4d – Arztbericht & Notfallausweis (#10)
+- [ ] **Nächster Schritt (Vorschlag): Phase 3 – mobiler Client** (native App oder PWA? offene Fragen in `docs/roadmap.md`)
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
-- [ ] Phase 3 – mobiler Client: App wird voraussichtlich neu als Client geschrieben, Sync der alten App pausiert
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

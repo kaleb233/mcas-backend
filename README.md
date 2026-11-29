@@ -6,7 +6,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–2 und 4a–4c)
+## Was es heute kann (Phase 0–2 und 4a–4d)
 
 - **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen, Reaktionen und Vitals – auch per Tastatur (`1`–`8`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
@@ -16,6 +16,8 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Therapiephasen** – Medikamente mit Start, Ende, Dosis, Einnahmen pro Tag und Anlaufzeit, Vorschläge aus der Einnahme-Historie, Einnahmetreue pro Woche und Tag, Vorher/Nachher von Reaktionen und Symptomlast je Änderung mit ehrlichem Unsicherheitsbereich und Hinweisen (Regression zur Mitte, andere Änderungen, geringe Aussagekraft); die Phasen geben der Analyse ihre Vergleichsblöcke
 - **Labor & Dokumente** – Laborwerte genau wie im Befund (Wert, „< 1,0“ oder „negativ“, Einheit, Referenz) mit Katalog MCAS-typischer Tests (Tryptase, Histamin, N-Methylhistamin, 11β-PGF2α, PGD2, LTE4, DAO, IgE, CRP, Blutbild …), ganzer Befund in einem Rutsch, Verlauf je Test mit Referenzband; **Tryptase-20 %+2-Regel** mit sichtbarer Formel, nächstem symptomfreien Basiswert, Abnahmezeitpunkt zur Reaktion und ehrlichen Hinweisen (Rechenhilfe, keine Diagnose). Arztbriefe als PDF und Fotos von Hautreaktionen per Ziehen und Ablegen, Galerie mit Vorschaubildern, verknüpft mit Tag, Reaktion oder Austest; Fotos werden nie automatisch ausgewertet
 - **Vitals & Stehtest** – Puls, Blutdruck und SpO2 nach Körperlage, Ruhewerte je Tag (ohne Messungen während einer Reaktion) als Verlauf, in Trends, Tabelle und Zusammenhängen (z. B. „Trinkmenge am Vortag → Ruhepuls“). **Stehtest** (NASA-Lean oder Schellong) geführt mit Sicherheits-Checkliste, Countdown, Ton je Minute, Messplan für Pulsoximeter und Blutdruckgerät, Beschwerden je Minute und jederzeit „Abbrechen & hinlegen“ – oder aus der Praxis nachgetragen. Auswertung als Puls- und Blutdruck-Befund mit Zahlen und Konsens-Regel („entspricht dem Puls-Kriterium“, nie eine Diagnose), Rahmenbedingungen aus dem Tagebuch
+- **Arztbericht** – für einen Zeitraum (1/3/6/12 Monate oder frei) ein druckfertiger A4-Bericht zum Ausdrucken oder „Als PDF speichern“: Profil-Kopf, eigene Anliegen für den Termin, Kennzahlen mit Wochen-Diagramm und Ruhewerten, Symptome nach Organsystem, Reaktionen mit Grad, Akut-Medikation und Tryptase-Regel, Medikamente und Therapiephasen mit Einnahmetreue, Laborwerte, Auslöser-Hinweise („verdächtig“, nachrangig „beobachten“) mit Austest-Ergebnissen, Lebensmittel nach eigener Einstufung, Stehtests und ausgewählte Fotos – Abschnitte per Häkchen, in derselben vorsichtigen Wortwahl wie die App
+- **Notfallausweis** – Profil mit Diagnosen (gesichert oder Verdacht), Notfallmedikation und Dosis laut ärztlichem Plan, Notfallplan, Unverträglichkeiten inklusive Hilfsstoffen, Hinweisen für Narkose und Kontrastmittel, Kontakten und Ärztinnen/Ärzten – alles selbst eingetragen, die App schlägt weder Diagnosen noch Dosen vor. Gedruckt als Scheckkarte (85,6 × 54 mm, vorne/hinten zum Falten) plus A6-Beiblatt mit allem, Überschriften Deutsch/Englisch; selbst erstellt, keine ärztliche Bescheinigung
 - **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktiver Austest, aktuelle Hinweise der Analyse, letzte Reaktionen
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
 - **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin, Ruhepuls und Blutdruck – mit 7-Tage-Mittel, Therapiewechseln und Austests
@@ -25,7 +27,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Client dieses Servers, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: neue App als Client dieses Servers, KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal) – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
@@ -38,12 +40,14 @@ Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Cli
 | ![Labor](docs/screenshots/labs.png) | ![Dokumente und Fotos](docs/screenshots/files.png) |
 | **Vitals** | **Stehtest** |
 | ![Vitals](docs/screenshots/vitals.png) | ![Stehtest](docs/screenshots/stand-test.png) |
+| **Arztbericht** | **Notfallausweis** |
+| ![Arztbericht](docs/screenshots/report.png) | ![Notfallausweis](docs/screenshots/emergency-card.png) |
 | **Tabelle** | **Trends** |
 | ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
 ## Wichtiger Hinweis
 
-MCAS Tracker ist ein privates Tagebuch- und Auswertungswerkzeug, **kein Medizinprodukt**. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Die Analyse zeigt Hinweise und Zusammenhänge in den eigenen Daten, keine Beweise – Austests und Therapieänderungen bitte nur in Absprache mit deiner Ärztin oder deinem Arzt, nach schweren Reaktionen nur unter ärztlicher Aufsicht. Den Stehtest nur mit einer zweiten Person und einer Liege direkt daneben machen, nach früheren Ohnmachten oder bei Herzerkrankungen nur nach ärztlicher Rücksprache. Bei Anzeichen einer Anaphylaxie sofort den Notruf **112** wählen.
+MCAS Tracker ist ein privates Tagebuch- und Auswertungswerkzeug, **kein Medizinprodukt**. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Die Analyse zeigt Hinweise und Zusammenhänge in den eigenen Daten, keine Beweise – Austests und Therapieänderungen bitte nur in Absprache mit deiner Ärztin oder deinem Arzt, nach schweren Reaktionen nur unter ärztlicher Aufsicht. Den Stehtest nur mit einer zweiten Person und einer Liege direkt daneben machen, nach früheren Ohnmachten oder bei Herzerkrankungen nur nach ärztlicher Rücksprache. Arztbericht und Notfallausweis sind selbst erstellt und keine ärztliche Bescheinigung; Notfallmedikation und Dosis gehören aus dem ärztlichen Notfallplan übernommen. Bei Anzeichen einer Anaphylaxie sofort den Notruf **112** wählen.
 
 ## Installation
 
@@ -153,7 +157,7 @@ Weitere Dokumentation:
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund
-- [ ] **Phase 4d** – Arztbericht & Notfallausweis (mit KI-Stufe 3)
+- [x] **Phase 4d** – Arztbericht & Notfallausweis: druckfertiger Bericht für einen Zeitraum, Scheckkarte plus Beiblatt aus dem selbst eingetragenen Profil
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
 
 ## Lizenz

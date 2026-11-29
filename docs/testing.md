@@ -31,6 +31,8 @@ In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --no
 | `AttachmentsTest` | Typ am Inhalt erkannt, Name/Größe/Hash vom Server; SVG, HTML, ZIP, Text abgelehnt ohne Rückstände; 25-MB-Limit; gleicher Inhalt eine Datei, erst das Löschen des letzten Anhangs entfernt sie; EXIF-Aufnahmezeit und Drehung (Vorschau hochkant); Transparenz auf Weiß; riesige und manipulierte PNGs ohne Dekodieren; nach Absturz kein zweiter Versuch; Verknüpfungen geprüft und beim Löschen gelöst; fehlende Datei gemeldet; manipulierter Hash bleibt in der Ablage; Aufräumen behält Dateien aus Backups; Gesamtexport mit Dateien; Header je Typ (Content-Type, CSP, `filename*`, ETag/304) |
 | `VitalsTest` | Einzelmessungen: Bereiche, Blutdruck nur als Paar, mindestens ein Wert, `baseRev`; Ruhewerte als Median je Lage ohne Messungen während Episode und Symptom ohne Dauer (1 h); Hauptlage mit Gleichstand → sitzend; Tage nur mit Vitals in Übersicht, Tagesdetail und Zeitleiste; Stehtest-Beschwerden sind keine Reaktionen; Cache: Messungen ändern nur die Version der Zusammenhänge, Stehtests keine; Ruhepuls als Ergebnis-Reihe („Trinkmenge am Vortag → Ruhepuls“ robust), zu seltene Reihen fallen nach dem Trend-Abzug weg; HTTP |
 | `StandTestTest` | Auswertung tabellengetrieben: Basis aus zwei/einem/keinem Wert, instabil, kurze Ruhe, hoher Ruhe-Blutdruck; Puls-Befund (zwei Messungen, genau 30 zählt, 29,5 nicht, nur eine, bis Minute 9, abgebrochen nie „nicht erfüllt“, Minute 0 und > 10 zählen nicht); Blutdruck-Befund (Minute 3, Minute 1 bestätigt/unbestätigt, ohne Folgemessung, verzögert, nur bis/nur nach Minute 3, ohne Basis); alle 25 Kombinationen des Gesamtergebnisses; Gründe für „mit Ärztin/Arzt besprechen“; Validierung des Dokuments; Rahmenbedingungen aus dem Tagebuch inkl. Therapiephasen; Vorabprüfung 24 h/72 h; HTTP |
+| `ProfileTest` | genau ein Profil mit fester ID: Anlegen mit `baseRev = 0`, zweites Anlegen und veraltete `rev` → 409 `stale`; Validierung (Längen, Listen-Grenzen, Daten nicht in der Zukunft, Blutgruppe, Status und Arten); ein später gelöschtes Medikament blockiert das Speichern nicht, der gespeicherte Name bleibt; Profil im Gesamtexport, Analyse-Datenstand unverändert; HTTP |
+| `ReportTest` | Fixture plus synthetischer Tag 10.11.2026 (Grad-3-Episode mit Tomate als Verdacht, Bei-Bedarf- und Notfall-Medikament im Fenster, Dauermedikation und Einnahme 2 h 15 min nach dem Ende außerhalb, kritische Reaktion ohne Episode, Tryptase-Basis und Akutwert, Foto und PDF, Therapiephase, abgeschlossener Austest, Stehtest, Messungen): Bericht schreibt nie (`change_log` unverändert); Kennzahlen, Wochen ab Montag, Ruhewerte (Median sitzend); Symptome je Organsystem, Tags ohne Zuordnung unter „sonstige“; nur Episode und kritische Reaktion; Akut-Medikation mit Fenstergrenzen; Einnahmen auch ohne Phase, Bei-Bedarf je 30 Tage, Einnahmetreue im Zeitraum, laufende Phasen; Tryptase-Regel; Tomate und Käse „verdächtig“, „beobachten“ genau wie auf der Analyse-Seite; Austeste nur mit dem Urteil des Menschen; Lebensmittel nach Einstufung; nur Fotos (JPEG/PNG); Zeitraum-Prüfung und Standard (90 Tage), ohne Tagebuch keine Auslöser-Hinweise; Foto-Filter von `/api/attachments` |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
@@ -108,14 +110,20 @@ zusammen in etwa 13 Sekunden.
 
 ## Web
 
-- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`):
+- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`,
+  `reports.test.ts`, `profile.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
   Markierung wie auf dem Server, Formel der Tryptase-Regel; Vorschau-Strategie je Dateityp, Upload-Pfad, Fehler eines
   Proxys (413) als `file_too_large`; Vitals-Formatierung, Hauptlage, Messplan, Uhr des geführten Tests (Sprünge nach
   Bildschirmsperre, ein Ton, kein Ton beim Phasenwechsel), Entwurf (Version, kaputte Daten, werfender Speicher,
-  Fortsetzen nur in der Zeit), Wake Lock nur im sicheren Kontext. Deutsche Prozentangaben enthalten ein geschütztes
+  Fortsetzen nur in der Zeit), Wake Lock nur im sicheren Kontext; Zeitraum-Voreinstellungen, Druckauftrag (unbekannte
+  Abschnitte, kaputte Daten, werfender Speicher), ganze Einträge mit „+N“; Profil bereinigen, ungespeicherte
+  Änderungen, Reihenfolge der Unverträglichkeiten (schwere Arzneimittel/Hilfsstoffe zuerst, Lebensmittel zuletzt, auf
+  der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; **Wortwahl-Test** über die Texte von
+  Bericht, Profil und Ausweis (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
+  Entsprechungen). Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
 - **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
   1. Setup, Fixture-Import, Tagebuch (Trinken, Energie, Symptom, Reaktion mit Grad 3)
@@ -135,7 +143,14 @@ zusammen in etwa 13 Sekunden.
      Zahlen; geführter Test mit `clock.fastForward` durch die Minuten, Neuladen mitten im Liegen → „Fortsetzen“,
      aufstehen, speichern → „nicht erfüllt … schließt POTS nicht aus“; Liste, Vitals-Seite, Trends, Tabelle. Ton und
      Wake Lock werden nicht geprüft.
-  8. Fünfter Test: Session übersteht ein Neuladen
+  8. Fünfter Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
+     Verdacht, Notfall-Medikament aus dem Katalog ohne Dosis, Plan, schwere Unverträglichkeit, Kontakt) →
+     Ausweis-Druckseite: Texte zweisprachig, Kartenbox 85,6 × 54 mm (≈ 323,5 × 204,1 px), `page.pdf` mit
+     `preferCSSPageSize` = genau eine A4-Seite; Arztbericht mit „1 Monat“, einem Foto und einem Anliegen →
+     Druckseite (wartet auf `data-ready`) mit Verdachtsdiagnose, Grad-3-Reaktion, Tomate „verdächtig“, Tryptase-Regel,
+     Stehtest und dekodiertem Foto, PDF mit mehreren A4-Seiten; im Dunkelmodus bleibt das Papier schwarz auf weiß;
+     Abmelden löscht den Druckauftrag. Mit `SCREENSHOT_DIR` landen auch beide PDFs dort.
+  9. Sechster Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.
@@ -146,7 +161,9 @@ zusammen in etwa 13 Sekunden.
 - **„Tests (server, web, e2e)“:** alle oben genannten.
 - **„Docker image“:** Container-Smoke-Test (`/healthz`, `/api/info`, SPA, Besitz von `/data`, Upload eines
   synthetischen PNG und Abruf des Vorschaubilds). Auf `main` zusätzlich Multi-Arch-Push, Tag und Release.
-- Nicht automatisch prüfbar: ob ein PDF im PDF-Betrachter des Browsers öffnet (headless Chromium lädt es herunter).
+- Nicht automatisch prüfbar: ob ein PDF im PDF-Betrachter des Browsers öffnet (headless Chromium lädt es herunter),
+  und wie Firefox, Safari oder ein echter Drucker Bericht und Karte ausgeben (`page.pdf` gibt es nur in Chromium);
+  das Kartenmaß auf Papier prüft man mit der 50-mm-Linie.
 
 ## Regeln
 
