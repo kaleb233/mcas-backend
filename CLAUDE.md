@@ -15,7 +15,7 @@ Die App `kaleb233/mcas-app` bleibt privat (Signier-Keystore im Repo).
 | `docs/roadmap.md` | Produktplan, Nutzer-Entscheidungen, Stand, **Spezifikation des nächsten Schritts**, bekannte Grenzen |
 | `docs/architecture.md` | Aufbau Server/Web, Datenfluss, Schreibpfad, Analyse-Pipeline, Auslieferung |
 | `docs/adr/` | Grundsatzentscheidungen mit Begründung (neue Entscheidung = neue ADR-Datei) |
-| `docs/analysis.md` | verbindliche Methodik der Analyse, Labor-Einheiten und Tryptase-Regel |
+| `docs/analysis.md` | verbindliche Methodik der Analyse, Labor-Einheiten und Tryptase-Regel, Ruhewerte und Stehtest |
 | `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
@@ -57,14 +57,16 @@ server/src/main/kotlin/com/mcas/server/
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
 │                         Regimens + TherapyChanges (Medikamentenänderungen), Therapy + BeforeAfter (Adhärenz, Vorher/Nachher),
 │                         ChallengeEvaluator + Safety (Austest-Auswertung, „nur nach ärztlicher Rücksprache“),
-│                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel)
+│                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel),
+│                         RestingVitals (Ruhewerte je Tag/Lage, Hauptlage) + StandTestEvaluator (Puls-/Blutdruck-Befund)
 ├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (heute für den Import; Basis für künftige Clients)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
 ├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
 │                         EntryService (CRUD, Kataloge, PATCH, prepare-Hook), ScheduleService (Therapiephasen),
 │                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
 │                         LabService (Labortests, Werte, Befund als Batch, Bericht),
-│                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen)
+│                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen),
+│                         VitalService (Messungen, Bericht), StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung)
 ├── files/                FileStore (content-adressiert, Staging, Hash-Prüfung), FileTypes (Erkennung am Inhalt),
 │                         Exif (JPEG-Kopf), Thumbnails (ImageIO, abgesichert)
 ├── auth/AuthService      Setup/Login/Sessions/Rate-Limit
@@ -72,7 +74,7 @@ server/src/main/kotlin/com/mcas/server/
 ├── web/                  Plugins (Security-Header, CSRF, authenticated{}), Routes (/api), WebRoutes (SPA)
 └── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts
 server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql,
-                                     V4__labs_attachments.sql
+                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -84,9 +86,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
   V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
-  `attachments`.
+  `attachments`; V5 `vital_entries`, `stand_tests`.
   Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
-  geordnete Dokumente (`food_challenges.steps`) sind `ColType.JSON` (ein Feld, Reihenfolge zählt).
+  geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`) sind `ColType.JSON` (ein Feld, Reihenfolge zählt).
 - `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
   `Tables.app`** – sonst tombstonet ein Ersetzen-Import die Server-Tabellen. Gesamtexport/Backup nutzen `Tables.all`.
 - Symptom-Seeds: ID = UUIDv5(Namespace `4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f`, `"symptom:<seedKey>"`), `name = null` →
@@ -112,8 +114,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`GET …/evaluation`) schreibt nie; geänderte Mahlzeit-Links müssen lebend sein und das Lebensmittel enthalten.
 - Therapiephasen: keine Überlappung je Medikament (409 `schedule_overlap`), Dosiswechsel über `POST …/change` (atomar).
   Lebensmittel/Medikamente mit Austest bzw. Phase sind „in use“ und kommen nach Handy-Löschung archiviert zurück.
-- Austest-, Labor- und Datei-Writes zählen nicht zur Analyse-Cache-Version (`change_log` ohne `food_challenges`,
-  `lab_tests`, `lab_results`, `attachments`); Phasen schon (Blockgrenzen).
+- Austest-, Labor-, Datei- und Stehtest-Writes zählen nicht zur Analyse-Cache-Version (`AnalysisService.IGNORED_TABLES`);
+  `vital_entries` zählt nur für die Zusammenhänge (`version(withVitals = true)`); Phasen schon (Blockgrenzen).
 - Laborwerte ([ADR 0013](docs/adr/0013-labs-files.md)): Wert, Vergleichszeichen, Text, Einheit und Referenz **genau wie
   im Befund**; umgerechnet wird nur in `LabUnits` für Diagramm und Tryptase-Regel (Zehnerpotenzen, nie molar). Ein Befund
   → viele Werte über `lab_results.attachmentId`. Tryptase-Regel: akut ≥ 1,2 × Basis + 2 ng/ml, Basis = nächster
@@ -123,6 +125,14 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Upload in einem Schritt; Löschen: Tombstone committen, dann im zweiten `db.write` die Datei entfernen, wenn kein
   lebender Anhang sie noch nutzt. Backups enthalten nur die DB (Entscheidung des Nutzers); „Aufräumen“ nur von Hand
   und nie für Dateien, die ein aufbewahrtes Backup kennt. `/data/cache` (Vorschaubilder) ist abgeleitet.
+- Vitals ([ADR 0014](docs/adr/0014-vitals-stand-test.md)): Ruhewerte = Median je Tag und Lage ohne Messungen während
+  einer Reaktion (Symptom ohne Dauer 1 h), abgeleitet, nie gespeichert; Trends/Tabelle/Zusammenhänge nutzen die
+  Hauptlage (meiste Tage, Gleichstand sitzend). Vitals nie in Auslöser-/Tage-Analyse oder „beobachtete Tage“.
+- Stehtest: Werte als JSON-Dokument (nie `vital_entries`); Beschwerden nur als feste Codes
+  (`StandTestEvaluator.SYMPTOMS`), **nie** als Symptom-Einträge (wären sonst Reaktionen). Zwei Befunde: Puls ≥ 30 in
+  ≥ 2 Messungen der Stehminuten 1–10; Blutdruck-Abfall ≥ 20/10. „Entspricht dem Puls-Kriterium“ nur mit gemessenem
+  Blutdruck ohne Abfall; abgebrochene/kurze Tests nie „nicht erfüllt“; Minute 0 zählt nicht. Wortwahl nie
+  „positiv/negativ/normal/unauffällig“, kein POTS-Badge; Sicherheits-Checkliste nur im Browser (Bestätigung, keine Sperre).
 
 ## Reaktionen (Basis der Analyse)
 
@@ -190,6 +200,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `-XX:+ExitOnOutOfMemoryError` beendet sonst bei einem präparierten Bild den Server.
 - E2E-Dateien werden ohne Node-Typen geprüft: `Buffer` über `globalThis` holen (siehe `smoke.spec.ts`). Headless
   Chromium lädt PDFs herunter statt sie anzuzeigen; HEAD-Anfragen beantwortet der Server nicht (für Header-Checks GET).
+- Geführter Stehtest: Zeit immer aus `Date.now()`-Differenzen (`lib/vitals.clockAt`), nie Ticks zählen – Browser
+  drosseln Hintergrund-Tabs und gesperrte Bildschirme. Ton nur per Oszillator (CSP sperrt `data:`-Audio),
+  `AudioContext` im Klick erzeugen; Wake Lock gibt es nur im sicheren Kontext. Im E2E die Zeit per
+  `page.clock.install` + `fastForward` vorspulen (Uhr läuft danach normal weiter – Anzeigen mit Regex prüfen).
 
 ## Roadmap / Status (Details und Spezifikationen: `docs/roadmap.md`)
 
@@ -199,8 +213,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Checkpoint: Homelab-Deploy und echte Daten importiert (28.11.2026) – läuft, kein offenes Feedback
 - [x] Phase 4a – Austesten & Therapiephasen (#7)
 - [x] Phase 4b – Labor, Dokumente & Fotos (#8)
-- [ ] **Nächster Schritt: Phase 4c – Vitals/POTS** (Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [x] Phase 4c – Vitals & Stehtest (#9)
+- [ ] **Nächster Schritt: Phase 4d – Arztbericht & Notfallausweis** (Spezifikation und offene Fragen in `docs/roadmap.md`)
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 3 – mobiler Client: App wird voraussichtlich neu als Client geschrieben, Sync der alten App pausiert
-- [ ] Phase 4d – Arztbericht & Notfallausweis
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

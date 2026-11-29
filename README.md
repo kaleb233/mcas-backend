@@ -6,25 +6,26 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–2, 4a und 4b)
+## Was es heute kann (Phase 0–2 und 4a–4c)
 
-- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen und Reaktionen – auch per Tastatur (`1`–`7`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
+- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen, Reaktionen und Vitals – auch per Tastatur (`1`–`8`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
 - **Reaktionen** – Schübe mit Beginn/Ende und Grad 1–4, **Vorgeschichte** der 24/48/72 Stunden davor (Mahlzeiten mit Histamin-/Liberator-/Reste-Markierung, Tags, Medikamente, Schlaf) mit Verdachts-Auslösern per Klick und ab Grad 3 die **Notfall-Labor-Checkliste** (Tryptase-Zeitfenster, Basiswert, Urin)
 - **Analyse** – welche Lebensmittel, Eigenschaften (histaminreich, Liberator, DAO-Hemmer), Zubereitungen und Tags gehen Reaktionen häufiger voraus als vergleichbare Mahlzeiten zur selben Tageszeit? Mit Rohzahlen („23 von 25, erwartet 5“), Unsicherheitsbereich, Latenzprofil (0–2 h bis 72 h), Warnung bei gemeinsam gegessenen Kandidaten und einem Zufallstest, der Fehlalarme auf etwa 5 % begrenzt. Dazu gute vs. schlechte Tage (Stress, Schlaf, wenig getrunken …) und Zusammenhänge zwischen Tageswerten. Nach schweren Reaktionen heißt es „mit Arzt besprechen“ statt „austesten“ – Methode in [docs/analysis.md](docs/analysis.md)
 - **Austesten** – vom Verdacht zur Gewissheit: Assistent für strukturierte Austests (Kandidaten der Analyse oder jedes Lebensmittel, Vorlagen mit frei änderbaren Stufen), prüft Vorbedingungen (stabile Tage, Medikamentenwechsel, Karenz), schlägt je Stufe aus Symptomen und Reaktionen ein Ergebnis vor, zeigt Störfaktoren und wie oft zur gleichen Uhrzeit ohnehin eine Reaktion beginnt, empfiehlt den Abbruch ab einer Reaktion und macht einen Urteilsvorschlag. Urteil und Verträglichkeits-Status setzt immer der Mensch; nach schweren Reaktionen nur mit ausdrücklicher Bestätigung „mit Arzt besprochen, unter Aufsicht“ – samt Notruf-Hinweis
 - **Therapiephasen** – Medikamente mit Start, Ende, Dosis, Einnahmen pro Tag und Anlaufzeit, Vorschläge aus der Einnahme-Historie, Einnahmetreue pro Woche und Tag, Vorher/Nachher von Reaktionen und Symptomlast je Änderung mit ehrlichem Unsicherheitsbereich und Hinweisen (Regression zur Mitte, andere Änderungen, geringe Aussagekraft); die Phasen geben der Analyse ihre Vergleichsblöcke
 - **Labor & Dokumente** – Laborwerte genau wie im Befund (Wert, „< 1,0“ oder „negativ“, Einheit, Referenz) mit Katalog MCAS-typischer Tests (Tryptase, Histamin, N-Methylhistamin, 11β-PGF2α, PGD2, LTE4, DAO, IgE, CRP, Blutbild …), ganzer Befund in einem Rutsch, Verlauf je Test mit Referenzband; **Tryptase-20 %+2-Regel** mit sichtbarer Formel, nächstem symptomfreien Basiswert, Abnahmezeitpunkt zur Reaktion und ehrlichen Hinweisen (Rechenhilfe, keine Diagnose). Arztbriefe als PDF und Fotos von Hautreaktionen per Ziehen und Ablegen, Galerie mit Vorschaubildern, verknüpft mit Tag, Reaktion oder Austest; Fotos werden nie automatisch ausgewertet
+- **Vitals & Stehtest** – Puls, Blutdruck und SpO2 nach Körperlage, Ruhewerte je Tag (ohne Messungen während einer Reaktion) als Verlauf, in Trends, Tabelle und Zusammenhängen (z. B. „Trinkmenge am Vortag → Ruhepuls“). **Stehtest** (NASA-Lean oder Schellong) geführt mit Sicherheits-Checkliste, Countdown, Ton je Minute, Messplan für Pulsoximeter und Blutdruckgerät, Beschwerden je Minute und jederzeit „Abbrechen & hinlegen“ – oder aus der Praxis nachgetragen. Auswertung als Puls- und Blutdruck-Befund mit Zahlen und Konsens-Regel („entspricht dem Puls-Kriterium“, nie eine Diagnose), Rahmenbedingungen aus dem Tagebuch
 - **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktiver Austest, aktuelle Hinweise der Analyse, letzte Reaktionen
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
-- **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel, Therapiewechseln und Austests
+- **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin, Ruhepuls und Blutdruck – mit 7-Tage-Mittel, Therapiewechseln und Austests
 - **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam, letzter Austest; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern + Fotos und Dokumente)
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Client dieses Servers, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Client dieses Servers, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
@@ -35,12 +36,14 @@ Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Cli
 | ![Austesten](docs/screenshots/challenge.png) | ![Therapiephasen](docs/screenshots/therapy.png) |
 | **Labor & Tryptase-Regel** | **Dokumente & Fotos** |
 | ![Labor](docs/screenshots/labs.png) | ![Dokumente und Fotos](docs/screenshots/files.png) |
+| **Vitals** | **Stehtest** |
+| ![Vitals](docs/screenshots/vitals.png) | ![Stehtest](docs/screenshots/stand-test.png) |
 | **Tabelle** | **Trends** |
 | ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
 ## Wichtiger Hinweis
 
-MCAS Tracker ist ein privates Tagebuch- und Auswertungswerkzeug, **kein Medizinprodukt**. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Die Analyse zeigt Hinweise und Zusammenhänge in den eigenen Daten, keine Beweise – Austests und Therapieänderungen bitte nur in Absprache mit deiner Ärztin oder deinem Arzt, nach schweren Reaktionen nur unter ärztlicher Aufsicht. Bei Anzeichen einer Anaphylaxie sofort den Notruf **112** wählen.
+MCAS Tracker ist ein privates Tagebuch- und Auswertungswerkzeug, **kein Medizinprodukt**. Es stellt keine Diagnosen und ersetzt keine ärztliche Beratung. Die Analyse zeigt Hinweise und Zusammenhänge in den eigenen Daten, keine Beweise – Austests und Therapieänderungen bitte nur in Absprache mit deiner Ärztin oder deinem Arzt, nach schweren Reaktionen nur unter ärztlicher Aufsicht. Den Stehtest nur mit einer zweiten Person und einer Liege direkt daneben machen, nach früheren Ohnmachten oder bei Herzerkrankungen nur nach ärztlicher Rücksprache. Bei Anzeichen einer Anaphylaxie sofort den Notruf **112** wählen.
 
 ## Installation
 
@@ -130,7 +133,7 @@ Weitere Dokumentation:
 | [docs/roadmap.md](docs/roadmap.md) | Produktplan, Stand, nächste Schritte, bekannte Grenzen |
 | [docs/architecture.md](docs/architecture.md) | Aufbau von Server und Web-App |
 | [docs/adr/](docs/adr/README.md) | Grundsatzentscheidungen mit Begründung |
-| [docs/analysis.md](docs/analysis.md) | Methodik der Auslöser-Analyse, Labor-Einheiten und Tryptase-Regel |
+| [docs/analysis.md](docs/analysis.md) | Methodik der Auslöser-Analyse, Labor-Einheiten und Tryptase-Regel, Ruhewerte und Stehtest |
 | [docs/ai.md](docs/ai.md) | Konzept der optionalen KI-Auswertung |
 | [docs/testing.md](docs/testing.md) | Tests und synthetische Testdaten |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Mitwirken |
@@ -149,7 +152,8 @@ Weitere Dokumentation:
 - [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App), später mit Erfassen per Sprache und Foto
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
-- [ ] **Phase 4c–4d** – Vitals/Stehtest, Arztbericht & Notfallausweis (mit KI-Stufe 3)
+- [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund
+- [ ] **Phase 4d** – Arztbericht & Notfallausweis (mit KI-Stufe 3)
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
 
 ## Lizenz

@@ -29,6 +29,8 @@ In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --no
 | `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
 | `LabsTest` | Labor-Seeds (feste IDs, lokalisiert, nach Tombstone nicht neu, nach Wiederherstellen ergänzt); Validierung, Befund atomar, Katalog-Löschschutz; Einheiten tabellengetrieben (Schreibweisen, exakte Faktoren, `G/l` ≠ `g/l`, µg/mmol ≠ µg/g, nie über Arten); Reihen und Referenz-Markierung; Tryptase-Regel (Basis 5 → Schwelle 8,0, akut 8,0 erfüllt, 7,9 nicht; Grenzwerte als Intervalle; nächste saubere Basis, „abhängig vom Basiswert“; Zeitbänder und Hinweise; Basis 20 h nach Reaktionsende markiert); Reaktion löschen löst Verknüpfungen; Labor-Writes ändern den Analyse-Datenstand nicht; HTTP |
 | `AttachmentsTest` | Typ am Inhalt erkannt, Name/Größe/Hash vom Server; SVG, HTML, ZIP, Text abgelehnt ohne Rückstände; 25-MB-Limit; gleicher Inhalt eine Datei, erst das Löschen des letzten Anhangs entfernt sie; EXIF-Aufnahmezeit und Drehung (Vorschau hochkant); Transparenz auf Weiß; riesige und manipulierte PNGs ohne Dekodieren; nach Absturz kein zweiter Versuch; Verknüpfungen geprüft und beim Löschen gelöst; fehlende Datei gemeldet; manipulierter Hash bleibt in der Ablage; Aufräumen behält Dateien aus Backups; Gesamtexport mit Dateien; Header je Typ (Content-Type, CSP, `filename*`, ETag/304) |
+| `VitalsTest` | Einzelmessungen: Bereiche, Blutdruck nur als Paar, mindestens ein Wert, `baseRev`; Ruhewerte als Median je Lage ohne Messungen während Episode und Symptom ohne Dauer (1 h); Hauptlage mit Gleichstand → sitzend; Tage nur mit Vitals in Übersicht, Tagesdetail und Zeitleiste; Stehtest-Beschwerden sind keine Reaktionen; Cache: Messungen ändern nur die Version der Zusammenhänge, Stehtests keine; Ruhepuls als Ergebnis-Reihe („Trinkmenge am Vortag → Ruhepuls“ robust), zu seltene Reihen fallen nach dem Trend-Abzug weg; HTTP |
+| `StandTestTest` | Auswertung tabellengetrieben: Basis aus zwei/einem/keinem Wert, instabil, kurze Ruhe, hoher Ruhe-Blutdruck; Puls-Befund (zwei Messungen, genau 30 zählt, 29,5 nicht, nur eine, bis Minute 9, abgebrochen nie „nicht erfüllt“, Minute 0 und > 10 zählen nicht); Blutdruck-Befund (Minute 3, Minute 1 bestätigt/unbestätigt, ohne Folgemessung, verzögert, nur bis/nur nach Minute 3, ohne Basis); alle 25 Kombinationen des Gesamtergebnisses; Gründe für „mit Ärztin/Arzt besprechen“; Validierung des Dokuments; Rahmenbedingungen aus dem Tagebuch inkl. Therapiephasen; Vorabprüfung 24 h/72 h; HTTP |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
@@ -106,12 +108,14 @@ zusammen in etwa 13 Sekunden.
 
 ## Web
 
-- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`):
+- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
   Markierung wie auf dem Server, Formel der Tryptase-Regel; Vorschau-Strategie je Dateityp, Upload-Pfad, Fehler eines
-  Proxys (413) als `file_too_large`. Deutsche Prozentangaben enthalten ein geschütztes
+  Proxys (413) als `file_too_large`; Vitals-Formatierung, Hauptlage, Messplan, Uhr des geführten Tests (Sprünge nach
+  Bildschirmsperre, ein Ton, kein Ton beim Phasenwechsel), Entwurf (Version, kaputte Daten, werfender Speicher,
+  Fortsetzen nur in der Zeit), Wake Lock nur im sicheren Kontext. Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
 - **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
   1. Setup, Fixture-Import, Tagebuch (Trinken, Energie, Symptom, Reaktion mit Grad 3)
@@ -126,7 +130,12 @@ zusammen in etwa 13 Sekunden.
   6. Dritter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
      nach Beginn), synthetische Fotos (im Browser gemalt) und ein Mini-PDF hochladen, benennen, verknüpfen, ansehen,
      löschen; Tagebuch, Austest, Katalog und Speicher-Karte zeigen die neuen Daten
-  7. Vierter Test: Session übersteht ein Neuladen
+  7. Vierter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
+     Stehtest nachtragen (zwei Stehwerte ≥ 30 über dem Ruhewert, kein Abfall) → „entspricht dem Puls-Kriterium“ mit
+     Zahlen; geführter Test mit `clock.fastForward` durch die Minuten, Neuladen mitten im Liegen → „Fortsetzen“,
+     aufstehen, speichern → „nicht erfüllt … schließt POTS nicht aus“; Liste, Vitals-Seite, Trends, Tabelle. Ton und
+     Wake Lock werden nicht geprüft.
+  8. Fünfter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.

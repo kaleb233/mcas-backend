@@ -38,6 +38,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Dateien & Backups | Backups bleiben Datenbank-Kopien; Dateien ungeschützt (Löschen entfernt sie sofort), Schutz über das Sichern von `/data` | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
 | Dateigröße | 25 MB je Datei (`MCAS_MAX_FILE_MB`) | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
 | Vorschaubilder | serverseitig (ImageIO), abgeleitete Daten ohne Backup | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
+| Stehtest-Protokolle | beide: NASA-Lean (angelehnt) und Schellong (frei stehend), gleiche Auswertung | 29.11.2026 | [ADR 0014](adr/0014-vitals-stand-test.md) |
+| Stehtest-Erfassung | geführt (Countdown, Ton, Werte je Minute) und nachtragen (gleiche Tabelle ohne Uhr) | 29.11.2026 | [ADR 0014](adr/0014-vitals-stand-test.md) |
+| Messgeräte | Pulsoximeter + Blutdruckgerät → Messplan: liegend Puls 8–10, RR 8 und 10; stehend Puls jede Minute, RR 1/3/5/10 | 29.11.2026 | [analysis.md](analysis.md#vitals-ruhewerte-und-stehtest) |
+| Vitals in der Analyse | Trends, Tabelle und Zusammenhänge; nicht in Auslöser- und Tage-Analyse | 29.11.2026 | [ADR 0014](adr/0014-vitals-stand-test.md) |
 
 ## Stand
 
@@ -52,10 +56,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Checkpoint | Homelab-Deploy und Import der echten Daten – läuft, kein offenes Feedback | ✓ 28.11.2026 |
 | 4a | Austesten & Therapiephasen | ✓ [#7](https://github.com/kaleb233/mcas-backend/pull/7) |
 | 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
-| **4c** | **Vitals/POTS** | **nächster Schritt** (Reihenfolge bestätigst du) |
+| 4c | Vitals & Stehtest (POTS) | ✓ [#9](https://github.com/kaleb233/mcas-backend/pull/9) |
+| **4d** | **Arztbericht & Notfallausweis** | **nächster Schritt** (Reihenfolge bestätigst du) |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 3 | Mobiler Client | geplant |
-| 4d | Arztbericht & Notfallausweis | geplant |
 | 5 | Ausbau | später |
 
 ## Erledigt: Phase 4a – Austesten und Therapiephasen ([#7](https://github.com/kaleb233/mcas-backend/pull/7))
@@ -98,33 +102,52 @@ Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in
 - **Ausblick:** Volltextsuche in PDFs (Phase 5), Laborwerte und ausgewählte Fotos im Arztbericht (4d), Erfassen per
   Foto in der neuen App (Phase 3).
 
-## Nächster Schritt: Phase 4c – Vitals/POTS
+## Erledigt: Phase 4c – Vitals und Stehtest ([#9](https://github.com/kaleb233/mcas-backend/pull/9))
 
-**Warum jetzt:** Puls und Blutdruck nach Körperlage gehören zur MCAS-Abklärung (POTS ist häufig mitbetroffen); der
-Arztbericht (4d) soll Stehtests enthalten.
+Begründungen in [ADR 0014](adr/0014-vitals-stand-test.md), Rechenregeln in
+[analysis.md](analysis.md#vitals-ruhewerte-und-stehtest).
 
-- **Vitals:** Puls, Blutdruck, SpO2 mit Körperlage (liegend/sitzend/stehend), Zeitpunkt und Notiz; im Tagebuch und
-  als Verlauf.
-- **Geführter Stehtest** (NASA-Lean oder Schellong): 10 min liegen, 10 min stehen, minütliche Werte mit Countdown.
-- **Auswertung:** Puls-Anstieg ≥ 30/min innerhalb von 10 min ohne orthostatische Hypotonie (Abfall ≥ 20/10 mmHg
-  innerhalb von 3 min) – als „Kriterium erfüllt“ mit Zahlen, nie als Diagnose (wie bei der Tryptase-Regel).
+- **Einzelmessungen** (Tabelle `vital_entries`, Tagebuch-Taste 8): Puls, Blutdruck und SpO2 mit Körperlage; in der
+  Zeitleiste („Puls 72 · RR 118/76 · SpO₂ 98 % (sitzend)“) und in der Vorgeschichte einer Reaktion.
+- **Ruhewerte:** Median je Tag und Lage ohne Messungen während einer Reaktion; Seite `/vitals` mit Verlauf je Lage
+  und Einzelmessungen (während Reaktion rot), Trends „Ruhepuls“ und „Blutdruck“, Tabellen-Spalten, Zusammenhänge
+  (Ruhepuls als Ergebnis, systolischer Blutdruck als Merkmal).
+- **Stehtest** (Tabelle `stand_tests`): geführt mit Sicherheits-Checkliste, Vorabprüfung, Countdown, Ton je Minute,
+  Wake Lock, Beschwerden je Minute, „Abbrechen & hinlegen“ und Entwurf, der ein Neuladen übersteht; oder nachtragen.
+  Auswertung als Puls- und Blutdruck-Befund mit Zahlen, Gesamtergebnis in fester Wortwahl („entspricht dem
+  Puls-Kriterium“, nie Diagnose), Hinweise, Rahmenbedingungen aus dem Tagebuch, Diagramme über die Minuten.
+- **Abweichungen von der Skizze:** Messwerte des Stehtests als JSON-Dokument statt `vital_entries.standTestId`;
+  Beschwerden als feste Codes statt Symptom-Einträge (sonst wären sie Reaktionen); zwei Befunde statt eines Urteils,
+  „entspricht“ nur mit gemessenem Blutdruck und erst ab zwei Messungen ≥ 30 (CMAJ 2022), abgebrochene Tests nie
+  „nicht erfüllt“; zusätzlich das Gesamtergebnis „nicht eindeutig“ und der Hinweis auf eine kurze Ruhephase;
+  Zusammenhänge zählen Reihen erst nach dem Trend-Abzug; die zwei geplanten Server-Commits sind einer, weil Migration,
+  DTOs und Lese-Sichten beide Tabellen gemeinsam betreffen.
+- **Ausblick:** Stehtests im Arztbericht (4d), Puls aus Health Connect (Phase 5), Messerinnerungen (Phase 5).
 
-### Offene Entscheidungen für die Planung
+## Nächster Schritt: Phase 4d – Arztbericht und Notfallausweis
 
-- Stehtest-Protokolle: beide (NASA-Lean an der Wand, Schellong frei stehend) oder nur eins?
-- Erfassung im Stehtest: Countdown mit minütlichen Eingabefeldern in der Web-App, oder nur Werte nachtragen?
-- Sollen Vitals (z. B. Ruhepuls) in die Auslöser-Analyse und die Tage-Analyse eingehen oder nur angezeigt werden?
-
-## Danach
-
-### Phase 4d – Arztbericht und Notfallausweis
+**Warum jetzt:** Alle Bausteine für einen Bericht sind da (Reaktionen, Therapiephasen, Austeste, Labor mit
+Tryptase-Regel, Fotos, Stehtests). Ein Bericht für Arzttermine ist der direkteste Nutzen aus den gesammelten Daten,
+der Notfallausweis der wichtigste Schutz im Alltag.
 
 - **Arztbericht** für einen Zeitraum, druckoptimiert („Als PDF speichern“): Kennzahlen und Symptomhäufigkeit nach
   Organsystem, Reaktionen mit Grad, Auslöser und Akut-Medikation, Therapiephasen und Adhärenz, Labor inklusive
   Tryptase-Regel, Auslöser-Hinweise und Austest-Ergebnisse, sichere und zu meidende Lebensmittel, Stehtests,
   ausgewählte Fotos.
 - **Notfallausweis:** Profil mit Diagnosen, Unverträglichkeiten inklusive Hilfsstoffen, Notfallmedikation und
-  Dosierung, Kontakte, behandelnde Ärztin/behandelnder Arzt, Hinweise für Narkose/Kontrastmittel; druckbare Scheckkarte.
+  Dosierung, Kontakte, behandelnde Ärztin/behandelnder Arzt, Hinweise für Narkose/Kontrastmittel; druckbare
+  Scheckkarte.
+- **Profil** als Singleton-Tabelle `profile` (Bericht-Kopf und Ausweis).
+
+### Offene Entscheidungen für die Planung
+
+- Format: druckoptimierte Seite im Browser („Als PDF speichern“) oder ein vom Server erzeugtes PDF?
+- Umfang: feste Abschnitte mit Auswahl per Häkchen oder eine Vorlage pro Anlass (Allergologie, Hausarzt, Notaufnahme)?
+- Auslöser-Hinweise im Bericht: nur „verdächtig“ mit Evidenzhinweis, auch „beobachten“, oder gar nicht?
+- Notfallausweis: nur Deutsch oder Deutsch und Englisch (Reisen)? Format Scheckkarte (gefaltet) oder A6?
+- Diagnosen und Notfallplan: frei eingetragen oder aus Listen (z. B. Notfallmedikation aus dem Medikamenten-Katalog)?
+
+## Danach
 
 ### Phase 2c – KI-Auswertung (optional)
 
@@ -154,7 +177,7 @@ Notfallausweis offline in der App.
 | `food_challenges`, `medication_schedules` | 4a ✓ | siehe oben, [ADR 0012](adr/0012-challenges-therapy-phases.md) |
 | `lab_tests` / `lab_results` | 4b ✓ | Katalog (seedKey, Art, Material, Vorbelegung der Einheit) / Wert, Vergleichszeichen oder Text, Einheit und Referenz wie im Befund, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
 | `attachments` | 4b ✓ | kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, timestamp?, episodeId?, challengeId?, comment – Inhalt in `/data/files` |
-| `vital_entries` / `stand_tests` | 4c | Puls, RR, SpO2, Lage, standTestId? / Protokoll NASA_LEAN/SCHELLONG, Start |
+| `vital_entries` / `stand_tests` | 4c ✓ | date, timestamp, position SUPINE/SITTING/STANDING, heartRate?, systolic?, diastolic?, spo2?, comment / date, startTime, protocol NASA_LEAN/SCHELLONG, mode GUIDED/MANUAL, status COMPLETED/ABORTED, abortedAtMinute?, abortReason?, readings (JSON), comment |
 | `profile` | 4d | Singleton für Notfallausweis und Bericht-Kopf |
 | `devices`, `pairing_codes`, `api_tokens` | 3 | nur Server |
 | KI-Profile | 2c | nur Server, API-Key verschlüsselt |
@@ -163,7 +186,7 @@ Notfallausweis offline in der App.
 
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
 - **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte (4d)
-- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals (4c)
+- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals ✓
 - **Einstellungen** ✓ (+ Profil 4d, KI-Profile 2c, Geräte 3)
 
 ## Bekannte Grenzen und Tech-Debt
@@ -195,6 +218,13 @@ Notfallausweis offline in der App.
   herunterladen, PDFs zeigen ein Symbol). Ob ein PDF im Browser-Betrachter öffnet, prüft die CI nicht.
 - **Tryptase-Regel** nur für den mitgelieferten Test „Tryptase“ und für Einheiten der Art Masse/Volumen; ohne
   Abnahmezeit und verknüpfte Reaktion bleibt der Zeitpunkt unbewertet.
+- **Stehtest** mit Schwellen für Erwachsene (Jugendliche nur als Hinweis); ersetzt keine Kipptisch-Untersuchung.
+  Ohne Wake Lock (HTTP) kann der Bildschirm sperren – die Uhr stimmt danach wieder, der Ton kommt aber erst beim
+  Zurückkehren (Browser drosseln Hintergrund-Tabs). Der Entwurf eines geführten Tests liegt nur im Browser, in dem er
+  lief.
+- **Ruhewerte** erkennen Messungen während einer Reaktion nur über die Zeit; ein Symptom ohne Dauer gilt 1 h. Trends,
+  Tabelle und Zusammenhänge zeigen nur die Hauptlage; wer selten misst (unter etwa 7 Messtagen in 4 Wochen), bekommt
+  keine Zusammenhänge zum Ruhepuls.
 
 ## Bewusst nicht geplant
 

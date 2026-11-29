@@ -110,11 +110,14 @@ Energie ≤ −1. Merkmale: Lebensmittel, Zubereitung und Tags am selben Tag (La
 ## Korrelationen
 
 Spearman-Korrelation zwischen Tagesreihen – Energie, Symptomlast, Reaktionen, Trinkmenge, nächtliches Aufwachen,
-Schlafbeginn, Gewicht, Urin-SG und -Menge, Anteil histaminreicher Mahlzeiten, Anteil Reste, Bedarfsmedikation –
-nach Abzug des gleitenden 28-Tage-Medians. Das Intervall nutzt die effektive Stichprobengröße
-n·(1 − rₓr_y)/(1 + rₓr_y) (Autokorrelation). Lag 0 = selber Tag (Richtung offen), Lag 1 = Merkmal am Vortag.
-„Robust“ heißt: das Intervall schließt 0 auch nach Bonferroni-Korrektur über alle Paare aus. Definitionsgemäß
-verwandte Paare (Symptomlast ↔ Reaktionen) entfallen.
+Schlafbeginn, Gewicht, Urin-SG und -Menge, Ruhepuls und systolischer Ruhe-Blutdruck, Anteil histaminreicher
+Mahlzeiten, Anteil Reste, Bedarfsmedikation – nach Abzug des gleitenden 28-Tage-Medians. Das Intervall nutzt die
+effektive Stichprobengröße n·(1 − rₓr_y)/(1 + rₓr_y) (Autokorrelation). Lag 0 = selber Tag (Richtung offen), Lag 1 =
+Merkmal am Vortag; Vortages-Paare werden für jede Ergebnis-Reihe gebildet (Energie, Symptomlast, Reaktionen,
+Ruhepuls). „Robust“ heißt: das Intervall schließt 0 auch nach Bonferroni-Korrektur über alle Paare aus.
+Definitionsgemäß verwandte Paare (Symptomlast ↔ Reaktionen) entfallen. Eine Reihe braucht **nach** dem Trend-Abzug
+mindestens 20 Werte (der Abzug braucht ≥ 7 Werte im 28-Tage-Fenster) – seltene Messungen fallen sonst als leere
+Zeilen auf. Ruhepuls und Blutdruck stammen aus der Hauptlage (siehe unten).
 
 ## Therapiephasen: Vorher/Nachher
 
@@ -233,6 +236,50 @@ Referenz“ wird je Wert in seiner eigenen Einheit bestimmt, Werte mit Vergleich
   Ärztin/Arzt“; unter der Schwelle „schließt eine Mastzellaktivierung nicht aus; milde oder lokale Reaktionen erfasst
   die Formel oft nicht“. Laborwerte sind keine Eingabe der Auslöser-Analyse.
 
+## Vitals: Ruhewerte und Stehtest
+
+Code: `analysis/RestingVitals.kt`, `analysis/StandTestEvaluator.kt`. Begründung in
+[ADR 0014](adr/0014-vitals-stand-test.md).
+
+**Ruhewerte.** Je Tag und Körperlage der Median von Puls, systolischem und diastolischem Blutdruck und SpO2 aus den
+Einzelmessungen, ohne Messungen während einer Reaktion: Episode bis zu ihrem Ende (offen 6 h), Symptom ab Schwere 2
+bis zum Ende seiner Dauer (ohne Dauer 1 h), live erfasster SYMPTOM-Tag (1 h). Stehtest-Werte gehören nie dazu.
+Trends, Tabelle und Zusammenhänge nutzen die **Hauptlage** – die Lage mit den meisten Tagen mit Ruhewert, bei
+Gleichstand sitzend, dann liegend. Vitals zählen nicht zu den „beobachteten Tagen“ und sind keine Eingabe der
+Auslöser- oder Tage-Analyse; die Null-Kalibrierung ist davon unberührt.
+
+**Stehtest** (NASA-Lean-Test: angelehnt, Fersen ~15 cm vor der Wand; Schellong: frei stehend; je 10 min liegen und
+stehen). Messplan für Pulsoximeter und Blutdruckgerät: im Liegen Puls in Minute 8–10, Blutdruck in Minute 8 und 10;
+im Stehen Puls jede Minute, Blutdruck in Minute 1, 3, 5 und 10. Ausgewertet wird, was eingetragen ist:
+
+- **Basis:** Mittel der letzten zwei Werte im Liegen, Puls und Blutdruck getrennt. Hinweise bei nur einem Wert, bei
+  mehr als 10/min Unterschied („Ruhepuls noch nicht stabil“), bei Ruhewerten vor Minute 5 und bei einem
+  Ruhe-Blutdruck ≥ 140/90 (dann ist ein Abfall ≥ 30 mmHg systolisch aussagekräftiger).
+- **Puls-Befund:** Anstieg gegen die Basis in den Stehminuten 1–10. *Erfüllt* bei ≥ 30/min in mindestens zwei
+  Messungen (Freeman 2011, HRS 2015, Vernino 2021; zwei Messungen nach Raj et al., CMAJ 2022). Genau eine →
+  *nicht eindeutig*. Keine und Werte bis mindestens Minute 9 → *nicht erfüllt*, aber nur bei vollständigen Tests;
+  abgebrochene oder kürzere Tests sind *unvollständig*. Ohne Puls im Liegen *nicht beurteilbar*. Angezeigt: „k von n
+  Messungen ≥ 30“, höchster Anstieg mit Minute, höchster Puls; über 120/min als Hinweis.
+- **Blutdruck-Befund:** Abfall = systolisch ≥ 20 oder diastolisch ≥ 10 mmHg unter der Basis (Freeman 2011, ESC 2018).
+  *Orthostatische Hypotonie* bei Abfall in Minute 3 oder in Minute 1–2, wenn die nächste Messung ihn bestätigt;
+  mindestens zwei Messungen mit Abfall nach Minute 3 → *verzögert*; ein Abfall ohne spätere Messung → *unklar*;
+  *kein Abfall* nur mit Basis, einer Messung bis Minute 3 und einer späteren; sonst *nicht beurteilbar*. Minute 0
+  (die Anfangsreaktion direkt nach dem Aufstehen) zählt für keinen Befund. Systolisch anhaltend < 90 mmHg (zwei
+  Messungen in Folge) ist ein Hinweis; der Pulsdruck steht nur als Zahl da.
+- **Gesamtergebnis:** Puls erfüllt und kein Abfall → „entspricht dem Puls-Kriterium der POTS-Konsensdefinition“;
+  Puls erfüllt, Blutdruck nicht ausreichend gemessen → „Puls-Anstieg, Blutdruck fehlt“; Puls erfüllt mit Abfall →
+  „Puls-Anstieg mit Blutdruckabfall“; sonst ein Abfall → „Blutdruckabfall“; danach nicht eindeutig, nicht erfüllt,
+  unvollständig, nicht beurteilbar (Reihenfolge in `StandTestEvaluator.overall`).
+- **Lesart:** POTS ist eine klinische Diagnose (Beschwerden seit mindestens 3 Monaten, andere Ursachen wie
+  Flüssigkeitsmangel, Medikamente oder Bettruhe ausgeschlossen) – das sagt jedes Ergebnis dazu. „Nicht erfüllt“
+  schließt POTS nicht aus (Tagesform, Trinkmenge, Medikamente, Tageszeit). Blutdruckabfall, Abbruch wegen
+  Beschwerden, Brustschmerz oder Atemnot → „mit Ärztin/Arzt besprechen“. Schwellen für Erwachsene; für Jugendliche
+  (12–19 Jahre) gilt ≥ 40/min (nur als Hinweis).
+- **Rahmenbedingungen** (gelesen, nicht gespeichert): Medikamente der 24 h davor, laufende Therapiephasen, Mahlzeiten
+  und Trinkmenge der 2 h davor, Reaktion in den 24 h davor oder während des Tests. Die Vorabprüfung vor einem
+  geführten Test warnt bei einer Reaktion in den letzten 24 h und einer schweren (Grad ≥ 3 oder Atemwege/Kreislauf)
+  in 72 h.
+
 ## Validierung
 
 Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) liefert die Analyse
@@ -257,10 +304,14 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
 - **Medikamente → Therapiephasen**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
 - **Labor & Dokumente** (`/labs`): Verlauf je Test, Tryptase-Regel; die Regel steht auch bei der verknüpften Reaktion.
+- **Vitals** (`/vitals`): Ruhewerte je Lage mit Einzelmessungen, Stehtests mit Puls- und Blutdruck-Befund; Ruhepuls
+  und Blutdruck auch in Trends, Tabelle und Zusammenhängen.
 - API: `/api/analysis/triggers` (+ `/{key}`), `/api/analysis/days`, `/api/analysis/correlations`,
   `/api/analysis/foods`, `/api/analysis/medications`, `/api/overview`, `/api/challenges/{id}/evaluation`,
-  `/api/challenges/precheck`, `/api/labs/report`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten
-  zwischengespeichert; Änderungen an Austesten, Laborwerten und Dateien zählen dabei nicht als neuer Datenstand.
+  `/api/challenges/precheck`, `/api/labs/report`, `/api/vitals/report`, `/api/stand-tests/{id}/evaluation`,
+  `/api/stand-tests/precheck`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten zwischengespeichert;
+  Änderungen an Austesten, Laborwerten, Dateien und Stehtests zählen dabei nicht als neuer Datenstand,
+  Einzelmessungen nur für die Zusammenhänge.
 
 ## Abweichungen vom ersten Entwurf
 
@@ -273,6 +324,11 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   (14–25 % Fehlalarme bei ~4 Blöcken je Seite) und Routinetage statt beobachteter Tage (ergebnisunabhängig).
 - Tryptase-Regel (Phase 4b): „≥“ statt „>“ aus der Skizze, wie im Konsens („mindestens 20 % + 2“); Basis ist der
   nächste Wert ohne Reaktion in den 24 h davor, nicht einfach der nächste.
+- Stehtest (Phase 4c): Puls-Kriterium erst ab zwei Messungen ≥ 30 (eine Spitze heißt „nicht eindeutig“), „entspricht“
+  nur mit gemessenem Blutdruck, abgebrochene Tests nie „nicht erfüllt“, Minute 0 zählt nicht. Neu gegenüber der
+  Skizze: das Gesamtergebnis „nicht eindeutig“ und der Hinweis auf eine kurze Ruhephase (Ruhewerte vor Minute 5).
+- Zusammenhänge (Phase 4c): Reihen zählen erst nach dem Trend-Abzug auf 20 Werte; vorher konnten seltene Reihen als
+  leere Zeilen erscheinen.
 
 ## Grenzen
 
@@ -286,3 +342,6 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   wenig.
 - Die Tryptase-Regel hängt an gut erfassten Zeitpunkten: Ohne Abnahmezeit und verknüpfte Reaktion fehlt die
   Einordnung des Zeitfensters, und ein falsch als „Basis“ markierter Wert verschiebt die Schwelle.
+- Ein Stehtest zu Hause ersetzt keine Kipptisch-Untersuchung. Das Ergebnis hängt an Messzeitpunkten, Gerät, Tageszeit
+  und Trinkmenge; die App rechnet nur die Konsens-Regel nach. Ruhewerte erkennen Reaktionen nur über die Zeit, nicht
+  über den Grund einer Messung.

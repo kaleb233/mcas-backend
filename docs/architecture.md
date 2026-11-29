@@ -37,8 +37,8 @@ Anfragen zur Laufzeit.
 | `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
 | `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`) |
-| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel |
+| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Vitals (`VitalService`), Stehtest (`StandTestService`) |
+| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel; Ruhewerte und Stehtest-Auswertung |
 | `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
 | `auth/` | Setup, Login, Sessions, Rate-Limit |
 | `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
@@ -52,7 +52,7 @@ Anfragen zur Laufzeit.
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
 - **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`,
-  `V4__labs_attachments.sql`), WAL und Fremdschlüssel an.
+  `V4__labs_attachments.sql`, `V5__vitals_stand_tests.sql`), WAL und Fremdschlüssel an.
 - **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
   wie die Austest-Stufen, als ein Feld verglichen), Nullbarkeit, Fremdschlüssel und für App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
   Fremdschlüssel-Reihenfolge).
@@ -134,6 +134,28 @@ Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in [analysis.m
   und den Anhängen aller aufbewahrten Backups (read-only gelesen).
 - Laborwerte und Dateien sind server-eigen (kein `appCsvHeader`) und keine Eingabe der Analyse.
 
+### Vitals und Stehtest
+
+Begründungen in [ADR 0014](adr/0014-vitals-stand-test.md), Rechenregeln in
+[analysis.md](analysis.md#vitals-ruhewerte-und-stehtest).
+
+| Teil | Aufgabe |
+|---|---|
+| `db/Tables.vitalEntries` | eine Messung: Datum, Zeit, Lage, Puls, Blutdruck (nur als Paar), SpO2, Notiz |
+| `db/Tables.standTests` | Protokoll, Modus, Status mit Abbruchminute und Grund, Messwerte als JSON-Dokument (`readings`), Notiz |
+| `api/VitalService` | CRUD (Eintragsart `vital`), `/api/vitals/report` (Messungen, „während Reaktion“, Ruhewerte je Tag und Lage, Hauptlage) |
+| `api/StandTestService` | CRUD mit Prüfung des Dokuments, Liste mit Kurzergebnis, `/{id}/evaluation` mit Rahmenbedingungen aus dem Tagebuch, `/precheck` |
+| `analysis/RestingVitals` | Median je Tag und Lage ohne Messungen während Reaktionen, Hauptlage; genutzt von `DayService` und `AnalysisData` |
+| `analysis/StandTestEvaluator` | Basis, Puls- und Blutdruck-Befund, Gesamtergebnis, Hinweise, Gründe für „mit Ärztin/Arzt besprechen“ |
+| `analysis/Reactions.windows` | Reaktionsfenster (Episode bis Ende, Ereignis plus Dauer) für Labor-Basis, Ruhewerte und Rahmenbedingungen |
+
+- Der geführte Test läuft ganz im Browser (Uhr aus `Date.now()`, Ton per Web Audio, Wake Lock, Entwurf in
+  `localStorage`); der Server bekommt das fertige Dokument und wertet es bei jedem Lesen aus.
+- Tagesdetail (`DayDetailDto`) enthält Messungen und Stehtests mit Kurzergebnis, die Tagesübersicht
+  (`DaySummaryDto.vitals`) die Ruhewerte je Lage, die Vorgeschichte einer Reaktion (`TimelineDto`) die Messungen.
+- Beide Tabellen sind server-eigen (kein `appCsvHeader`). Stehtest-Beschwerden sind keine Symptom-Einträge und damit
+  nie Reaktionen.
+
 ### Analyse
 
 Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
@@ -141,14 +163,16 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 1. `AnalysisService.params()` löst den Zeitraum auf: bis zum letzten Tag mit Daten, höchstens zwei Jahre zurück;
    `days` zählt vom Ende zurück, nie vor den ersten Tag mit Daten.
 2. `AnalysisData.load()` lädt den Zeitraum in den Speicher: Mahlzeiten mit Lebensmitteln, Tags, Medikamente,
-   Tagesprotokolle, Trinkmengen, Nächte, Reaktions-Ereignisse, beobachtete Tage, Symptomlast.
+   Tagesprotokolle, Trinkmengen, Nächte, Reaktions-Ereignisse, beobachtete Tage, Symptomlast und die Ruhewerte der
+   Hauptlage (nur für die Zusammenhänge).
 3. Engines rechnen darauf:
    - `TriggerEngine` mit `Blocks` (Grenzen aus `TherapyChanges`), `Outcomes` und `ReactionShifter`
    - `DayEngine`
    - `Correlations`
    - `TherapyEngine` (Vorher/Nachher) und `ChallengeEvaluator` (eigener, kurzer Zeitraum um den Austest)
 4. Ergebnisse werden je Parameter und Datenstand zwischengespeichert. Der Schlüssel ist die höchste `rev` im
-   `change_log` ohne Austest-, Labor- und Datei-Einträge plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit
+   `change_log` ohne Austest-, Labor-, Datei- und Stehtest-Einträge plus Server-Epoche – Einzelmessungen zählen nur
+   für die Zusammenhänge mit (`version(withVitals = true)`); die Einträge gelten 10 Minuten, weil Fenster mit der Zeit
    vollständig werden. Für Austest-Prüfungen gibt es mit `watchList()` einen billigen Einzel-Durchlauf ohne
    Verschiebetest, damit die Austest-Seite nie auf den Permutationsbericht wartet.
 5. Endpunkte:
@@ -159,6 +183,7 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
    - `/api/medication-schedules` (CRUD), `/{id}/change`, `/suggestions`
    - `/api/lab-tests`, `/api/lab-results` (CRUD, `/batch`), `/api/labs/report`
    - `/api/attachments` (Upload, PUT, DELETE, `/{id}/content`, `/{id}/thumbnail`), `/api/files/stats`, `/cleanup`
+   - `/api/vitals` (CRUD), `/api/vitals/report`, `/api/stand-tests` (CRUD), `/{id}/evaluation`, `/precheck`
 
 ### Authentifizierung und Sicherheit
 
@@ -189,17 +214,19 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 
 | Bereich | Inhalt |
 |---|---|
-| `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse) |
+| `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse, Labor, Vitals) |
 | `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper, `PageHeader`, Picker |
-| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Einstellungen, Auth |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Vitals & Stehtest, Einstellungen, Auth |
 | `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
 | `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
-| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt) |
+| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt), Vitals (Formatierung, Hauptlage, Messplan, Uhr des geführten Tests, Entwurf) |
 
 - **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`,
   `overview` und `challenges`; Katalogänderungen invalidieren `catalog` und `analysis`; Phasen zusätzlich `schedules`
-  und `challenges`; Laborwerte `labs` und `day`; Dateien `attachments`, `files`, `day` und `labs`.
-- **Code-Splitting:** Trends, Analyse, Medikamente und Labor laden lazy, damit ECharts nicht im Haupt-Chunk landet.
+  und `challenges`; Laborwerte `labs` und `day`; Dateien `attachments`, `files`, `day` und `labs`; Einträge auch
+  `vitals` (Reaktionen bestimmen die Ruhewerte, Mahlzeiten und Trinken die Stehtest-Rahmenbedingungen); Stehtests
+  `vitals` und `day`.
+- **Code-Splitting:** Trends, Analyse, Medikamente, Labor und Vitals laden lazy, damit ECharts nicht im Haupt-Chunk landet.
 - **Gestaltung:** Mantine-Theme mit Teal der App, Hell/Dunkel; Diagramme mit ECharts, eine y-Achse pro Diagramm,
   Status-Farben nur mit Icon und Text.
 
