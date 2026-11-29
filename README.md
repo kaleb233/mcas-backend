@@ -27,7 +27,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: native Android-App als Client dieses Servers, KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal) – siehe [Roadmap](#roadmap).
+Geplant: native Android-App (eigenständig oder als Client dieses Servers), KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal) – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
@@ -153,7 +153,7 @@ Weitere Dokumentation:
   - [ ] Stufe 1 – erklären: Analyse in Alltagssprache, Schub-Nachbesprechung (Vorgeschichte, „Fass läuft über“, Tryptase-Zeitfenster), Wochenrückblick, Datenqualität-Tipps
   - [ ] Stufe 2 – Vorschläge zum Bestätigen: Auslöser aus Notizen, Lebensmittel-Eigenschaften und Dubletten, Hilfsstoff-Check bei Medikamenten
   - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
-- [ ] **Phase 3** – Native Android-App als Client dieses Servers, später mit Erfassen per Sprache und Foto
+- [ ] **Phase 3** – Native Android-App, eigenständig mit eigener Datenbank oder als Client dieses Servers, später mit Erfassen per Sprache und Foto
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund

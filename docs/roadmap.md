@@ -23,7 +23,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Stack | Backend Kotlin/Ktor, Frontend React + TypeScript | 26.11.2026 | [ADR 0005](adr/0005-web-stack.md) |
 | Module | **gewählt:** Labor, Dokumente & Fotos, Vitals/POTS · **bewusst nicht:** Wetter/Pollen, Zyklus | 26.11.2026 | – |
 | Reihenfolge | Phase 2 vor dem Homelab-Checkpoint | 26.11.2026 | – |
-| Mobiler Client | native Android-App im eigenen Repo `kaleb233/mcas-app-android`, neu entworfen allein aus Server, REST-API, Doku und Web-App | 29.11.2026 | Phase 3 unten |
+| Mobiler Client | native Android-App im eigenen Repo `kaleb233/mcas-app-android`, neu entworfen allein aus Server, REST-API, Doku und Web-App; Betriebsart eigenständig (eigene SQLite-Datenbank) oder mit Server, gewählt bei der Einrichtung | 29.11.2026 | Phase 3 unten |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -159,16 +159,19 @@ Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
 
 **Warum jetzt:** Alle Module aus Phase 4 sind fertig. Einziger Client dieses Servers ist bisher die Web-App, und die
 ist für den Desktop gebaut. Symptome, Reaktionen und Messungen entstehen aber unterwegs; dafür fehlt ein mobiler
-Client, der direkt mit diesem Server spricht.
+Client – eigenständig oder direkt mit diesem Server verbunden.
 
 **Entschieden (29.11.2026):**
 - Eine **native Android-App** im eigenen Repo `kaleb233/mcas-app-android`.
+- **Zwei Betriebsarten, gewählt bei der Einrichtung:**
+  - *Eigenständig:* eigene SQLite-Datenbank auf dem Handy, kein Server nötig.
+  - *Mit Server:* Client dieses Servers mit Abgleich.
 - Sie wird neu entworfen, allein aus diesem Server, seiner REST-API und Doku sowie der Web-App. Die Web-App ist die
   fachliche Referenz fürs Erfassen: Eintragsarten, Formulare, Validierung, API-Hooks.
-- Vertrag des Clients ist die REST-API (DTOs), nicht das Datenbankschema.
+- Im Modus mit Server ist der Vertrag die REST-API (DTOs), nicht das Datenbankschema des Servers.
 - Gearbeitet wird nur in `mcas-backend` und `mcas-app-android`; keine weiteren Repos einbinden.
 
-**Server-Teil** (Mindestumfang):
+**Server-Teil** (Mindestumfang, für den Modus mit Server):
 - Geräte-Token: gehasht, widerrufbar, Koppeln per QR-Code
 - OpenAPI-Dokumentation
 - Writes, die eine Offline-Warteschlange vertragen: vom Client erzeugte UUIDs, idempotente Wiederholungen, `baseRev`
@@ -189,7 +192,14 @@ CI des Client-Repos, und der Nutzer testet sie auf dem Handy.
 ### Offene Entscheidungen für die Planung
 
 Jeweils mit Empfehlung und Aufwand:
-- **Offline:** Erfassung mit Warteschlange oder nur online?
+- **Betriebsarten:**
+  - Eine lokale Datenbank in beiden Modi und der Abgleich als zuschaltbare Schicht?
+  - Später wechseln (eigenständig → mit Server, eventuell zurück)? Damit ein Wechsel ein Abgleich bleibt und keine
+    Umwandlung wird, gelten die Identitätsregeln des Servers von Anfang an auch eigenständig: vom Client erzeugte
+    UUIDs, Tagesprotokolle per `Ids.dailyLogId`, Seeds mit denselben UUIDv5.
+  - Was kann der eigenständige Modus? Die Auswertung (Auslöser, Tage, Zusammenhänge, Bericht) läuft heute nur auf dem
+    Server. Sie auf dem Handy nachzubauen hieße, Methodik und Null-Kalibrierung doppelt zu pflegen.
+  - Datensicherung im eigenständigen Modus (Export, Backup-Datei), damit ein verlorenes Handy keine Daten kostet.
 - **Umfang der ersten Version:** welche Eintragsarten, nur Erfassen oder auch Ansehen, Notfallausweis offline?
 - **Geräte koppeln:** Ablauf, Gültigkeit, Widerruf.
 - **Verbindung:** Die Server-Adresse ist frei einzutragen. Android blockiert Klartext-HTTP standardmäßig: HTTPS

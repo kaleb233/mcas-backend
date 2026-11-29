@@ -234,7 +234,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4b – Labor, Dokumente & Fotos (#8)
 - [x] Phase 4c – Vitals & Stehtest (#9)
 - [x] Phase 4d – Arztbericht & Notfallausweis (#10)
-- [ ] **Nächster Schritt: Phase 3 – neuer mobiler Client** (native Android-App im Repo `mcas-app-android`;
-  Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [ ] **Nächster Schritt: Phase 3 – neuer mobiler Client** (native Android-App im Repo `mcas-app-android`,
+  eigenständig oder mit Server; Spezifikation und offene Fragen in `docs/roadmap.md`)
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
