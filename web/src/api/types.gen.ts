@@ -1267,3 +1267,206 @@ export interface StandTestPrecheckDto {
   lastReactionStart: number | null;
   severeReaction: boolean;
 }
+
+export interface ProfileDto {
+  name: string | null;
+  birthDate: string | null;
+  bloodType: string | null;
+  diagnoses: ProfileDiagnosisDto[];
+  intolerances: ProfileIntoleranceDto[];
+  emergencyMeds: ProfileMedicationDto[];
+  contacts: ProfileContactDto[];
+  doctors: ProfileDoctorDto[];
+  emergencyPlan: string | null;
+  emergencyPlanAuthor: string | null;
+  emergencyPlanDate: string | null;
+  anesthesiaNotes: string | null;
+  notes: string | null;
+  rev: number;
+  updatedAt: number | null;
+}
+
+export interface ProfileDiagnosisDto {
+  text: string;
+  status: string;
+  since: string | null;
+}
+
+export interface ProfileIntoleranceDto {
+  substance: string;
+  kind: string;
+  reaction: string | null;
+  severe: boolean;
+}
+
+export interface ProfileMedicationDto {
+  medicationDefId: string | null;
+  name: string;
+  dose: string | null;
+  instructions: string | null;
+}
+
+export interface ProfileContactDto {
+  name: string;
+  relation: string | null;
+  phone: string;
+}
+
+export interface ProfileDoctorDto {
+  name: string;
+  specialty: string | null;
+  phone: string | null;
+  address: string | null;
+}
+
+export interface ProfileInput {
+  name: string | null;
+  birthDate: string | null;
+  bloodType: string | null;
+  diagnoses: ProfileDiagnosisDto[];
+  intolerances: ProfileIntoleranceDto[];
+  emergencyMeds: ProfileMedicationDto[];
+  contacts: ProfileContactDto[];
+  doctors: ProfileDoctorDto[];
+  emergencyPlan: string | null;
+  emergencyPlanAuthor: string | null;
+  emergencyPlanDate: string | null;
+  anesthesiaNotes: string | null;
+  notes: string | null;
+  baseRev: number;
+}
+
+export interface DoctorReportDto {
+  from: string;
+  to: string;
+  generatedAt: number;
+  profile: ProfileDto;
+  runningPhases: ScheduleDto[];
+  summary: ReportSummaryDto;
+  weeks: ReportWeekDto[];
+  symptoms: ReportSymptomDto[];
+  reactions: ReportReactionDto[];
+  medications: ReportMedicationUseDto[];
+  phases: ReportPhaseDto[];
+  labs: ReportLabDto[];
+  tryptase: TryptaseRuleDto[];
+  triggers: ReportTriggersDto;
+  challenges: ChallengeDto[];
+  foods: ReportFoodsDto;
+  standTests: ReportStandTestDto[];
+  photos: AttachmentDto[];
+}
+
+export interface ReportSummaryDto {
+  days: number;
+  observedDays: number;
+  reactionDays: number;
+  reactions: number;
+  approximateReactions: number;
+  episodesByGrade: number[];
+  avgBurden: number | null;
+  avgEnergy: number | null;
+  avgFluidMl: number | null;
+  symptomFreeDays: number;
+  resting: ReportRestingDto | null;
+}
+
+export interface ReportRestingDto {
+  position: string;
+  days: number;
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
+}
+
+export interface ReportWeekDto {
+  weekStart: string;
+  reactions: number;
+  avgBurden: number | null;
+  avgEnergy: number | null;
+}
+
+export interface ReportSymptomDto {
+  organSystem: string;
+  symptomDefId: string | null;
+  tagId: string | null;
+  days: number;
+  entries: number;
+  maxSeverity: number;
+}
+
+export interface ReportReactionDto {
+  start: number;
+  date: string;
+  end: number | null;
+  episodeId: string | null;
+  grade: number | null;
+  maxSeverity: number;
+  organSystems: string[];
+  symptomDefIds: string[];
+  critical: boolean;
+  suspectedFoodIds: string[];
+  suspectedTagIds: string[];
+  acuteMedications: ReportIntakeDto[];
+  tryptaseResultIds: string[];
+  photos: number;
+  comment: string | null;
+}
+
+export interface ReportIntakeDto {
+  medicationDefId: string;
+  timestamp: number;
+  dose: number | null;
+}
+
+export interface ReportMedicationUseDto {
+  medicationDefId: string;
+  intakes: number;
+  days: number;
+  asNeeded: boolean;
+  per30Days: number | null;
+}
+
+export interface ReportPhaseDto {
+  schedule: ScheduleDto;
+  planned: number;
+  taken: number;
+  loggedDays: number;
+  days: number;
+  ratio: number | null;
+}
+
+export interface ReportLabDto {
+  labTestId: string;
+  values: LabResultDto[];
+}
+
+export interface ReportTriggersDto {
+  available: boolean;
+  from: string | null;
+  to: string | null;
+  window: string;
+  sources: string[];
+  minSeverity: number;
+  observedDays: number;
+  reactions: number;
+  tested: number;
+  chanceWatch: number;
+  suspicious: TriggerCandidateDto[];
+  watch: TriggerCandidateDto[];
+}
+
+export interface ReportFoodsDto {
+  safe: string[];
+  doseDependent: string[];
+  avoid: string[];
+}
+
+export interface ReportStandTestDto {
+  test: StandTestDto;
+  overall: string;
+  baseline: StandTestBaselineDto;
+  heartRate: HeartRateFindingDto;
+  bloodPressure: BloodPressureFindingDto;
+  doctorReasons: string[];
+}

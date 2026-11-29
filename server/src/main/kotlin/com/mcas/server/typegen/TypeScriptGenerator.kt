@@ -57,6 +57,9 @@ import com.mcas.server.api.StandTestPrecheckDto
 import com.mcas.server.api.VitalDto
 import com.mcas.server.api.VitalInput
 import com.mcas.server.api.VitalsReportDto
+import com.mcas.server.api.DoctorReportDto
+import com.mcas.server.api.ProfileDto
+import com.mcas.server.api.ProfileInput
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
@@ -82,6 +85,7 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     LabReportDto.serializer(), AttachmentInput.serializer(), FileStatsDto.serializer(), FileCleanupDto.serializer(),
     VitalDto.serializer(), VitalInput.serializer(), VitalsReportDto.serializer(), StandTestDto.serializer(), StandTestInput.serializer(),
     StandTestItemDto.serializer(), StandTestEvaluationDto.serializer(), StandTestPrecheckDto.serializer(),
+    ProfileDto.serializer(), ProfileInput.serializer(), DoctorReportDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

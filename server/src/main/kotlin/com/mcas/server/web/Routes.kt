@@ -24,6 +24,7 @@ import com.mcas.server.api.MedicationDefInput
 import com.mcas.server.api.MedicationEntryInput
 import com.mcas.server.api.NightEntryInput
 import com.mcas.server.api.PasswordChangeInput
+import com.mcas.server.api.ProfileInput
 import com.mcas.server.api.ScheduleChangeInput
 import com.mcas.server.api.TagInput
 import com.mcas.server.api.SymptomDefInput
@@ -257,7 +258,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
 
         get("/attachments") {
             val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.attachments.list(q["episodeId"], q["challengeId"], q["date"]) })
+            call.respond(withContext(Dispatchers.IO) { s.attachments.list(q["episodeId"], q["challengeId"], q["date"], q["from"], q["to"], q["kind"]) })
         }
         post("/attachments") {
             val q = call.request.queryParameters
@@ -297,6 +298,16 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
         }
         get("/files/stats") { call.respond(withContext(Dispatchers.IO) { s.attachments.stats() }) }
         post("/files/cleanup") { call.respond(withContext(Dispatchers.IO) { s.attachments.cleanup() }) }
+
+        get("/profile") { call.respond(withContext(Dispatchers.IO) { s.profile.get() }) }
+        put("/profile") {
+            val input = call.receive<ProfileInput>()
+            call.respond(withContext(Dispatchers.IO) { s.profile.put(input) })
+        }
+        get("/reports/doctor") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.reports.doctor(q["from"], q["to"]) })
+        }
 
         get("/history/{table}/{id}") {
             call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })

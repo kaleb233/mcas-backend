@@ -9,6 +9,8 @@ import com.mcas.server.api.AttachmentService
 import com.mcas.server.api.ErrorDto
 import com.mcas.server.api.LabService
 import com.mcas.server.api.ScheduleService
+import com.mcas.server.api.ProfileService
+import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
 import com.mcas.server.api.VitalService
 import com.mcas.server.auth.AuthService
@@ -86,6 +88,8 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val vitals = VitalService(db, store, entries, config.zone)
     val standTests = StandTestService(db, store, entries, config.zone)
     val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
+    val profile = ProfileService(db, store, config.zone)
+    val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile)
 
     fun start(): Services {
         db.start()
