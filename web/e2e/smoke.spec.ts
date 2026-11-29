@@ -131,6 +131,106 @@ test('onboarding, import, journal, table, trends and catalogs', async ({ page })
   await shot(page, '07-journal-dark');
 });
 
+async function login(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Benutzername').fill('kaleb');
+  await page.locator('input[type=password]').fill('mastzelle-2026');
+  await page.getByRole('button', { name: 'Anmelden' }).click();
+  await expect(page).toHaveURL(/\/journal/);
+}
+
+test('food challenge from start to tolerance, safety hint and therapy phases', async ({ page }) => {
+  await login(page);
+
+  // A food without history: no safety case, start from its catalog dialog.
+  await page.goto('/foods');
+  await page.getByRole('button', { name: 'Neu' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Hirse');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('cell', { name: 'Hirse', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Austest starten' }).click();
+
+  const wizard = page.getByRole('dialog');
+  await expect(wizard.getByText('Standard: 3 Stufen in 5 Tagen')).toBeVisible();
+  await wizard.getByRole('button', { name: 'Weiter' }).click();
+  await expect(wizard.getByText('Vorbedingungen')).toBeVisible();
+  await expect(wizard.getByText('Nur nach ärztlicher Rücksprache')).toHaveCount(0);
+  await shot(page, '13-challenge-wizard');
+  await wizard.getByRole('button', { name: 'Jetzt starten' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Hirse' })).toBeVisible();
+  const step1 = page.locator('.mcas-card', { has: page.getByRole('heading', { name: 'Stufe 1' }) });
+  await step1.getByRole('button', { name: 'Mahlzeit erfassen' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Hirse')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(step1.getByText('vorgeschlagen')).toBeVisible();
+  await step1.getByText('keine Reaktion', { exact: true }).click();
+  await step1.getByRole('button', { name: 'Stufe speichern' }).click();
+  await expect(step1.getByText('verknüpft')).toBeVisible();
+  await shot(page, '14-challenge-detail');
+
+  await page.getByRole('link', { name: 'Übersicht', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Aktiver Austest' })).toBeVisible();
+  await page.getByRole('button', { name: 'Öffnen' }).click();
+
+  const finish = page.locator('.mcas-card', { has: page.getByRole('heading', { name: 'Abschluss' }) });
+  await finish.getByText('verträglich', { exact: true }).click();
+  await finish.getByRole('button', { name: 'Abschließen' }).click();
+  await page.getByRole('button', { name: 'Als Status übernehmen: verträglich' }).click();
+  await page.getByRole('button', { name: /Wirklich „verträglich“/ }).click();
+  await expect(page.getByText('Status übernommen').first()).toBeVisible();
+
+  await page.goto('/foods');
+  await expect(page.getByRole('row', { name: /Hirse/ })).toContainText('verträglich');
+
+  // Lachs had a grade 3 reaction with Lachs as a suspect (first test): doctor first.
+  await page.goto('/challenges');
+  await expect(page.getByRole('row', { name: /Hirse/ })).toContainText('übernommen');
+  await page.getByRole('button', { name: 'Neuer Austest' }).click();
+  const safety = page.getByRole('dialog');
+  await safety.getByRole('combobox', { name: 'Lebensmittel wählen' }).click();
+  await page.getByRole('option', { name: 'Lachs', exact: true }).click();
+  await safety.getByRole('button', { name: 'Weiter' }).click();
+  await safety.getByRole('button', { name: 'Weiter' }).click();
+  await expect(safety.getByText('Nur nach ärztlicher Rücksprache').first()).toBeVisible();
+  await expect(safety.getByRole('button', { name: 'Jetzt starten' })).toBeDisabled();
+  await expect(safety.getByText(/112/)).toBeVisible();
+  await shot(page, '15-challenge-safety');
+  await safety.getByRole('checkbox').check();
+  await expect(safety.getByRole('button', { name: 'Jetzt starten' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(safety).toBeHidden();
+
+  // Therapy phases: adopt the cromoglicin regimen found in the intakes.
+  await page.goto('/medications');
+  await expect(page.getByRole('heading', { name: 'Vorschläge aus deinen Einnahmen' })).toBeVisible();
+  await page
+    .locator('div')
+    .filter({ has: page.getByText('Cromoglicinsaeure', { exact: true }) })
+    .filter({ has: page.getByRole('button', { name: 'Übernehmen' }) })
+    .last()
+    .getByRole('button', { name: 'Übernehmen' })
+    .click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Phasen-Zeitleiste' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Cromoglicinsaeure · Start/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Reaktionen pro 30 Tage').first()).toBeVisible();
+  await page.waitForTimeout(400);
+  await shot(page, '16-therapy');
+
+  await page.getByRole('link', { name: 'Trends' }).click();
+  await page.getByText('180', { exact: true }).click();
+  await expect(page.getByText('Phasen & Austests')).toBeVisible();
+  await page.waitForTimeout(800);
+  await shot(page, '17-trends-bands');
+});
+
 test('session survives reload and logout protects the api', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Benutzername').fill('kaleb');

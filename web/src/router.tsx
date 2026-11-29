@@ -3,8 +3,9 @@ import type { EntryKind } from './api/hooks';
 import { AppLayout } from './components/AppLayout';
 import { ComingSoonPage, type SoonFeature } from './components/ComingSoon';
 import { LoginPage, SetupPage } from './features/auth/AuthPages';
+import { ChallengeDetailPage } from './features/challenges/ChallengeDetailPage';
+import { ChallengesPage } from './features/challenges/ChallengesPage';
 import { FoodsPage } from './features/catalog/FoodsPage';
-import { MedicationsPage } from './features/catalog/MedicationsPage';
 import { OverviewPage } from './features/overview/OverviewPage';
 import { ReactionsPage } from './features/reactions/ReactionsPage';
 import { JournalPage } from './features/journal/JournalPage';
@@ -13,7 +14,8 @@ import { TablePage } from './features/table/TablePage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['challenges', 'reports', 'labs', 'vitals'];
+const SOON: SoonFeature[] = ['reports', 'labs', 'vitals'];
+const MEDICATION_TABS: MedicationsTab[] = ['phases', 'catalog'];
 const ANALYSIS_TABS: AnalysisTab[] = ['triggers', 'days', 'correlations'];
 
 const rootRoute = createRootRoute({ component: Outlet });
@@ -53,7 +55,36 @@ const trendsRoute = createRoute({
   component: lazyRouteComponent(() => import('./features/trends/TrendsPage'), 'TrendsPage'),
 });
 const foodsRoute = createRoute({ getParentRoute: () => appRoute, path: '/foods', component: FoodsPage });
-const medicationsRoute = createRoute({ getParentRoute: () => appRoute, path: '/medications', component: MedicationsPage });
+export type MedicationsTab = 'phases' | 'catalog';
+
+export interface MedicationsSearch {
+  tab?: MedicationsTab;
+}
+
+const medicationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/medications',
+  validateSearch: (search: Record<string, unknown>): MedicationsSearch => ({
+    tab: MEDICATION_TABS.includes(search.tab as MedicationsTab) ? (search.tab as MedicationsTab) : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/catalog/MedicationsPage'), 'MedicationsPage'),
+});
+
+export interface ChallengesSearch {
+  /** Opens the assistant for this food. */
+  new?: string;
+}
+
+const challengesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/challenges',
+  validateSearch: (search: Record<string, unknown>): ChallengesSearch => ({
+    new: typeof search.new === 'string' && /^[\w-]+$/.test(search.new) ? search.new : undefined,
+  }),
+  component: ChallengesPage,
+});
+
+const challengeRoute = createRoute({ getParentRoute: () => appRoute, path: '/challenges/$challengeId', component: ChallengeDetailPage });
 const reactionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/reactions', component: ReactionsPage });
 const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/overview', component: OverviewPage });
 
@@ -109,6 +140,8 @@ const routeTree = rootRoute.addChildren([
     reactionsRoute,
     overviewRoute,
     analysisRoute,
+    challengesRoute,
+    challengeRoute,
     settingsRoute,
     soonRoute,
   ]),

@@ -1,7 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
+  ApplyVerdictInput,
   BackupDto,
+  ChallengeDto,
+  ChallengeEvaluationDto,
+  ChallengeInput,
+  ChallengePrecheckDto,
+  ScheduleChangeInput,
+  ScheduleDto,
+  ScheduleInput,
+  ScheduleSuggestionDto,
+  TherapyReportDto,
   CatalogDto,
   ContainerDto,
   CorrelationReportDto,
@@ -58,6 +68,12 @@ export const keys = {
   correlations: (query: string) => ['analysis', 'correlations', query] as const,
   foodStats: ['analysis', 'foods'] as const,
   overview: ['overview'] as const,
+  challenges: ['challenges'] as const,
+  challenge: (id: string) => ['challenges', 'evaluation', id] as const,
+  challengePrecheck: (foodId: string, startDate: string) => ['challenges', 'precheck', foodId, startDate] as const,
+  schedules: ['schedules'] as const,
+  scheduleSuggestions: ['schedules', 'suggestions'] as const,
+  therapy: ['analysis', 'therapy'] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -187,6 +203,7 @@ function useInvalidateData() {
     void client.invalidateQueries({ queryKey: ['timeline'] });
     void client.invalidateQueries({ queryKey: ['analysis'] });
     void client.invalidateQueries({ queryKey: keys.overview });
+    void client.invalidateQueries({ queryKey: keys.challenges });
   };
 }
 
@@ -297,5 +314,116 @@ export function useImport() {
     mutationFn: ({ file, mode, force }: { file: File; mode: ImportMode; force: boolean }) =>
       api.upload<ImportReportDto>(`/import?mode=${mode}&force=${force}`, file),
     onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+// ---- Food challenges ------------------------------------------------------------------------
+
+export function useChallenges() {
+  return useQuery({ queryKey: keys.challenges, queryFn: () => api.get<ChallengeDto[]>('/challenges'), staleTime: 30_000 });
+}
+
+export function useChallengeEvaluation(id: string) {
+  return useQuery({
+    queryKey: keys.challenge(id),
+    queryFn: () => api.get<ChallengeEvaluationDto>(`/challenges/${encodeURIComponent(id)}/evaluation`),
+  });
+}
+
+export function useChallengePrecheck(foodId: string | null, startDate: string) {
+  return useQuery({
+    queryKey: keys.challengePrecheck(foodId ?? '', startDate),
+    queryFn: () =>
+      api.get<ChallengePrecheckDto>(`/challenges/precheck?foodId=${encodeURIComponent(foodId ?? '')}&startDate=${startDate}`),
+    enabled: foodId !== null && /^\d{4}-\d{2}-\d{2}$/.test(startDate),
+  });
+}
+
+function useInvalidateChallenges() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: keys.challenges });
+    void client.invalidateQueries({ queryKey: keys.overview });
+  };
+}
+
+export function useSaveChallenge() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: ChallengeInput }) =>
+      id ? api.put<ChallengeDto>(`/challenges/${id}`, input) : api.post<ChallengeDto>('/challenges', input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteChallenge() {
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/challenges/${id}?baseRev=${rev}`),
+    onSettled: invalidate,
+  });
+}
+
+/** Copies a confirmed verdict into the food's tolerance – only on this explicit action. */
+export function useApplyVerdict() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateChallenges();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ApplyVerdictInput }) => api.post<FoodDto>(`/challenges/${id}/apply-verdict`, input),
+    onSettled: () => {
+      invalidate();
+      void client.invalidateQueries({ queryKey: keys.catalog });
+      void client.invalidateQueries({ queryKey: ['analysis'] });
+    },
+  });
+}
+
+// ---- Therapy phases -------------------------------------------------------------------------
+
+export function useSchedules() {
+  return useQuery({ queryKey: keys.schedules, queryFn: () => api.get<ScheduleDto[]>('/medication-schedules'), staleTime: 30_000 });
+}
+
+export function useScheduleSuggestions() {
+  return useQuery({ queryKey: keys.scheduleSuggestions, queryFn: () => api.get<ScheduleSuggestionDto[]>('/medication-schedules/suggestions') });
+}
+
+export function useTherapyReport() {
+  return useQuery({ queryKey: keys.therapy, queryFn: () => api.get<TherapyReportDto>('/analysis/medications'), staleTime: ANALYSIS_STALE });
+}
+
+/** Phases change analysis blocks, before/after comparisons and challenge checks. */
+function useInvalidateSchedules() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: keys.schedules });
+    void client.invalidateQueries({ queryKey: ['analysis'] });
+    void client.invalidateQueries({ queryKey: keys.challenges });
+    void client.invalidateQueries({ queryKey: keys.overview });
+  };
+}
+
+export function useSaveSchedule() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: ScheduleInput }) =>
+      id ? api.put<ScheduleDto>(`/medication-schedules/${id}`, input) : api.post<ScheduleDto>('/medication-schedules', input),
+    onSettled: invalidate,
+  });
+}
+
+export function useChangeSchedule() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ScheduleChangeInput }) => api.post<ScheduleDto>(`/medication-schedules/${id}/change`, input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteSchedule() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/medication-schedules/${id}?baseRev=${rev}`),
+    onSettled: invalidate,
   });
 }
