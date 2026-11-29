@@ -219,6 +219,9 @@ PR zeigt sie.
 
 ### Nächster Schritt: Phase 3b – App: Gerüst, CI, Design-System
 
+Umgesetzt in kaleb233/mcas-app-android#1; wartet auf die Design-Freigabe. Gestaltung und Abweichungen: `docs/design.md` im
+App-Repo.
+
 - Gradle-Projekt (AGP 9.5, Kotlin 2.4.21, Gradle 9.9.3), Module `:app` und `:designsystem`, Submodul `backend/` mit
   `core`; minSdk 29, targetSdk 36 (höchste Robolectric-Stufe), compileSdk 37.2 (verlangt das Compose-BOM 2026.11).
 - CI: Lint, Unit- und Screenshot-Tests, Vorschau-APK (`.preview`) je PR, signiertes Release (`v0.1.N`) bei Merge.
