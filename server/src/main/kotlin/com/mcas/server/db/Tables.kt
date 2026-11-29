@@ -35,7 +35,7 @@ class TableSpec(
     val fromApp: Boolean get() = appCsvHeader != null
 
     companion object {
-        val CATALOGS = setOf("containers", "food_items", "tags", "medication_defs", "symptom_defs")
+        val CATALOGS = setOf("containers", "food_items", "tags", "medication_defs", "symptom_defs", "lab_tests")
     }
 }
 
@@ -219,11 +219,49 @@ object Tables {
         fks = listOf(Fk("foodItemId", "food_items")),
     )
 
+    val labTests = TableSpec(
+        name = "lab_tests",
+        cols = listOf(
+            id(), text("seedKey", nullable = true, inApp = false), text("name", nullable = true, inApp = false),
+            text("category", default = "OTHER", inApp = false), text("specimen", default = "OTHER", inApp = false),
+            text("unit", nullable = true, inApp = false), int("sortOrder", default = 0L, inApp = false),
+            bool("isActive", true, inApp = false), created(), updated(),
+        ),
+    )
+
+    /** The file itself lives in the file store under [sha256]; the row only describes and links it. */
+    val attachments = TableSpec(
+        name = "attachments",
+        cols = listOf(
+            id(), text("kind", default = "DOCUMENT", inApp = false), text("mime", inApp = false), int("sizeBytes", inApp = false),
+            text("sha256", inApp = false), text("fileName", inApp = false), text("title", nullable = true, inApp = false),
+            text("docType", nullable = true, inApp = false), text("date", inApp = false), int("timestamp", nullable = true, inApp = false),
+            text("episodeId", nullable = true, inApp = false), text("challengeId", nullable = true, inApp = false),
+            text("comment", nullable = true, inApp = false), created(), updated(),
+        ),
+        fks = listOf(Fk("episodeId", "episodes"), Fk("challengeId", "food_challenges")),
+    )
+
+    val labResults = TableSpec(
+        name = "lab_results",
+        cols = listOf(
+            id(), text("labTestId", inApp = false), text("date", inApp = false), int("timestamp", nullable = true, inApp = false),
+            real("value", nullable = true, inApp = false), text("comparator", nullable = true, inApp = false),
+            text("valueText", nullable = true, inApp = false), text("unit", nullable = true, inApp = false),
+            real("refLow", nullable = true, inApp = false), real("refHigh", nullable = true, inApp = false),
+            text("refText", nullable = true, inApp = false), text("context", default = "ROUTINE", inApp = false),
+            text("episodeId", nullable = true, inApp = false), text("attachmentId", nullable = true, inApp = false),
+            text("comment", nullable = true, inApp = false), created(), updated(),
+        ),
+        fks = listOf(Fk("labTestId", "lab_tests"), Fk("episodeId", "episodes"), Fk("attachmentId", "attachments")),
+    )
+
     /** All synced tables in foreign-key-safe order (parents first). */
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
         episodes, symptomEntries, medicationSchedules, foodChallenges,
+        labTests, attachments, labResults,
     )
 
     /** Tables that exist in the app's schema v1 – the only ones phone backups can import or replace. */

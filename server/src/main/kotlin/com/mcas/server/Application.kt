@@ -5,7 +5,9 @@ import com.mcas.server.api.ApiException
 import com.mcas.server.api.ChallengeService
 import com.mcas.server.api.DayService
 import com.mcas.server.api.EntryService
+import com.mcas.server.api.AttachmentService
 import com.mcas.server.api.ErrorDto
+import com.mcas.server.api.LabService
 import com.mcas.server.api.ScheduleService
 import com.mcas.server.auth.AuthService
 import com.mcas.server.backup.BackupScheduler
@@ -16,6 +18,8 @@ import com.mcas.server.db.RowStore
 import com.mcas.server.db.Seeds
 import com.mcas.server.db.SettingsStore
 import com.mcas.server.db.ValueException
+import com.mcas.server.files.FileStore
+import com.mcas.server.files.Thumbnails
 import com.mcas.server.importexport.ExportService
 import com.mcas.server.importexport.ImportService
 import com.mcas.server.web.CsrfProtection
@@ -58,20 +62,30 @@ val AppJson = Json {
 
 /** Wires all services; one instance per running server (tests create their own). */
 class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMillis) {
+    init {
+        // Thumbnails use AWT image classes; the server never has a display.
+        System.setProperty("java.awt.headless", "true")
+    }
+
     val db = Database(config.dbFile)
     val store = RowStore(clock)
     val auth = AuthService(db, clock)
-    val backups = BackupService(db, config.backupDir, config.zone, clock)
+    val backups = BackupService(db, config.backupDir, config.zone, clock) { conn -> Seeds.ensure(conn, store) }
     val imports = ImportService(db, store, backups)
-    val exports = ExportService(db, store, config.tmpDir, config.version)
-    val days = DayService(db, store, config.zone)
+    val files = FileStore(config.filesDir, config.cacheDir)
+    val thumbnails = Thumbnails(files)
+    val exports = ExportService(db, store, config.tmpDir, config.version, files)
+    val days = DayService(db, store, config.zone, files)
     val entries = EntryService(db, store)
     val analysis = AnalysisService(db, config.zone, clock)
     val schedules = ScheduleService(db, store, entries)
     val challenges = ChallengeService(db, store, entries, analysis, config.zone)
+    val labs = LabService(db, store, entries, config.zone)
+    val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
 
     fun start(): Services {
         db.start()
+        files.start()
         db.write {
             SettingsStore.ensureEpoch(it)
             Seeds.ensure(it, store)

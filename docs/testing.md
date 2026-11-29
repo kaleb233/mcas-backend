@@ -27,6 +27,8 @@ In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --no
 | `AnalysisTest` | siehe unten |
 | `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren) und Kalibrierung der Entscheidungsregel (siehe unten) |
 | `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
+| `LabsTest` | Labor-Seeds (feste IDs, lokalisiert, nach Tombstone nicht neu, nach Wiederherstellen ergänzt); Validierung, Befund atomar, Katalog-Löschschutz; Einheiten tabellengetrieben (Schreibweisen, exakte Faktoren, `G/l` ≠ `g/l`, µg/mmol ≠ µg/g, nie über Arten); Reihen und Referenz-Markierung; Tryptase-Regel (Basis 5 → Schwelle 8,0, akut 8,0 erfüllt, 7,9 nicht; Grenzwerte als Intervalle; nächste saubere Basis, „abhängig vom Basiswert“; Zeitbänder und Hinweise; Basis 20 h nach Reaktionsende markiert); Reaktion löschen löst Verknüpfungen; Labor-Writes ändern den Analyse-Datenstand nicht; HTTP |
+| `AttachmentsTest` | Typ am Inhalt erkannt, Name/Größe/Hash vom Server; SVG, HTML, ZIP, Text abgelehnt ohne Rückstände; 25-MB-Limit; gleicher Inhalt eine Datei, erst das Löschen des letzten Anhangs entfernt sie; EXIF-Aufnahmezeit und Drehung (Vorschau hochkant); Transparenz auf Weiß; riesige und manipulierte PNGs ohne Dekodieren; nach Absturz kein zweiter Versuch; Verknüpfungen geprüft und beim Löschen gelöst; fehlende Datei gemeldet; manipulierter Hash bleibt in der Ablage; Aufräumen behält Dateien aus Backups; Gesamtexport mit Dateien; Header je Typ (Content-Type, CSP, `filename*`, ETag/304) |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
@@ -104,9 +106,12 @@ zusammen in etwa 13 Sekunden.
 
 ## Web
 
-- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`): Statistik-Helfer, Datumslogik (Nacht nach
-  Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast, Analyse-Formatierung; Austest-Vorlagen,
-  Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei „unklar“), Aktualisierungs-Body. Deutsche Prozentangaben enthalten ein geschütztes
+- **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`):
+  Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
+  Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
+  „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
+  Markierung wie auf dem Server, Formel der Tryptase-Regel; Vorschau-Strategie je Dateityp, Upload-Pfad, Fehler eines
+  Proxys (413) als `file_too_large`. Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
 - **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
   1. Setup, Fixture-Import, Tagebuch (Trinken, Energie, Symptom, Reaktion mit Grad 3)
@@ -118,7 +123,10 @@ zusammen in etwa 13 Sekunden.
      „verträglich“ abschließen → Status übernehmen → Lebensmittel-Tabelle zeigt „verträglich“; Sicherheitshinweis
      bei Lachs (Grad-3-Reaktion aus dem ersten Test), Starten erst mit Häkchen; Therapiephase für Cromoglicinsäure
      aus den Vorschlägen übernehmen → Zeitleiste und Vorher/Nachher; Trends mit Phasen und Austest
-  6. Dritter Test: Session übersteht ein Neuladen
+  6. Dritter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
+     nach Beginn), synthetische Fotos (im Browser gemalt) und ein Mini-PDF hochladen, benennen, verknüpfen, ansehen,
+     löschen; Tagebuch, Austest, Katalog und Speicher-Karte zeigen die neuen Daten
+  7. Vierter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.
@@ -127,8 +135,9 @@ zusammen in etwa 13 Sekunden.
 
 `.github/workflows/ci.yml`:
 - **„Tests (server, web, e2e)“:** alle oben genannten.
-- **„Docker image“:** Container-Smoke-Test (`/healthz`, `/api/info`, SPA, Besitz von `/data`). Auf `main` zusätzlich
-  Multi-Arch-Push, Tag und Release.
+- **„Docker image“:** Container-Smoke-Test (`/healthz`, `/api/info`, SPA, Besitz von `/data`, Upload eines
+  synthetischen PNG und Abruf des Vorschaubilds). Auf `main` zusätzlich Multi-Arch-Push, Tag und Release.
+- Nicht automatisch prüfbar: ob ein PDF im PDF-Betrachter des Browsers öffnet (headless Chromium lädt es herunter).
 
 ## Regeln
 

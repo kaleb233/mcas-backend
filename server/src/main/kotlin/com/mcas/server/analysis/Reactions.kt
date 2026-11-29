@@ -13,6 +13,8 @@ data class ReactionEvent(
     val episodeId: String? = null,
     /** Time is only the moment of logging (legacy tags) or marked "approximate" by the user. */
     val approximate: Boolean = false,
+    /** How long the symptom lasted, if the user said so (symptom entries only). */
+    val durationMin: Int? = null,
 )
 
 data class EpisodeSpan(val id: String, val date: String, val start: Long, val end: Long?, val grade: Int)

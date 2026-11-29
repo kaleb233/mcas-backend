@@ -29,12 +29,14 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError } from '../../api/client';
-import { keys, useBackups, useCatalog, useImport, useInfo, useMe, useSaveCatalogItem, type ImportMode } from '../../api/hooks';
-import type { BackupDto, CatalogDto, ContainerDto, ImportReportDto, SymptomDefDto, TagDto } from '../../api/types.gen';
+import { keys, useBackups, useCatalog, useCleanupFiles, useFileStats, useImport, useInfo, useMe, useSaveCatalogItem, type ImportMode } from '../../api/hooks';
+import type { BackupDto, CatalogDto, ContainerDto, ImportReportDto, LabTestDto, SymptomDefDto, TagDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale, setLanguage, type Language } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
+import { formatBytes } from '../../lib/attachments';
 import { formatDateTime } from '../../lib/dates';
+import { CATEGORY_COLORS, LAB_CATEGORIES, labTestName, SPECIMENS } from '../../lib/labs';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import type { SettingsSearch } from '../../router';
 import { useModalItem } from '../../lib/useModalItem';
@@ -284,111 +286,164 @@ function BackupsTab() {
   };
 
   return (
-    <Paper className="mcas-card" p="lg">
-      <Stack>
-        <Group justify="space-between">
-          <Stack gap={2}>
-            <Title order={4}>{t('backups.title')}</Title>
-            <Text size="sm" c="dimmed">
-              {t('backups.text')}
-            </Text>
-          </Stack>
-          <Group>
-            <FileButton
-              accept=".db"
-              onChange={async (file) => {
-                if (!file) return;
-                try {
-                  await afterRestore(await api.upload<BackupDto>('/backups/restore-upload', file));
-                } catch (error) {
-                  notifyError(error);
-                }
-              }}
-            >
-              {(props) => (
-                <Button variant="default" leftSection={<IconUpload size={16} />} {...props}>
-                  {t('backups.upload')}
-                </Button>
-              )}
-            </FileButton>
-            <Button leftSection={<IconPlus size={16} />} loading={busy} onClick={create}>
-              {t('backups.create')}
-            </Button>
+    <Stack gap="lg">
+      <Paper className="mcas-card" p="lg">
+        <Stack>
+          <Group justify="space-between">
+            <Stack gap={2}>
+              <Title order={4}>{t('backups.title')}</Title>
+              <Text size="sm" c="dimmed">
+                {t('backups.text')}
+              </Text>
+            </Stack>
+            <Group>
+              <FileButton
+                accept=".db"
+                onChange={async (file) => {
+                  if (!file) return;
+                  try {
+                    await afterRestore(await api.upload<BackupDto>('/backups/restore-upload', file));
+                  } catch (error) {
+                    notifyError(error);
+                  }
+                }}
+              >
+                {(props) => (
+                  <Button variant="default" leftSection={<IconUpload size={16} />} {...props}>
+                    {t('backups.upload')}
+                  </Button>
+                )}
+              </FileButton>
+              <Button leftSection={<IconPlus size={16} />} loading={busy} onClick={create}>
+                {t('backups.create')}
+              </Button>
+            </Group>
           </Group>
-        </Group>
-        {(backups.data?.length ?? 0) === 0 ? (
-          <Text c="dimmed">{t('backups.empty')}</Text>
-        ) : (
-          <Table.ScrollContainer minWidth={560}>
-            <Table highlightOnHover>
-              <Table.Tbody>
-                {backups.data?.map((backup) => (
-                  <Table.Tr key={backup.name}>
-                    <Table.Td>{formatDateTime(backup.createdAt, locale)}</Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color={backup.kind === 'auto' ? 'gray' : 'teal'}>
-                        {t(`backups.kinds.${backup.kind}`, { defaultValue: backup.kind })}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{(backup.sizeBytes / 1024 / 1024).toFixed(1)} MB</Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        <Button component="a" href={`/api/backups/${backup.name}`} size="compact-sm" variant="subtle" leftSection={<IconDownload size={14} />}>
-                          {t('backups.download')}
-                        </Button>
-                        <Button size="compact-sm" variant="subtle" color="orange" leftSection={<IconRestore size={14} />} onClick={() => setRestoring(backup)}>
-                          {t('backups.restore')}
-                        </Button>
-                        <Button
-                          size="compact-sm"
-                          variant="subtle"
-                          color="red"
-                          leftSection={<IconTrash size={14} />}
-                          onClick={async () => {
-                            try {
-                              await api.delete(`/backups/${backup.name}`);
-                              await client.invalidateQueries({ queryKey: keys.backups });
-                            } catch (error) {
-                              notifyError(error);
-                            }
-                          }}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          </Table.ScrollContainer>
+          {(backups.data?.length ?? 0) === 0 ? (
+            <Text c="dimmed">{t('backups.empty')}</Text>
+          ) : (
+            <Table.ScrollContainer minWidth={560}>
+              <Table highlightOnHover>
+                <Table.Tbody>
+                  {backups.data?.map((backup) => (
+                    <Table.Tr key={backup.name}>
+                      <Table.Td>{formatDateTime(backup.createdAt, locale)}</Table.Td>
+                      <Table.Td>
+                        <Badge variant="light" color={backup.kind === 'auto' ? 'gray' : 'teal'}>
+                          {t(`backups.kinds.${backup.kind}`, { defaultValue: backup.kind })}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>{(backup.sizeBytes / 1024 / 1024).toFixed(1)} MB</Table.Td>
+                      <Table.Td>
+                        <Group gap="xs" justify="flex-end" wrap="nowrap">
+                          <Button component="a" href={`/api/backups/${backup.name}`} size="compact-sm" variant="subtle" leftSection={<IconDownload size={14} />}>
+                            {t('backups.download')}
+                          </Button>
+                          <Button size="compact-sm" variant="subtle" color="orange" leftSection={<IconRestore size={14} />} onClick={() => setRestoring(backup)}>
+                            {t('backups.restore')}
+                          </Button>
+                          <Button
+                            size="compact-sm"
+                            variant="subtle"
+                            color="red"
+                            leftSection={<IconTrash size={14} />}
+                            onClick={async () => {
+                              try {
+                                await api.delete(`/backups/${backup.name}`);
+                                await client.invalidateQueries({ queryKey: keys.backups });
+                              } catch (error) {
+                                notifyError(error);
+                              }
+                            }}
+                          >
+                            {t('common.delete')}
+                          </Button>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+          )}
+        </Stack>
+        <Modal opened={restoring !== null} onClose={() => setRestoring(null)} title={<Text fw={700}>{t('backups.restoreTitle')}</Text>}>
+          <Stack>
+            <Text>{t('backups.restoreText', { name: restoring?.name })}</Text>
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setRestoring(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                color="orange"
+                onClick={async () => {
+                  const target = restoring;
+                  setRestoring(null);
+                  if (!target) return;
+                  try {
+                    await afterRestore(await api.post<BackupDto>(`/backups/${target.name}/restore`));
+                  } catch (error) {
+                    notifyError(error);
+                  }
+                }}
+              >
+                {t('backups.restore')}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      </Paper>
+      <StorageCard />
+    </Stack>
+  );
+}
+
+/** Files are not part of the backups; this shows what is stored and removes what nothing refers to. */
+function StorageCard() {
+  const { t } = useTranslation();
+  const stats = useFileStats();
+  const cleanup = useCleanupFiles();
+  const locale = currentLocale();
+  const data = stats.data;
+  return (
+    <Paper className="mcas-card" p="lg">
+      <Stack gap="xs">
+        <Title order={4}>{t('storage.title')}</Title>
+        <Text size="sm" c="dimmed">
+          {t('storage.text')}
+        </Text>
+        {data && (
+          <>
+            <Text size="sm">{t('storage.summary', { n: data.files, size: formatBytes(data.bytes, locale) })}</Text>
+            {data.missingFiles > 0 && (
+              <Text size="sm" c="orange">
+                {t('storage.missing', { n: data.missingFiles })}
+              </Text>
+            )}
+            {data.unusedFiles > 0 && (
+              <Group justify="space-between" wrap="wrap">
+                <Text size="sm">{t('storage.unused', { n: data.unusedFiles, size: formatBytes(data.unusedBytes, locale) })}</Text>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="orange"
+                  loading={cleanup.isPending}
+                  onClick={async () => {
+                    try {
+                      const result = await cleanup.mutateAsync();
+                      notifySuccess(t('storage.cleaned', { n: result.removedFiles }));
+                    } catch (error) {
+                      notifyError(error);
+                    }
+                  }}
+                >
+                  {t('storage.cleanup')}
+                </Button>
+              </Group>
+            )}
+          </>
         )}
       </Stack>
-      <Modal opened={restoring !== null} onClose={() => setRestoring(null)} title={<Text fw={700}>{t('backups.restoreTitle')}</Text>}>
-        <Stack>
-          <Text>{t('backups.restoreText', { name: restoring?.name })}</Text>
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setRestoring(null)}>
-              {t('common.cancel')}
-            </Button>
-            <Button
-              color="orange"
-              onClick={async () => {
-                const target = restoring;
-                setRestoring(null);
-                if (!target) return;
-                try {
-                  await afterRestore(await api.post<BackupDto>(`/backups/${target.name}/restore`));
-                } catch (error) {
-                  notifyError(error);
-                }
-              }}
-            >
-              {t('backups.restore')}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
     </Paper>
   );
 }
@@ -401,6 +456,7 @@ function CatalogsTab() {
   const container = useModalItem<ContainerDto | 'new'>();
   const tag = useModalItem<TagDto | 'new'>();
   const symptom = useModalItem<SymptomDefDto | 'new'>();
+  const labTest = useModalItem<LabTestDto | 'new'>();
 
   return (
     <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
@@ -479,6 +535,42 @@ function CatalogsTab() {
           })}
         </SimpleGrid>
       </Paper>
+      <Paper className="mcas-card" p="lg" style={{ gridColumn: '1 / -1' }}>
+        <Group justify="space-between" mb="sm">
+          <Title order={4}>{t('catalogs.labTests')}</Title>
+          <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => labTest.open('new')}>
+            {t('common.newItem')}
+          </Button>
+        </Group>
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }} spacing="md">
+          {LAB_CATEGORIES.map((category) => {
+            const items = catalog.data?.labTests.filter((test) => test.category === category) ?? [];
+            if (items.length === 0) return null;
+            return (
+              <Stack key={category} gap={4}>
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+                  {t(`labCategory.${category}`)}
+                </Text>
+                {items.map((item) => (
+                  <Badge
+                    key={item.id}
+                    variant={item.isActive ? 'light' : 'outline'}
+                    color={item.isActive ? (CATEGORY_COLORS[category] ?? 'gray') : 'gray'}
+                    style={{ cursor: 'pointer', textTransform: 'none' }}
+                    onClick={() => labTest.open(item)}
+                    size="lg"
+                  >
+                    {labTestName(item, t)}
+                  </Badge>
+                ))}
+              </Stack>
+            );
+          })}
+        </SimpleGrid>
+      </Paper>
+      <Modal opened={labTest.opened} onClose={labTest.close} onExitTransitionEnd={labTest.onExitTransitionEnd} title={<Text fw={700}>{t('catalogs.labTests')}</Text>}>
+        {labTest.item !== null && <LabTestForm item={labTest.item === 'new' ? undefined : labTest.item} onClose={labTest.close} />}
+      </Modal>
       <Modal opened={symptom.opened} onClose={symptom.close} onExitTransitionEnd={symptom.onExitTransitionEnd} title={<Text fw={700}>{t('catalogs.symptoms')}</Text>}>
         {symptom.item !== null && <SymptomDefForm item={symptom.item === 'new' ? undefined : symptom.item} onClose={symptom.close} />}
       </Modal>
@@ -621,6 +713,69 @@ function SymptomDefForm({ item, onClose }: { item?: SymptomDefDto; onClose: () =
         />
         <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
         <CatalogActions kind="symptoms" item={item} busy={save.isPending} onClose={onClose} />
+      </Stack>
+    </form>
+  );
+}
+
+function LabTestForm({ item, onClose }: { item?: LabTestDto; onClose: () => void }) {
+  const { t } = useTranslation();
+  const save = useSaveCatalogItem('lab-tests');
+  const builtIn = item?.seedKey != null;
+  const [name, setName] = useState(item?.name ?? '');
+  const [category, setCategory] = useState<string>(item?.category ?? 'OTHER');
+  const [specimen, setSpecimen] = useState<string>(item?.specimen ?? 'SERUM');
+  const [unit, setUnit] = useState(item?.unit ?? '');
+  const [active, setActive] = useState(item?.isActive ?? true);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void runSave(
+          () =>
+            save.mutateAsync({
+              id: item?.id,
+              input: {
+                name: name.trim() || null,
+                category,
+                specimen,
+                unit: unit.trim() || null,
+                sortOrder: item?.sortOrder ?? 0,
+                isActive: active,
+                baseRev: item?.rev ?? null,
+              },
+            }),
+          onClose,
+        );
+      }}
+    >
+      <Stack>
+        <TextInput
+          label={t('common.name')}
+          value={name}
+          onChange={(e) => setName(e.currentTarget.value)}
+          placeholder={builtIn ? labTestName({ name: null, seedKey: item?.seedKey ?? null }, t) : undefined}
+          description={builtIn ? t('catalogs.builtInHint') : undefined}
+          required={!builtIn}
+          data-autofocus
+        />
+        <Select
+          label={t('common.category')}
+          data={LAB_CATEGORIES.map((value) => ({ value, label: t(`labCategory.${value}`) }))}
+          value={category}
+          onChange={(value) => setCategory(value ?? 'OTHER')}
+          allowDeselect={false}
+        />
+        <Select
+          label={t('labs.specimen')}
+          data={SPECIMENS.map((value) => ({ value, label: t(`specimen.${value}`) }))}
+          value={specimen}
+          onChange={(value) => setSpecimen(value ?? 'OTHER')}
+          allowDeselect={false}
+        />
+        <TextInput label={t('labs.unit')} description={t('catalogs.labUnitHint')} value={unit} onChange={(e) => setUnit(e.currentTarget.value)} />
+        <Switch label={t('common.active')} checked={active} onChange={(e) => setActive(e.currentTarget.checked)} />
+        <CatalogActions kind="lab-tests" item={item} busy={save.isPending} onClose={onClose} />
       </Stack>
     </form>
   );

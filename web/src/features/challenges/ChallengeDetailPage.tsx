@@ -34,6 +34,7 @@ import { formatDateShort, formatDateTime, timeOf, timestampAt, today } from '../
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { EntryModal } from '../journal/EntryModal';
 import { GradeBadge, LabChecklist } from '../journal/SymptomForms';
+import { ChallengeFilesCard } from '../labs/LinkedCards';
 import { CheckList, ConfounderList, EmergencyHint, OutcomeBadge, SafetyAlert, StatusBadge, useRefNames, VerdictBadge } from './parts';
 
 export function ChallengeDetailPage() {
@@ -179,6 +180,8 @@ function ChallengeDetail({ data, catalog }: { data: ChallengeEvaluationDto; cata
                 onLogMeal={() => setLogDate(step.plannedDate > today() ? today() : step.plannedDate)}
               />
             ))}
+
+            <ChallengeFilesCard challenge={challenge} />
 
             {challenge.status !== 'PLANNED' && (
               <Paper className="mcas-card" p="md">

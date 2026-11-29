@@ -2,6 +2,16 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from './client';
 import type {
   ApplyVerdictInput,
+  AttachmentDto,
+  AttachmentInput,
+  FileCleanupDto,
+  FileStatsDto,
+  LabReportDto,
+  LabResultBatchInput,
+  LabResultDto,
+  LabResultInput,
+  LabTestDto,
+  LabTestInput,
   BackupDto,
   ChallengeDto,
   ChallengeEvaluationDto,
@@ -74,6 +84,10 @@ export const keys = {
   schedules: ['schedules'] as const,
   scheduleSuggestions: ['schedules', 'suggestions'] as const,
   therapy: ['analysis', 'therapy'] as const,
+  labReport: ['labs', 'report'] as const,
+  labResults: (query: string) => ['labs', 'results', query] as const,
+  attachments: (query: string) => ['attachments', query] as const,
+  fileStats: ['files', 'stats'] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -269,7 +283,7 @@ export function usePatchDailyLog(date: string) {
   });
 }
 
-export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications' | 'symptoms';
+export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications' | 'symptoms' | 'lab-tests';
 
 type CatalogInputs = {
   containers: ContainerInput;
@@ -277,6 +291,7 @@ type CatalogInputs = {
   tags: TagInput;
   medications: MedicationDefInput;
   symptoms: SymptomDefInput;
+  'lab-tests': LabTestInput;
 };
 type CatalogDtos = {
   containers: ContainerDto;
@@ -284,6 +299,7 @@ type CatalogDtos = {
   tags: TagDto;
   medications: MedicationDefDto;
   symptoms: SymptomDefDto;
+  'lab-tests': LabTestDto;
 };
 
 export function useSaveCatalogItem<K extends CatalogKind>(kind: K) {
@@ -426,4 +442,122 @@ export function useDeleteSchedule() {
     mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/medication-schedules/${id}?baseRev=${rev}`),
     onSettled: invalidate,
   });
+}
+
+// ---- Lab values ------------------------------------------------------------------------------
+
+export interface LabResultFilter {
+  testId?: string;
+  episodeId?: string;
+  from?: string;
+  to?: string;
+}
+
+function filterQuery(filter: object): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) if (value) params.set(key, String(value));
+  return params.toString();
+}
+
+export function useLabReport() {
+  return useQuery({ queryKey: keys.labReport, queryFn: () => api.get<LabReportDto>('/labs/report'), staleTime: 30_000 });
+}
+
+export function useLabResults(filter: LabResultFilter = {}, enabled = true) {
+  const qs = filterQuery(filter);
+  return useQuery({
+    queryKey: keys.labResults(qs),
+    queryFn: () => api.get<LabResultDto[]>(`/lab-results?${qs}`),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Lab values show up in the lab page, the day and the reaction. */
+function useInvalidateLabs() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: ['labs'] });
+    void client.invalidateQueries({ queryKey: ['day'] });
+  };
+}
+
+export function useSaveLabResult() {
+  const invalidate = useInvalidateLabs();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: LabResultInput }) =>
+      id ? api.put<LabResultDto>(`/lab-results/${id}`, input) : api.post<LabResultDto>('/lab-results', input),
+    onSettled: invalidate,
+  });
+}
+
+/** All values of one report at once – saved completely or not at all. */
+export function useSaveLabReport() {
+  const invalidate = useInvalidateLabs();
+  return useMutation({
+    mutationFn: (input: LabResultBatchInput) => api.post<LabResultDto[]>('/lab-results/batch', input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteLabResult() {
+  const invalidate = useInvalidateLabs();
+  return useMutation({
+    mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/lab-results/${id}?baseRev=${rev}`),
+    onSettled: invalidate,
+  });
+}
+
+// ---- Documents and photos --------------------------------------------------------------------
+
+export interface AttachmentFilter {
+  episodeId?: string;
+  challengeId?: string;
+  date?: string;
+}
+
+export function useAttachments(filter: AttachmentFilter = {}, enabled = true) {
+  const qs = filterQuery(filter);
+  return useQuery({
+    queryKey: keys.attachments(qs),
+    queryFn: () => api.get<AttachmentDto[]>(`/attachments?${qs}`),
+    enabled,
+    staleTime: 30_000,
+  });
+}
+
+/** Files appear in the gallery, the day, reactions and challenges; deleting one unlinks lab values. */
+export function useInvalidateFiles() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: ['attachments'] });
+    void client.invalidateQueries({ queryKey: ['files'] });
+    void client.invalidateQueries({ queryKey: ['day'] });
+    void client.invalidateQueries({ queryKey: ['labs'] });
+  };
+}
+
+export function useSaveAttachment() {
+  const invalidate = useInvalidateFiles();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AttachmentInput }) => api.put<AttachmentDto>(`/attachments/${id}`, input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteAttachment() {
+  const invalidate = useInvalidateFiles();
+  return useMutation({
+    mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/attachments/${id}?baseRev=${rev}`),
+    onSettled: invalidate,
+  });
+}
+
+export function useFileStats() {
+  return useQuery({ queryKey: keys.fileStats, queryFn: () => api.get<FileStatsDto>('/files/stats') });
+}
+
+export function useCleanupFiles() {
+  const invalidate = useInvalidateFiles();
+  return useMutation({ mutationFn: () => api.post<FileCleanupDto>('/files/cleanup'), onSettled: invalidate });
 }

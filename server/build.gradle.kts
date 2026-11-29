@@ -36,6 +36,22 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// Downloads what compiling and packaging need without any sources, so the Docker build keeps the jars in its
+// cached dependency layer instead of fetching them from Maven Central on every source change. Kotlin 2.4 compiles
+// through kotlinBuildToolsApiClasspath; older setups use kotlinCompilerClasspath – whichever exists is resolved.
+tasks.register("resolveDependencies") {
+    val names = setOf(
+        "compileClasspath",
+        "runtimeClasspath",
+        "kotlinBuildToolsApiClasspath",
+        "kotlinCompilerClasspath",
+        "kotlinCompilerPluginClasspathMain",
+    )
+    val classpaths = files(configurations.matching { it.name in names })
+    inputs.files(classpaths)
+    doLast { logger.lifecycle("Resolved ${classpaths.files.size} files") }
+}
+
 tasks.test {
     useJUnitPlatform()
     systemProperty("mcas.repoRoot", rootDir.absolutePath)

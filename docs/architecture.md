@@ -17,11 +17,13 @@ flowchart LR
         Store --> Db[("SQLite<br/>/data/mcas.db")]
         Read --> Db
         Analysis --> Db
+        Api --> FileStore["FileStore + Thumbnails<br/>content-adressiert"]
+        FileStore --> Blobs[("/data/files<br/>/data/cache")]
         Backup["BackupService<br/>VACUUM INTO"] --> Files[("/data/backups")]
     end
 ```
 
-Ein Prozess, eine SQLite-Datei, ein Volume. Die Web-App wird vom selben Server ausgeliefert; es gibt keine externen
+Ein Prozess, eine SQLite-Datei plus Dateiablage, ein Volume. Die Web-App wird vom selben Server ausgeliefert; es gibt keine externen
 Anfragen zur Laufzeit.
 
 ## Server
@@ -35,8 +37,9 @@ Anfragen zur Laufzeit.
 | `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
 | `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`) |
-| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung |
+| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`) |
+| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel |
+| `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
 | `auth/` | Setup, Login, Sessions, Rate-Limit |
 | `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
 | `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen, Auslieferung der SPA |
@@ -48,8 +51,8 @@ Anfragen zur Laufzeit.
   Lesen-dann-Schreiben) und ein Lese-Pool mit vier `query_only`-Verbindungen. Ein Read/Write-Gate erlaubt der
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
-- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`),
-  WAL und Fremdschlüssel an.
+- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`,
+  `V4__labs_attachments.sql`), WAL und Fremdschlüssel an.
 - **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
   wie die Austest-Stufen, als ein Feld verglichen), Nullbarkeit, Fremdschlüssel und für App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
   Fremdschlüssel-Reihenfolge).
@@ -58,14 +61,20 @@ Anfragen zur Laufzeit.
   (`RowStore.tombstone`). Siehe [ADR 0004](adr/0004-tombstones-changelog-baserev.md).
 - **Konflikte im Web:** PUT/DELETE senden `baseRev`; weicht die gespeicherte `rev` ab, antwortet der Server mit 409
   `stale` und die Web-App lädt neu.
-- **Seeds** (`db/Seeds.kt`): Symptom-Katalog mit festen UUIDv5-IDs, beim Start nur eingefügt, wenn die ID fehlt.
+- **Seeds** (`db/Seeds.kt`): Symptom- und Labortest-Katalog mit festen UUIDv5-IDs, beim Start und nach jedem
+  Wiederherstellen nur eingefügt, wenn die ID fehlt.
+- **Löschen durch den Nutzer** (`EntryService.delete`): optionale Verweise lebender Zeilen auf die gelöschte Zeile
+  werden auf `null` gesetzt (Symptome, Laborwerte und Dateien einer Reaktion, Dateien eines Austests, Laborwerte eines
+  Befunds); Kataloge sind nur löschbar, solange sie unbenutzt sind. Der Import tombstonet ohne dieses Lösen.
 
 ### Import und Export
 
 - `ImportSources` liest eine App-`.db` (read-only, Schema geprüft) oder ein CSV-ZIP v1 (`metadata.json` Version 1).
 - `ImportService` gleicht über `merge/ThreeWayMerge` gegen `import_base` ab; Modi Abgleich, Ersetzen und „Nur ergänzen“.
   Vor jedem Import entsteht ein Backup; der Bericht zählt neu, geändert, gelöscht und Konflikte je Tabelle.
-- `ExportService`: CSV-ZIP im App-Format (nur `Tables.app`) und Gesamtexport (Datenbank-Kopie plus CSV aller Tabellen).
+- `ExportService`: CSV-ZIP im App-Format (nur `Tables.app`) und Gesamtexport (Datenbank-Kopie, CSV aller Tabellen und
+  die Dateien lebender Anhänge unter `files/<aa>/<sha256>`, direkt gestreamt; fehlende Dateien stehen in
+  `metadata.json`).
 
 ### Lese-Sichten
 
@@ -73,7 +82,7 @@ Anfragen zur Laufzeit.
 
 | Sicht | Inhalt |
 |---|---|
-| `detail(date)` | alle Einträge eines Tages |
+| `detail(date)` | alle Einträge eines Tages, auch Laborwerte und Dateien |
 | `summaries(from, to)` | eine Zeile pro Tag mit Daten (Kalender, Tabelle, Trends): Trinkmenge Tag/Nacht, Mahlzeiten, Medikamente, Tags, Symptomlast, Reaktionen, höchster Grad |
 | `episodes(from, to)` | Reaktionen mit zugehörigen Symptomen und Medikamenten |
 | `timeline(fromTs, toTs)` | alle Ereignisse eines Zeitfensters (max. 15 Tage), z. B. für die Vorgeschichte einer Reaktion; korrigiert Aufwachzeiten mit dem alten Datumsfehler |
@@ -96,6 +105,35 @@ Beide Tabellen sind server-eigen (kein `appCsvHeader`): Import und App-Export fa
 Backups enthalten sie. Ein auf dem Handy gelöschtes Lebensmittel bzw. Medikament, das ein Austest bzw. eine Phase noch
 nutzt, kommt beim Import archiviert zurück; solange es genutzt wird, ist es nicht löschbar.
 
+### Labor und Dateien
+
+Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in [analysis.md](analysis.md#labor-einheiten-und-tryptase-regel).
+
+| Teil | Aufgabe |
+|---|---|
+| `db/Tables.labTests`, `labResults` | Katalog (Seeds, Art, Material, Vorbelegung der Einheit) und Werte wie im Befund: Zahl mit Vergleichszeichen oder Text, Einheit, Referenz, Kontext Basis/akut/Routine, Reaktion, Befund-Datei |
+| `db/Tables.attachments` | Foto oder Dokument: Art, mime, Größe, SHA-256, Dateiname, Titel, Dokumenttyp, Tag und Uhrzeit, Reaktion, Austest |
+| `api/LabService` | CRUD, ganzer Befund in einer Transaktion (`/batch`), Bericht |
+| `analysis/LabUnits`, `LabReport` | Einheiten-Arten mit exakten Zehnerpotenz-Faktoren; Reihen je Test, Referenz-Markierung, Tryptase-Regel |
+| `api/AttachmentService` | Upload, Metadaten, Löschen, Ausliefern, Statistik und Aufräumen |
+| `files/FileStore` | `/data/files/<aa>/<sha256>`, Staging in `/data/files/.incoming`, Pfade nur aus geprüften Hashes |
+| `files/FileTypes`, `Exif` | Erkennung am Inhalt (JPEG, PNG, WebP, HEIC/HEIF, PDF); JPEG-Kopf: Größe, progressiv, Drehung, Aufnahmezeit |
+| `files/Thumbnails` | 400-px-JPEG mit ImageIO in `/data/cache/thumbs`, abgesichert gegen Speicherspitzen und Absturzschleifen |
+
+- **Upload** (`POST /api/attachments?fileName&date&timestamp&episodeId&challengeId`, Datei als Body): Kontext prüfen,
+  in die Staging-Ablage streamen und dabei hashen (Limit `MCAS_MAX_FILE_MB`), Typ erkennen, in **einem** `db.write`
+  die Zeile einfügen und die Datei atomar ablegen (gleicher Inhalt: vorhandene Datei bleibt). Datum und Uhrzeit kommen
+  aus der EXIF-Aufnahmezeit, sonst aus dem Kontext.
+- **Löschen:** Tombstone und Lösen der Laborwerte committen, danach in einem zweiten `db.write` prüfen, ob noch ein
+  lebender Anhang denselben Hash nutzt, und sonst Datei und Vorschau löschen.
+- **Ausliefern** (`/content`, `/thumbnail`): `LocalPathContent` mit dem gespeicherten Typ, ETag = Hash,
+  `private, no-cache`, `Cross-Origin-Resource-Policy: same-origin`, `Content-Disposition` mit ASCII-`filename` und
+  bei Bedarf UTF-8-`filename*`. Die CSP setzt `SecurityHeaders` erst beim Senden; die Route übersteuert sie per
+  Call-Attribut (PDF: keine, Bilder und Downloads: `sandbox`).
+- **Statistik und Aufräumen** (`/api/files/stats`, `/api/files/cleanup`): vergleicht die Ablage mit lebenden Anhängen
+  und den Anhängen aller aufbewahrten Backups (read-only gelesen).
+- Laborwerte und Dateien sind server-eigen (kein `appCsvHeader`) und keine Eingabe der Analyse.
+
 ### Analyse
 
 Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
@@ -110,7 +148,7 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
    - `Correlations`
    - `TherapyEngine` (Vorher/Nachher) und `ChallengeEvaluator` (eigener, kurzer Zeitraum um den Austest)
 4. Ergebnisse werden je Parameter und Datenstand zwischengespeichert. Der Schlüssel ist die höchste `rev` im
-   `change_log` ohne Austest-Einträge plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit
+   `change_log` ohne Austest-, Labor- und Datei-Einträge plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit
    vollständig werden. Für Austest-Prüfungen gibt es mit `watchList()` einen billigen Einzel-Durchlauf ohne
    Verschiebetest, damit die Austest-Seite nie auf den Permutationsbericht wartet.
 5. Endpunkte:
@@ -119,6 +157,8 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
    - `/api/overview` (mit aktivem Austest)
    - `/api/challenges` (CRUD), `/{id}/evaluation`, `/precheck`, `/{id}/apply-verdict`
    - `/api/medication-schedules` (CRUD), `/{id}/change`, `/suggestions`
+   - `/api/lab-tests`, `/api/lab-results` (CRUD, `/batch`), `/api/labs/report`
+   - `/api/attachments` (Upload, PUT, DELETE, `/{id}/content`, `/{id}/thumbnail`), `/api/files/stats`, `/cleanup`
 
 ### Authentifizierung und Sicherheit
 
@@ -128,7 +168,9 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
   und Info verlangen eine Session.
 - **CSRF:** Schreibende Aufrufe müssen den Header `X-Requested-With: mcas` tragen.
 - **Login-Rate-Limit:** höchstens 10 Fehlversuche je Client in 15 Minuten.
-- **Sicherheits-Header:** Content-Security-Policy, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- **Sicherheits-Header:** Content-Security-Policy (je Antwort übersteuerbar, siehe Dateien), `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.
+- **Uploads:** nur Bilder und PDFs, erkannt am Inhalt; SVG, HTML, XML und Text werden abgelehnt.
 - **Fehler** sind `ApiException(status, code)`; die Web-App übersetzt `code` unter `errors.<code>`.
 
 ### Backups
@@ -137,7 +179,9 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 - `BackupService`: `VACUUM INTO` nach `/data/backups/mcas-<zeit>-<art>.db`.
   - Aufbewahrung: 14 Tage, 8 Wochen, 12 Monate.
   - Manuelle und Sicherheits-Backups: jeweils die neuesten 20.
-- Wiederherstellung: Sicherheits-Backup, Datei tauschen, neue Server-Epoche.
+- Wiederherstellung: Sicherheits-Backup, Datei tauschen, neue Server-Epoche, fehlende Seeds ergänzen.
+- Backups enthalten nur die Datenbank. Dateien unter `/data/files` sichert der Betrieb mit dem ganzen Volume;
+  `/data/cache` ist abgeleitet und darf fehlen.
 
 ## Web-App
 
@@ -147,15 +191,15 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 |---|---|
 | `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse) |
 | `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper, `PageHeader`, Picker |
-| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Einstellungen, Auth |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Einstellungen, Auth |
 | `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
 | `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
-| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln |
+| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt) |
 
 - **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`,
   `overview` und `challenges`; Katalogänderungen invalidieren `catalog` und `analysis`; Phasen zusätzlich `schedules`
-  und `challenges`.
-- **Code-Splitting:** Trends, Analyse und Medikamente laden lazy, damit ECharts nicht im Haupt-Chunk landet.
+  und `challenges`; Laborwerte `labs` und `day`; Dateien `attachments`, `files`, `day` und `labs`.
+- **Code-Splitting:** Trends, Analyse, Medikamente und Labor laden lazy, damit ECharts nicht im Haupt-Chunk landet.
 - **Gestaltung:** Mantine-Theme mit Teal der App, Hell/Dunkel; Diagramme mit ECharts, eine y-Achse pro Diagramm,
   Status-Farben nur mit Icon und Text.
 
@@ -164,11 +208,15 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 - **Dockerfile:**
   - Mehrstufig: Web-Build (Node) und Server-Build (Gradle) laufen auf der Build-Plattform, damit arm64 nicht unter
     QEMU kompiliert wird; das Laufzeit-Image ist `eclipse-temurin:21-jre`.
+  - Eine eigene Schicht lädt vorab alle JARs (`:server:resolveDependencies`, nur Build-Dateien kopiert). Sie bleibt im
+    CI-Cache, solange sich die Build-Dateien nicht ändern; sonst würde jeder Build alles von Maven Central holen, das
+    bei vielen Downloads mit 429 antwortet. `gradle.properties` lässt Gradle 429 außerdem länger wiederholen.
   - Das Entrypoint-Skript setzt den Besitz von `/data` auf `PUID`/`PGID` und startet den Server ohne Root.
   - `HEALTHCHECK` auf `/healthz`.
 - **CI** (`.github/workflows/ci.yml`):
   - Job „Tests“: Server-Tests, Web-Typecheck, Unit-Tests, Build und Playwright-E2E gegen das echte Server-Paket.
-  - Job „Docker image“: Smoke-Test des Containers.
+  - Job „Docker image“: Smoke-Test des Containers, inklusive Upload eines synthetischen PNG und Abruf des
+    Vorschaubilds (prüft ImageIO im echten Laufzeit-Image).
   - Auf `main` zusätzlich: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` mit `latest` und `v0.0.N`, Git-Tag
     und GitHub-Release.
 - **Konfiguration:** Umgebungsvariablen siehe [README](../README.md#konfiguration); Betrieb hinter VPN oder Reverse Proxy

@@ -8,6 +8,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.hooks.ResponseBodyReadyForSend
 import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.routing.Route
@@ -25,6 +26,15 @@ private const val CSP = "default-src 'self'; script-src 'self'; style-src 'self'
     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
     "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 
+/**
+ * Per-call replacement for the page CSP; an empty string sends none. Headers cannot be removed once
+ * appended and a second CSP would only tighten, so the CSP is written when the response is sent.
+ */
+val CspOverride = AttributeKey<String>("mcasCspOverride")
+
+/** Uploaded images and downloads: never a document that could run anything. */
+const val FILE_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
 val SecurityHeaders = createApplicationPlugin("SecurityHeaders") {
     onCall { call ->
         with(call.response.headers) {
@@ -32,8 +42,13 @@ val SecurityHeaders = createApplicationPlugin("SecurityHeaders") {
             append("X-Frame-Options", "DENY")
             append("Referrer-Policy", "no-referrer")
             append("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-            append("Content-Security-Policy", CSP)
         }
+    }
+    on(ResponseBodyReadyForSend) { call, _ ->
+        val headers = call.response.headers
+        if (headers.contains("Content-Security-Policy")) return@on
+        val csp = call.attributes.getOrNull(CspOverride) ?: CSP
+        if (csp.isNotEmpty()) headers.append("Content-Security-Policy", csp)
     }
 }
 

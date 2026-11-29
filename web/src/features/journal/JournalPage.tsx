@@ -24,6 +24,7 @@ import { currentLocale } from '../../i18n';
 import { formatDateLong, ISO, shiftDate, today } from '../../lib/dates';
 import type { JournalSearch } from '../../router';
 import { CheckInPanel } from './CheckInPanel';
+import { DayLabsCard } from '../labs/LinkedCards';
 import { EntryModal, type EditTarget } from './EntryModal';
 import { MonthHeatmap } from './MonthHeatmap';
 import { Timeline } from './Timeline';
@@ -140,6 +141,7 @@ export function JournalPage() {
             <Stack gap="lg">
               <CheckInPanel key={date} date={date} log={day.data?.dailyLog ?? null} />
               {day.data && <Timeline day={day.data} catalog={catalog.data} onEdit={setTarget} />}
+              {day.data && <DayLabsCard day={day.data} />}
             </Stack>
           )}
         </Grid.Col>

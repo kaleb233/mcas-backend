@@ -200,6 +200,39 @@ und den Status übernimmt der Mensch ([ADR 0012](adr/0012-challenges-therapy-pha
   verknüpften Reaktion ab Grad 3 oder einer früheren kritischen Austest-Stufe. Starten verlangt dann eine frische
   Bestätigung. Ab Grad 3 zeigt die Stufe die Notfall-Labor-Checkliste.
 
+## Labor: Einheiten und Tryptase-Regel
+
+Code: `analysis/LabUnits.kt`, `analysis/LabReport.kt`. Begründung in [ADR 0013](adr/0013-labs-files.md).
+
+**Einheiten.** Gespeichert wird jeder Wert genau wie im Befund. Für Diagramm und Regel erkennt `LabUnits`
+gleichbedeutende Schreibweisen (µ/μ, mcg, IE, Gpt/l, 10⁹/l, Tsd./µl, /mm³, /Tag, „Krea“ …) und rechnet innerhalb
+einer Art (Masse/Volumen, Masse/Masse, Masse/mol, Masse/24 h, Zellzahl/Volumen, Aktivität, Prozent, molar) nur mit
+Zehnerpotenzen um – exakt mit Dezimalzahlen. `G/l` (Giga-Zellen) ist nicht `g/l` (Gramm): Der Zähler behält seine
+Groß-/Kleinschreibung. Molare Umrechnungen gibt es nicht; µg/mmol Kreatinin ist eine andere Art als µg/g. Je Test
+entsteht eine Reihe pro Art, die erste in der Einheit des Tests; umgerechnete Werte sind markiert. „über/unter
+Referenz“ wird je Wert in seiner eigenen Einheit bestimmt, Werte mit Vergleichszeichen nur, wenn es eindeutig ist.
+
+**Tryptase-20 %+2-Regel** (Valent et al., Int Arch Allergy Immunol 2012; Algorithmus J Allergy Clin Immunol Pract
+2019), für jeden Wert mit Kontext „akut“ des mitgelieferten Tests „Tryptase“:
+
+- Schwelle = 1,2 × Basis + 2 ng/ml, gerechnet in ng/ml und angezeigt in der Einheit des Tests. **Erfüllt** heißt
+  akut ≥ Schwelle („um mindestens 20 % + 2“).
+- **Basis:** der zeitlich nächste Wert mit Kontext „Basis“ (vorher oder nachher), der nicht während oder weniger als
+  24 h nach einer Reaktion abgenommen wurde. Reaktionen sind dabei Episoden (offen = 6 h), Symptome ab Schwere 2
+  (mit Dauer) und live erfasste SYMPTOM-Tags; ohne Uhrzeit wird der ganze Tag geprüft, ein nachgetragener
+  SYMPTOM-Tag am Tag oder Vortag zählt mit. Gibt es nur solche Basiswerte, wird der nächste genommen und markiert.
+  Fiele das Ergebnis mit einem anderen zulässigen Basiswert anders aus, steht „abhängig vom Basiswert“ dabei; alle
+  anderen Basiswerte sind mit ihrer Schwelle aufklappbar.
+- **Grenzwerte:** „< 1,0“ und „> 200“ sind Intervalle. Erfüllt bzw. nicht erfüllt nur, wenn es für jeden möglichen
+  Wert gilt, sonst „nicht eindeutig“. Ohne Basis „kein Basiswert“, mit nicht umrechenbarer Einheit (z. B. nmol/l)
+  „Einheit nicht vergleichbar“.
+- **Zeitpunkt** zum Beginn der verknüpften Reaktion: < 30 min früh, 0,5–2 h optimal, 2–4 h im Fenster, > 4 h außerhalb.
+  Erfüllt außerhalb von 4 h → „außerhalb des Konsens-Zeitfensters“; nicht erfüllt bei früher oder später Abnahme →
+  „wenig aussagekräftig“. Ohne Abnahmezeit oder Verknüpfung bleibt der Zeitpunkt unbekannt.
+- **Lesart:** eine Rechenhilfe. „Erfüllt das Konsens-Kriterium für eine Mastzellaktivierung – Bewertung mit
+  Ärztin/Arzt“; unter der Schwelle „schließt eine Mastzellaktivierung nicht aus; milde oder lokale Reaktionen erfasst
+  die Formel oft nicht“. Laborwerte sind keine Eingabe der Auslöser-Analyse.
+
 ## Validierung
 
 Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) liefert die Analyse
@@ -223,10 +256,11 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“.
 - **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
 - **Medikamente → Therapiephasen**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
+- **Labor & Dokumente** (`/labs`): Verlauf je Test, Tryptase-Regel; die Regel steht auch bei der verknüpften Reaktion.
 - API: `/api/analysis/triggers` (+ `/{key}`), `/api/analysis/days`, `/api/analysis/correlations`,
   `/api/analysis/foods`, `/api/analysis/medications`, `/api/overview`, `/api/challenges/{id}/evaluation`,
-  `/api/challenges/precheck`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten zwischengespeichert;
-  Austest-Änderungen zählen dabei nicht als neuer Datenstand.
+  `/api/challenges/precheck`, `/api/labs/report`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten
+  zwischengespeichert; Änderungen an Austesten, Laborwerten und Dateien zählen dabei nicht als neuer Datenstand.
 
 ## Abweichungen vom ersten Entwurf
 
@@ -237,6 +271,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   bleibt durch die Schichtung erhalten.
 - Vorher/Nachher (Phase 4a): t-Intervall über Wochenblöcke mit Korrelations-Korrektur statt Perzentil-Bootstrap
   (14–25 % Fehlalarme bei ~4 Blöcken je Seite) und Routinetage statt beobachteter Tage (ergebnisunabhängig).
+- Tryptase-Regel (Phase 4b): „≥“ statt „>“ aus der Skizze, wie im Konsens („mindestens 20 % + 2“); Basis ist der
+  nächste Wert ohne Reaktion in den 24 h davor, nicht einfach der nächste.
 
 ## Grenzen
 
@@ -248,3 +284,5 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   einen Unterschied erzeugen oder verdecken; mit 4 Wochen je Seite werden nur große Änderungen sichtbar.
 - Bei häufigen Reaktionen sagt eine Reaktion im 72-h-Fenster einer Austest-Stufe wenig; die Zufallsrate zeigt, wie
   wenig.
+- Die Tryptase-Regel hängt an gut erfassten Zeitpunkten: Ohne Abnahmezeit und verknüpfte Reaktion fehlt die
+  Einordnung des Zeitfensters, und ein falsch als „Basis“ markierter Wert verschiebt die Schwelle.

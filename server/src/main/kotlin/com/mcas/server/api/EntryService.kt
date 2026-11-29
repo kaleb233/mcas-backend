@@ -64,18 +64,27 @@ class EntryService(private val db: Database, private val store: RowStore) {
                 val uses = usageCount(conn, spec, id)
                 if (uses > 0) conflict("in_use", "still used by $uses entries; archive it instead")
             }
-            if (spec === Tables.episodes) detachSymptoms(conn, id)
+            detachChildren(conn, spec, id)
             store.tombstone(conn, spec, id, SOURCE)
         }
     }
 
-    /** Symptoms of a deleted reaction stay, they just no longer belong to it. */
-    private fun detachSymptoms(conn: Connection, episodeId: String) {
-        for (entry in store.list(conn, Tables.symptomEntries, "deleted = 0 AND episodeId = ?", listOf(episodeId))) {
-            val data = LinkedHashMap(entry.data)
-            data["episodeId"] = null
-            data["updatedAt"] = maxOf(store.now(), entry.updatedAt + 1)
-            store.put(conn, Tables.symptomEntries, data, SOURCE)
+    /**
+     * Rows that point to a deleted row through an optional link stay; they just lose the link (symptoms,
+     * lab values and files of a deleted reaction, files of a deleted challenge, lab values of a deleted
+     * report). Only for deletions by the user – the importer tombstones phone rows without this.
+     */
+    internal fun detachChildren(conn: Connection, parent: TableSpec, id: String) {
+        for (child in Tables.all) {
+            for (fk in child.fks) {
+                if (fk.refTable != parent.name || child.colByName[fk.column]?.nullable != true) continue
+                for (row in store.list(conn, child, "deleted = 0 AND ${fk.column} = ?", listOf(id))) {
+                    val data = LinkedHashMap(row.data)
+                    data[fk.column] = null
+                    data["updatedAt"] = maxOf(store.now(), row.updatedAt + 1)
+                    store.put(conn, child, data, SOURCE)
+                }
+            }
         }
     }
 
@@ -132,6 +141,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
             medications = store.list(conn, Tables.medicationDefs, "deleted = 0", orderBy = order).map { it.toMedicationDefDto() },
             symptoms = store.list(conn, Tables.symptomDefs, "deleted = 0", orderBy = "organSystem, sortOrder, COALESCE(name, seedKey) COLLATE NOCASE")
                 .map { it.toSymptomDefDto() },
+            labTests = store.list(conn, Tables.labTests, "deleted = 0", orderBy = "category, sortOrder, COALESCE(name, seedKey) COLLATE NOCASE")
+                .map { it.toLabTestDto() },
         )
     }
 
@@ -299,12 +310,17 @@ class EntryService(private val db: Database, private val store: RowStore) {
         map: (Stored) -> T,
     ): T = db.write { conn ->
         val all = values + prepare?.invoke(conn, null).orEmpty()
-        checkReferences(conn, spec, all, foodIds)
+        map(insert(conn, spec, all, foodIds))
+    }
+
+    /** Inserts a new row inside the caller's write transaction (for writes that create several rows at once). */
+    internal fun insert(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>? = null): Stored {
+        checkReferences(conn, spec, values, foodIds)
         val now = store.now()
         val id = Ids.newId()
-        val data = Values.complete(spec, all + mapOf("id" to id, "createdAt" to now, "updatedAt" to now), null, now)
+        val data = Values.complete(spec, values + mapOf("id" to id, "createdAt" to now, "updatedAt" to now), null, now)
         store.put(conn, spec, data, SOURCE, foodIds = foodIds)
-        map(store.get(conn, spec, id)!!)
+        return store.get(conn, spec, id)!!
     }
 
     internal fun <T> update(
@@ -368,6 +384,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
             Tables.symptomDefs ->
                 "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"
+            Tables.labTests -> "SELECT COUNT(*) FROM lab_results WHERE deleted = 0 AND labTestId = ?"
             else -> return 0
         }
         return conn.queryOne(sql, id) { it.getLong(1) } ?: 0L

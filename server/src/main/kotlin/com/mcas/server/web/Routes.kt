@@ -4,6 +4,13 @@ import com.mcas.server.Services
 import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.api.ApiException
 import com.mcas.server.api.ApplyVerdictInput
+import com.mcas.server.api.AttachmentInput
+import com.mcas.server.api.AttachmentService
+import com.mcas.server.api.UploadParams
+import com.mcas.server.files.FileTypes
+import io.ktor.http.ContentType
+import io.ktor.server.http.content.LocalPathContent
+import io.ktor.server.response.respondOutputStream
 import com.mcas.server.api.ContainerInput
 import com.mcas.server.api.CredentialsInput
 import com.mcas.server.api.DayTagInput
@@ -11,6 +18,7 @@ import com.mcas.server.api.DrinkInput
 import com.mcas.server.api.EntryService
 import com.mcas.server.api.FoodInput
 import com.mcas.server.api.InfoDto
+import com.mcas.server.api.LabResultBatchInput
 import com.mcas.server.api.MealInput
 import com.mcas.server.api.MedicationDefInput
 import com.mcas.server.api.MedicationEntryInput
@@ -73,6 +81,7 @@ fun Route.publicRoutes(s: Services) {
                 timeZone = s.config.zone.id,
                 needsSetup = needsSetup,
                 serverTime = System.currentTimeMillis(),
+                maxFileBytes = s.config.maxFileBytes,
             ),
         )
     }
@@ -219,6 +228,61 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
             call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.schedules.change(call.parameters["id"]!!, input) })
         }
 
+        crud(s.entries, "/lab-tests", Tables.labTests, s.labs::createTest, s.labs::updateTest)
+        get("/lab-results") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.labs.results(q["testId"], q["episodeId"], q["from"], q["to"]) })
+        }
+        post("/lab-results/batch") {
+            val input = call.receive<LabResultBatchInput>()
+            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.labs.createBatch(input) })
+        }
+        crud(s.entries, "/lab-results", Tables.labResults, s.labs::createResult, s.labs::updateResult)
+        get("/labs/report") { call.respond(withContext(Dispatchers.IO) { s.labs.report() }) }
+
+        get("/attachments") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.attachments.list(q["episodeId"], q["challengeId"], q["date"]) })
+        }
+        post("/attachments") {
+            val q = call.request.queryParameters
+            val params = UploadParams(
+                fileName = q["fileName"],
+                kind = q["kind"],
+                docType = q["docType"],
+                date = q["date"],
+                timestamp = q["timestamp"]?.let { it.toLongOrNull() ?: badRequest("validation", "timestamp must be epoch ms") },
+                episodeId = q["episodeId"],
+                challengeId = q["challengeId"],
+            )
+            val created = withContext(Dispatchers.IO) { call.receiveChannel().toInputStream().use { s.attachments.upload(it, params) } }
+            call.respond(HttpStatusCode.Created, created)
+        }
+        put("/attachments/{id}") {
+            val input = call.receive<AttachmentInput>()
+            call.respond(withContext(Dispatchers.IO) { s.attachments.update(call.parameters["id"]!!, input) })
+        }
+        delete("/attachments/{id}") {
+            val baseRev = call.request.queryParameters["baseRev"]?.toLongOrNull()
+            withContext(Dispatchers.IO) { s.attachments.delete(call.parameters["id"]!!, baseRev) }
+            call.respond(HttpStatusCode.NoContent)
+        }
+        get("/attachments/{id}/content") {
+            val (attachment, path) = withContext(Dispatchers.IO) { s.attachments.content(call.parameters["id"]!!) }
+            val inline = call.request.queryParameters["download"] != "true" && FileTypes.forMime(attachment.mime)?.inline == true
+            // Browser PDF viewers break with a sandbox CSP and ignore the others; images and downloads get the strict one.
+            call.attributes.put(CspOverride, if (inline && attachment.mime == FileTypes.PDF) "" else FILE_CSP)
+            call.response.header(HttpHeaders.ContentDisposition, disposition(inline, attachment.fileName))
+            call.sendFile(path, ContentType.parse(attachment.mime), "\"${attachment.sha256}\"")
+        }
+        get("/attachments/{id}/thumbnail") {
+            val (attachment, path) = withContext(Dispatchers.IO) { s.attachments.thumbnail(call.parameters["id"]!!) }
+            call.attributes.put(CspOverride, FILE_CSP)
+            call.sendFile(path, ContentType.Image.JPEG, "\"thumb-${attachment.sha256}\"")
+        }
+        get("/files/stats") { call.respond(withContext(Dispatchers.IO) { s.attachments.stats() }) }
+        post("/files/cleanup") { call.respond(withContext(Dispatchers.IO) { s.attachments.cleanup() }) }
+
         get("/history/{table}/{id}") {
             call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })
         }
@@ -241,7 +305,11 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
         }
 
         get("/export/full") {
-            sendGenerated(s, call, "mcas-server-export-${LocalDate.now(s.config.zone)}.zip") { s.exports.writeFullZip(it) }
+            // Streamed: with photos and documents the archive can be large, so no temporary copy.
+            call.attachment("mcas-server-export-${LocalDate.now(s.config.zone)}.zip")
+            call.respondOutputStream(ContentType.Application.Zip) {
+                withContext(Dispatchers.IO) { s.exports.writeFullZip(this@respondOutputStream) }
+            }
         }
 
         get("/backups") { call.respond(withContext(Dispatchers.IO) { s.backups.list() }) }
@@ -330,6 +398,29 @@ private fun ApplicationCall.attachment(fileName: String) {
         HttpHeaders.ContentDisposition,
         ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, fileName).toString(),
     )
+}
+
+/**
+ * Inline for viewing, attachment for downloads. `filename` is ASCII only; names with other characters
+ * also get a UTF-8 `filename*` (Ktor writes it without the `utf-8''` prefix for plain ASCII names).
+ */
+private fun disposition(inline: Boolean, fileName: String): String {
+    val ascii = AttachmentService.asciiFileName(fileName)
+    val base = (if (inline) ContentDisposition.Inline else ContentDisposition.Attachment)
+        .withParameter(ContentDisposition.Parameters.FileName, ascii)
+    return (if (ascii == fileName) base else base.withParameter(ContentDisposition.Parameters.FileNameAsterisk, fileName)).toString()
+}
+
+/** Stored files never change, so the content hash is the ETag; private, revalidated on every use. */
+private suspend fun ApplicationCall.sendFile(path: Path, type: ContentType, etag: String) {
+    response.header("Cross-Origin-Resource-Policy", "same-origin")
+    response.header(HttpHeaders.CacheControl, "private, no-cache")
+    response.header(HttpHeaders.ETag, etag)
+    if (request.headers[HttpHeaders.IfNoneMatch] == etag) {
+        respond(HttpStatusCode.NotModified)
+        return
+    }
+    respond(LocalPathContent(path, type))
 }
 
 private fun createdTmp(s: Services): Path = Files.createDirectories(s.config.tmpDir)

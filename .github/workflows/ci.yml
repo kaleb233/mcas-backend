@@ -122,6 +122,18 @@ jobs:
           curl -fsS http://127.0.0.1:8420/api/info | tee /dev/stderr | grep -q '"needsSetup":true'
           curl -fsS http://127.0.0.1:8420/journal | grep -q '<div id="root">'
           test "$(stat -c %u smoke-data/mcas.db)" = "1000"
+          # Thumbnails need ImageIO in the runtime image: upload a synthetic PNG and fetch its thumbnail.
+          python3 -c "import struct, zlib
+          w = h = 24
+          raw = b''.join(b'\x00' + bytes(sum(([200, 100 + x * 5, 60 + y * 4] for x in range(w)), [])) for y in range(h))
+          c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+          open('smoke.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b''))"
+          curl -fsS -c smoke-cookies -H 'X-Requested-With: mcas' -H 'Content-Type: application/json' \
+            -d '{"username":"smoke","password":"smoke-test-2026"}' http://127.0.0.1:8420/api/setup > /dev/null
+          id=$(curl -fsS -b smoke-cookies -H 'X-Requested-With: mcas' -H 'Content-Type: application/octet-stream' \
+            --data-binary @smoke.png 'http://127.0.0.1:8420/api/attachments?fileName=smoke.png' | jq -r .id)
+          curl -fsS -b smoke-cookies -o smoke-thumb.jpg -w '%{content_type}\n' "http://127.0.0.1:8420/api/attachments/$id/thumbnail" | grep -q '^image/jpeg'
+          test "$(head -c 2 smoke-thumb.jpg | od -An -tx1 | tr -d ' \n')" = "ffd8"
           docker logs mcas-smoke
           docker rm -f mcas-smoke
 

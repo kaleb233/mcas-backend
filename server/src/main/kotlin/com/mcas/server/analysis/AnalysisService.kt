@@ -66,9 +66,11 @@ class AnalysisService(
 
     private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate()
 
-    /** Data version for the cache. Challenge edits do not change any analysis input, so they do not count. */
-    private fun version(conn: Connection): String {
-        val rev = conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl <> 'food_challenges'") { it.getLong(1) }.first()
+    /** Data version for the cache. Challenges, lab values and files are no analysis input, so their edits do not count. */
+    internal fun version(conn: Connection): String {
+        val rev = conn.query(
+            "SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl NOT IN ('food_challenges', 'lab_tests', 'lab_results', 'attachments')",
+        ) { it.getLong(1) }.first()
         return "$rev:${SettingsStore.get(conn, SettingsStore.SERVER_EPOCH)}"
     }
 

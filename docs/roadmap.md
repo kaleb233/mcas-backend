@@ -34,6 +34,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | „Kritisch“ | bleibt: Grad ≥ 3 oder jedes Atemwegs-/Kreislauf-Symptom (Analyse und Austest) | 28.11.2026 | [ADR 0008](adr/0008-safety-rules.md) |
 | Abbruch-Empfehlung | jede Reaktion ab Schwere 2 im Stufenfenster; Zufallsrate wird angezeigt | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
 | Vorher/Nachher | 4 Wochen je Seite (geringe Trennschärfe bewusst in Kauf genommen) | 28.11.2026 | [analysis.md](analysis.md#therapiephasen-vorhernachher) |
+| Labor-Einheiten | wie im Befund gespeichert; gleichbedeutende Schreibweisen und Vorsätze nur für Diagramm und Tryptase-Regel umgerechnet, molar nie | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
+| Dateien & Backups | Backups bleiben Datenbank-Kopien; Dateien ungeschützt (Löschen entfernt sie sofort), Schutz über das Sichern von `/data` | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
+| Dateigröße | 25 MB je Datei (`MCAS_MAX_FILE_MB`) | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
+| Vorschaubilder | serverseitig (ImageIO), abgeleitete Daten ohne Backup | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
 
 ## Stand
 
@@ -47,10 +51,11 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | – | Import-Modus „Nur ergänzen“ für umgewandelte Altdaten | ✓ [#5](https://github.com/kaleb233/mcas-backend/pull/5) |
 | Checkpoint | Homelab-Deploy und Import der echten Daten – läuft, kein offenes Feedback | ✓ 28.11.2026 |
 | 4a | Austesten & Therapiephasen | ✓ [#7](https://github.com/kaleb233/mcas-backend/pull/7) |
-| **4b** | **Labor, Dokumente & Fotos** | **nächster Schritt** (Reihenfolge bestätigst du) |
+| 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
+| **4c** | **Vitals/POTS** | **nächster Schritt** (Reihenfolge bestätigst du) |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 3 | Mobiler Client | geplant |
-| 4c–4d | Vitals/Stehtest, Arztbericht & Notfallausweis | geplant |
+| 4d | Arztbericht & Notfallausweis | geplant |
 | 5 | Ausbau | später |
 
 ## Erledigt: Phase 4a – Austesten und Therapiephasen ([#7](https://github.com/kaleb233/mcas-backend/pull/7))
@@ -73,32 +78,44 @@ Begründungen in [ADR 0012](adr/0012-challenges-therapy-phases.md), Methodik in
 - **Ausblick:** ein echter N-of-1-Nachweis (An/Aus/An mit Ärztin/Arzt), eigene Austest-Vorlagen, Erinnerungen an
   Stufen (Phase 5).
 
-## Nächster Schritt: Phase 4b – Labor, Dokumente, Fotos
+## Erledigt: Phase 4b – Labor, Dokumente und Fotos ([#8](https://github.com/kaleb233/mcas-backend/pull/8))
 
-**Warum jetzt:** Austest-Ergebnisse und Reaktionen ab Grad 3 brauchen Befunde (Tryptase im Zeitfenster) und Arztbriefe
-an derselben Stelle; Phase 4d (Arztbericht) baut darauf auf.
+Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in
+[analysis.md](analysis.md#labor-einheiten-und-tryptase-regel).
 
-- **Labor:** Katalog-Seeds (Tryptase, Histamin, N-Methylhistamin, 11β-PGF2α, PGD2, LTE4, DAO-Aktivität, IgE, CRP,
-  Blutbild …) wie die Symptom-Seeds (UUIDv5 + `seedKey`); Kontext pro Wert: Basis / akut / Routine; Verlaufsdiagramm.
-- **Tryptase-20 %+2-Regel:** akuter Wert > 1,2 × Basis + 2 ng/ml – mit Formel angezeigt; verknüpfbar mit der Reaktion.
-- **Dokumente & Fotos:** PDFs (Arztbriefe, Befunde) und Fotos von Hautreaktionen in `/data/files/` (content-addressed),
-  verknüpfbar mit Tag, Reaktion, Laborwert oder Austest; Galerie mit Vorschaubildern. Fotos werden nie automatisch
-  bewertet.
+- **Laborwerte** (`/labs`, Tabellen `lab_tests`, `lab_results`): Katalog mit 15 mitgelieferten Tests (Seeds wie bei
+  den Symptomen), Werte genau wie im Befund (Zahl mit „<“/„>“ oder Text, Einheit, Referenz, Kontext Basis/akut/
+  Routine), ganzer Befund in einem Rutsch, Verlauf je Test mit Referenzband, Verknüpfung mit Reaktion und Befund-Datei.
+- **Tryptase-20 %+2-Regel**: Formel mit Zahlen, nächster Basiswert ohne Reaktion in den 24 h davor, Grenzwerte als
+  Intervalle, Abnahmezeitpunkt zur Reaktion; sichtbar auf der Labor-Seite und bei der Reaktion.
+- **Dokumente & Fotos** (Tabelle `attachments`, Dateien in `/data/files`): Hochladen per Ziehen, Galerie mit
+  Vorschaubildern, Foto-Ansicht, PDFs im neuen Tab, verknüpft mit Tag, Reaktion oder Austest; Speicher-Karte mit
+  „Aufräumen“ in den Einstellungen; Gesamtexport mit Dateien.
+- **Abweichungen von der Skizze:** `lab_results.attachmentId` statt `attachments.labResultId` (ein Befund, viele
+  Werte), keine Referenzbereiche im Katalog (laborabhängig, je Wert), Tryptase-Regel mit „≥“ wie im Konsens, Upload in
+  einem Schritt, „Aufräumen“ nur von Hand und mit Rücksicht auf aufbewahrte Backups, `/api/info` nennt das
+  Upload-Limit, Reaktionen per Link (`/reactions?episode=`) aufrufbar.
+- **Ausblick:** Volltextsuche in PDFs (Phase 5), Laborwerte und ausgewählte Fotos im Arztbericht (4d), Erfassen per
+  Foto in der neuen App (Phase 3).
+
+## Nächster Schritt: Phase 4c – Vitals/POTS
+
+**Warum jetzt:** Puls und Blutdruck nach Körperlage gehören zur MCAS-Abklärung (POTS ist häufig mitbetroffen); der
+Arztbericht (4d) soll Stehtests enthalten.
+
+- **Vitals:** Puls, Blutdruck, SpO2 mit Körperlage (liegend/sitzend/stehend), Zeitpunkt und Notiz; im Tagebuch und
+  als Verlauf.
+- **Geführter Stehtest** (NASA-Lean oder Schellong): 10 min liegen, 10 min stehen, minütliche Werte mit Countdown.
+- **Auswertung:** Puls-Anstieg ≥ 30/min innerhalb von 10 min ohne orthostatische Hypotonie (Abfall ≥ 20/10 mmHg
+  innerhalb von 3 min) – als „Kriterium erfüllt“ mit Zahlen, nie als Diagnose (wie bei der Tryptase-Regel).
 
 ### Offene Entscheidungen für die Planung
 
-- Backups: Dateien unter `/data/files` mit sichern (Archiv neben dem `VACUUM INTO`) oder nur die Datenbank?
-  Größenlimit pro Datei?
-- Vorschaubilder serverseitig erzeugen (Java ImageIO, ohne HEIC) oder im Browser beim Hochladen?
-- Laborwerte mit fester Einheit je Test (Umrechnung beim Erfassen) oder Einheit je Wert speichern?
+- Stehtest-Protokolle: beide (NASA-Lean an der Wand, Schellong frei stehend) oder nur eins?
+- Erfassung im Stehtest: Countdown mit minütlichen Eingabefeldern in der Web-App, oder nur Werte nachtragen?
+- Sollen Vitals (z. B. Ruhepuls) in die Auslöser-Analyse und die Tage-Analyse eingehen oder nur angezeigt werden?
 
 ## Danach
-
-### Phase 4c – Vitals/POTS
-
-- Puls, Blutdruck, SpO2 mit Körperlage.
-- **Geführter Stehtest** (NASA-Lean / Schellong): 10 min liegen, 10 min stehen, minütliche Werte.
-- Auswertung: Puls-Anstieg ≥ 30/min ohne orthostatische Hypotonie (≥ 20/10 mmHg Abfall innerhalb von 3 min).
 
 ### Phase 4d – Arztbericht und Notfallausweis
 
@@ -135,8 +152,8 @@ Notfallausweis offline in der App.
 | Tabelle | Phase | Inhalt |
 |---|---|---|
 | `food_challenges`, `medication_schedules` | 4a ✓ | siehe oben, [ADR 0012](adr/0012-challenges-therapy-phases.md) |
-| `lab_tests` / `lab_results` | 4b | Katalog (seedKey, Einheit, Referenz, Art) / Wert, Einheit, Referenz-Snapshot, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
-| `attachments` | 4b | id, kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, episodeId?, labResultId?, comment – Inhalt auf der Platte |
+| `lab_tests` / `lab_results` | 4b ✓ | Katalog (seedKey, Art, Material, Vorbelegung der Einheit) / Wert, Vergleichszeichen oder Text, Einheit und Referenz wie im Befund, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
+| `attachments` | 4b ✓ | kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, timestamp?, episodeId?, challengeId?, comment – Inhalt in `/data/files` |
 | `vital_entries` / `stand_tests` | 4c | Puls, RR, SpO2, Lage, standTestId? / Protokoll NASA_LEAN/SCHELLONG, Start |
 | `profile` | 4d | Singleton für Notfallausweis und Bericht-Kopf |
 | `devices`, `pairing_codes`, `api_tokens` | 3 | nur Server |
@@ -146,7 +163,7 @@ Notfallausweis offline in der App.
 
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
 - **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte (4d)
-- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente (4b) · Vitals (4c)
+- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals (4c)
 - **Einstellungen** ✓ (+ Profil 4d, KI-Profile 2c, Geräte 3)
 
 ## Bekannte Grenzen und Tech-Debt
@@ -159,7 +176,7 @@ Notfallausweis offline in der App.
   „nicht beurteilbar“, bis genug Vergleichsmahlzeiten vorhanden sind.
 - **„beobachten“** ist nicht familienweise abgesichert; die Oberfläche zeigt deshalb, wie viele Kandidaten zufällig
   dort landen würden.
-- **Bundle-Größe:** ECharts-Chunk ~640 kB, Haupt-Chunk ~1,1 MB – Code-Splitting bei Gelegenheit.
+- **Bundle-Größe:** ECharts-Chunk ~640 kB, Haupt-Chunk ~1,2 MB – Code-Splitting bei Gelegenheit.
 - **Analyse-Cache:** pro Parameter und Datenstand, 10 Minuten; die erste Rechnung nach einer Änderung dauert bei langen
   Zeiträumen spürbar.
 - **Sync-Entwurf pausiert:** `merge/ThreeWayMerge` dient heute nur dem Import.
@@ -172,6 +189,12 @@ Notfallausweis offline in der App.
   danach.
 - **Phasen-Vorschläge** erkennen nur regelmäßige Einnahmen (≥ 14 Tage, Lücken ≤ 7 Tage); Dosiswechsel innerhalb
   eines Regimes werden nicht vorgeschlagen.
+- **Dateien** sind nicht in den Backups: Wer nur die Backups aufhebt, verliert Fotos und Dokumente bei einem
+  Plattenausfall; ein älteres Backup zeigt inzwischen gelöschte Dateien als „nicht mehr vorhanden“.
+- **Vorschaubilder** gibt es nur für JPEG und PNG (WebP zeigt der Browser verkleinert, HEIC lässt sich nur
+  herunterladen, PDFs zeigen ein Symbol). Ob ein PDF im Browser-Betrachter öffnet, prüft die CI nicht.
+- **Tryptase-Regel** nur für den mitgelieferten Test „Tryptase“ und für Einheiten der Art Masse/Volumen; ohne
+  Abnahmezeit und verknüpfte Reaktion bleibt der Zeitpunkt unbewertet.
 
 ## Bewusst nicht geplant
 

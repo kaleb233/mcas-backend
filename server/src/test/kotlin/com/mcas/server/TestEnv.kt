@@ -59,9 +59,13 @@ fun testConfig(dataDir: Path) = AppConfig(
     maxUploadBytes = 64L * 1024 * 1024,
 )
 
-fun <T> withServices(clock: TestClock = TestClock(), block: (Services, Path) -> T): T {
+fun <T> withServices(
+    clock: TestClock = TestClock(),
+    configure: (AppConfig) -> AppConfig = { it },
+    block: (Services, Path) -> T,
+): T {
     val dir = Files.createTempDirectory("mcas-test-")
-    val services = Services(testConfig(dir), clock::now).start()
+    val services = Services(configure(testConfig(dir)), clock::now).start()
     try {
         return block(services, dir)
     } finally {
@@ -71,8 +75,12 @@ fun <T> withServices(clock: TestClock = TestClock(), block: (Services, Path) -> 
 }
 
 /** Runs [block] against a real HTTP pipeline with a logged-in, cookie-keeping JSON client. */
-fun apiTest(clock: TestClock = TestClock(), block: suspend ApplicationTestBuilder.(HttpClient, Services) -> Unit) =
-    withServices(clock) { services, _ ->
+fun apiTest(
+    clock: TestClock = TestClock(),
+    configure: (AppConfig) -> AppConfig = { it },
+    block: suspend ApplicationTestBuilder.(HttpClient, Services) -> Unit,
+) =
+    withServices(clock, configure) { services, _ ->
         testApplication {
             application { mcasModule(services) }
             val client = createClient {
