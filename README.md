@@ -6,28 +6,32 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–2)
+## Was es heute kann (Phase 0–2 und 4a)
 
 - **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen und Reaktionen – auch per Tastatur (`1`–`7`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
 - **Reaktionen** – Schübe mit Beginn/Ende und Grad 1–4, **Vorgeschichte** der 24/48/72 Stunden davor (Mahlzeiten mit Histamin-/Liberator-/Reste-Markierung, Tags, Medikamente, Schlaf) mit Verdachts-Auslösern per Klick und ab Grad 3 die **Notfall-Labor-Checkliste** (Tryptase-Zeitfenster, Basiswert, Urin)
 - **Analyse** – welche Lebensmittel, Eigenschaften (histaminreich, Liberator, DAO-Hemmer), Zubereitungen und Tags gehen Reaktionen häufiger voraus als vergleichbare Mahlzeiten zur selben Tageszeit? Mit Rohzahlen („23 von 25, erwartet 5“), Unsicherheitsbereich, Latenzprofil (0–2 h bis 72 h), Warnung bei gemeinsam gegessenen Kandidaten und einem Zufallstest, der Fehlalarme auf etwa 5 % begrenzt. Dazu gute vs. schlechte Tage (Stress, Schlaf, wenig getrunken …) und Zusammenhänge zwischen Tageswerten. Nach schweren Reaktionen heißt es „mit Arzt besprechen“ statt „austesten“ – Methode in [docs/analysis.md](docs/analysis.md)
-- **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktuelle Hinweise der Analyse, letzte Reaktionen
+- **Austesten** – vom Verdacht zur Gewissheit: Assistent für strukturierte Austests (Kandidaten der Analyse oder jedes Lebensmittel, Vorlagen mit frei änderbaren Stufen), prüft Vorbedingungen (stabile Tage, Medikamentenwechsel, Karenz), schlägt je Stufe aus Symptomen und Reaktionen ein Ergebnis vor, zeigt Störfaktoren und wie oft zur gleichen Uhrzeit ohnehin eine Reaktion beginnt, empfiehlt den Abbruch ab einer Reaktion und macht einen Urteilsvorschlag. Urteil und Verträglichkeits-Status setzt immer der Mensch; nach schweren Reaktionen nur mit ausdrücklicher Bestätigung „mit Arzt besprochen, unter Aufsicht“ – samt Notruf-Hinweis
+- **Therapiephasen** – Medikamente mit Start, Ende, Dosis, Einnahmen pro Tag und Anlaufzeit, Vorschläge aus der Einnahme-Historie, Einnahmetreue pro Woche und Tag, Vorher/Nachher von Reaktionen und Symptomlast je Änderung mit ehrlichem Unsicherheitsbereich und Hinweisen (Regression zur Mitte, andere Änderungen, geringe Aussagekraft); die Phasen geben der Analyse ihre Vergleichsblöcke
+- **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktiver Austest, aktuelle Hinweise der Analyse, letzte Reaktionen
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
-- **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel
-- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
+- **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin – mit 7-Tage-Mittel, Therapiewechseln und Austests
+- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam, letzter Austest; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern)
 - **Backups** – automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), Austest-Protokolle, neue App als Client dieses Servers, Labor & Dokumente, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
+Geplant: Labor & Dokumente, KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal), neue App als Client dieses Servers, Vitals/Stehtest, Arztbericht und Notfallausweis – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
 | ![Analyse](docs/screenshots/analysis.png) | ![Übersicht](docs/screenshots/overview.png) |
 | **Reaktionen** | **Zusammenhänge** |
 | ![Reaktionen](docs/screenshots/reactions.png) | ![Zusammenhänge](docs/screenshots/correlations.png) |
+| **Austesten** | **Therapiephasen** |
+| ![Austesten](docs/screenshots/challenge.png) | ![Therapiephasen](docs/screenshots/therapy.png) |
 | **Tabelle** | **Trends** |
 | ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
@@ -138,7 +142,8 @@ Weitere Dokumentation:
   - [ ] Stufe 2 – Vorschläge zum Bestätigen: Auslöser aus Notizen, Lebensmittel-Eigenschaften und Dubletten, Hilfsstoff-Check bei Medikamenten
   - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
 - [ ] **Phase 3** – Mobile App als Client dieses Servers (voraussichtlich Neuentwicklung statt Sync der alten App), später mit Erfassen per Sprache und Foto
-- [ ] **Phase 4** – Austesten, Therapiephasen, Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis (mit KI-Stufe 3)
+- [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
+- [ ] **Phase 4b–4d** – Labor & Dokumente, Vitals/Stehtest, Arztbericht & Notfallausweis (mit KI-Stufe 3)
 - [ ] **Phase 5** – Health Connect, Erinnerungen, erweiterte Modelle
 
 ## Lizenz

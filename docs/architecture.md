@@ -35,8 +35,8 @@ Anfragen zur Laufzeit.
 | `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
 | `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`) und Schreib-Endpunkte (`EntryService`) |
-| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache |
+| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`) |
+| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung |
 | `auth/` | Setup, Login, Sessions, Rate-Limit |
 | `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
 | `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen, Auslieferung der SPA |
@@ -48,9 +48,10 @@ Anfragen zur Laufzeit.
   Lesen-dann-Schreiben) und ein Lese-Pool mit vier `query_only`-Verbindungen. Ein Read/Write-Gate erlaubt der
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
-- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, …), WAL und Fremdschlüssel an.
-- **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (inklusive `JSON_LIST`), Nullbarkeit, Fremdschlüssel und für
-  App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
+- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`),
+  WAL und Fremdschlüssel an.
+- **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
+  wie die Austest-Stufen, als ein Feld verglichen), Nullbarkeit, Fremdschlüssel und für App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
   Fremdschlüssel-Reihenfolge).
 - **Schreibpfad:** `RowStore.put` innerhalb `db.write { }` schreibt die Zeile und einen `change_log`-Eintrag mit dem
   kompletten Stand; der AUTOINCREMENT-Schlüssel des `change_log` ist die neue `rev`. Löschen ist immer ein Tombstone
@@ -79,6 +80,22 @@ Anfragen zur Laufzeit.
 
 `reactionInputs()` ist die gemeinsame Quelle der Reaktions-Ereignisse für Tagesübersicht und Analyse.
 
+### Therapiephasen und Austeste
+
+| Teil | Aufgabe |
+|---|---|
+| `db/Tables.medicationSchedules` | Phase eines Medikaments: Start, Ende (offen), Dosis, Einnahmen pro Tag, Anlaufzeit |
+| `db/Tables.foodChallenges` | Austest: Lebensmittel, Start, Status, Beobachtungszeit, Stufen (`JSON`), Urteil, Sicherheitsbestätigung |
+| `api/ScheduleService` | CRUD ohne Überlappung je Medikament, atomarer Dosiswechsel, Vorschläge aus den Einnahmen (`analysis/Regimens`) |
+| `api/ChallengeService` | CRUD (ein aktiver Austest, frische Sicherheitsbestätigung zum Starten, Mahlzeit-Links geprüft), Auswertung, Vorabprüfung, Status übernehmen, Übersichtskarte |
+| `analysis/TherapyChanges` | gemeinsame Quelle der Medikamentenänderungen (Phasen, sonst geschätzte Regime) für Blöcke, Vorher/Nachher und Austest-Prüfungen |
+| `analysis/Therapy`, `BeforeAfter` | Adhärenz; Vorher/Nachher je Änderung – Entscheidungsregel als reine Funktion über Tages-Arrays |
+| `analysis/ChallengeEvaluator`, `Safety` | Exposition, Fenster, Vorschlag, Zufallsrate, Störfaktoren, Vorbedingungen je Stufe; „nur nach ärztlicher Rücksprache“ ohne Permutations-Engine |
+
+Beide Tabellen sind server-eigen (kein `appCsvHeader`): Import und App-Export fassen sie nie an, Gesamtexport und
+Backups enthalten sie. Ein auf dem Handy gelöschtes Lebensmittel bzw. Medikament, das ein Austest bzw. eine Phase noch
+nutzt, kommt beim Import archiviert zurück; solange es genutzt wird, ist es nicht löschbar.
+
 ### Analyse
 
 Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
@@ -88,15 +105,20 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 2. `AnalysisData.load()` lädt den Zeitraum in den Speicher: Mahlzeiten mit Lebensmitteln, Tags, Medikamente,
    Tagesprotokolle, Trinkmengen, Nächte, Reaktions-Ereignisse, beobachtete Tage, Symptomlast.
 3. Engines rechnen darauf:
-   - `TriggerEngine` mit `Blocks`, `Outcomes` und `ReactionShifter`
+   - `TriggerEngine` mit `Blocks` (Grenzen aus `TherapyChanges`), `Outcomes` und `ReactionShifter`
    - `DayEngine`
    - `Correlations`
+   - `TherapyEngine` (Vorher/Nachher) und `ChallengeEvaluator` (eigener, kurzer Zeitraum um den Austest)
 4. Ergebnisse werden je Parameter und Datenstand zwischengespeichert. Der Schlüssel ist die höchste `rev` im
-   `change_log` plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit vollständig werden.
+   `change_log` ohne Austest-Einträge plus Server-Epoche; die Einträge gelten 10 Minuten, weil Fenster mit der Zeit
+   vollständig werden. Für Austest-Prüfungen gibt es mit `watchList()` einen billigen Einzel-Durchlauf ohne
+   Verschiebetest, damit die Austest-Seite nie auf den Permutationsbericht wartet.
 5. Endpunkte:
    - `/api/analysis/triggers` und `/triggers/{key}`
-   - `/days`, `/correlations`, `/foods`
-   - `/api/overview`
+   - `/days`, `/correlations`, `/foods`, `/medications` (Therapiephasen)
+   - `/api/overview` (mit aktivem Austest)
+   - `/api/challenges` (CRUD), `/{id}/evaluation`, `/precheck`, `/{id}/apply-verdict`
+   - `/api/medication-schedules` (CRUD), `/{id}/change`, `/suggestions`
 
 ### Authentifizierung und Sicherheit
 
@@ -125,13 +147,15 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 |---|---|
 | `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse) |
 | `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper, `PageHeader`, Picker |
-| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Kataloge, Einstellungen, Auth |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Einstellungen, Auth |
 | `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
 | `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
-| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung |
+| `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln |
 
-- **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`
-  und `overview`; Katalogänderungen invalidieren `catalog` und `analysis`.
+- **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`,
+  `overview` und `challenges`; Katalogänderungen invalidieren `catalog` und `analysis`; Phasen zusätzlich `schedules`
+  und `challenges`.
+- **Code-Splitting:** Trends, Analyse und Medikamente laden lazy, damit ECharts nicht im Haupt-Chunk landet.
 - **Gestaltung:** Mantine-Theme mit Teal der App, Hell/Dunkel; Diagramme mit ECharts, eine y-Achse pro Diagramm,
   Status-Farben nur mit Icon und Text.
 

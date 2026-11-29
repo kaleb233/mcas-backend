@@ -40,8 +40,12 @@ Verglichen wird nur Vergleichbares – innerhalb von **Zellen**:
 
 1. **Uhrzeit-Slot** der Mahlzeit: vor 10, 10–14, 14–17, ab 17 Uhr. Frühstück wird mit Frühstück verglichen;
    sonst sähen alle Frühstücks-Lebensmittel „schützend“ aus und Abendessen-Zutaten verdächtig.
-2. **Block** von etwa 4 Wochen. Ein Block endet zusätzlich, wenn ein regelmäßig genommenes Medikament (≥ 14 Tage,
-   nicht „bei Bedarf“) beginnt oder endet und wenn Symptome erstmals als Einträge statt als Tags erfasst werden.
+2. **Block** von etwa 4 Wochen. Ein Block endet zusätzlich, wo sich die Lage ändert: Medikamente mit erfasster
+   **Therapiephase** liefern Grenzen bei Start, Dosiswechsel, Absetzen und – mit niedrigster Priorität – am Ende einer
+   Anlaufzeit ab 7 Tagen; für Medikamente ohne Phase wird ein regelmäßiges Regime geschätzt (≥ 14 Einnahmetage,
+   Lücken ≤ 7 Tage, nicht „bei Bedarf“, keine Notfallmedikation). Außerdem endet ein Block, wenn Symptome erstmals als
+   Einträge statt als Tags erfasst werden. Keine dieser Grenzen hängt von Reaktionen ab, deshalb bleibt der
+   Verschiebetest unten für jede Blocklage gültig (`analysis/TherapyChanges.kt`, `Blocks.kt`).
 3. **Phase nach einer Reaktion**: Mahlzeiten **während** einer Reaktion (≥ 6 h ab Beginn bzw. bis 2 h nach
    Episodenende) werden gar nicht bewertet. Die restlichen 24 h danach bilden eine eigene Zelle („kurz nach einer
    Reaktion“), weil Mastzellen dann vorgereizt sind und man anders isst.
@@ -112,6 +116,90 @@ n·(1 − rₓr_y)/(1 + rₓr_y) (Autokorrelation). Lag 0 = selber Tag (Richtung
 „Robust“ heißt: das Intervall schließt 0 auch nach Bonferroni-Korrektur über alle Paare aus. Definitionsgemäß
 verwandte Paare (Symptomlast ↔ Reaktionen) entfallen.
 
+## Therapiephasen: Vorher/Nachher
+
+Code: `analysis/Therapy.kt` (Fenster, Hinweise, Störfaktoren), `analysis/BeforeAfter.kt` (Entscheidungsregel als reine
+Funktion). Ziel ist zu zeigen, was **nach** einer Änderung passiert ist – nicht, ob sie die Ursache war.
+
+- **Änderungspunkte** je Medikament aus den Phasen: Start (erste Phase oder Lücke > 1 Tag), Dosiswechsel (direkt
+  folgende Phase mit anderer Tagesmenge = Dosis × Einnahmen), Absetzen (Ende ohne Folgephase).
+- **Fenster:** 4 ganze Wochen vor der Änderung und 4 Wochen nach der Anlaufzeit (beim Absetzen als Auswaschzeit),
+  Wochenblöcke an der Änderung bzw. am Ende der Anlaufzeit ausgerichtet; die Fenster enden an der vorigen bzw. nächsten
+  Änderung desselben Medikaments. Ist das Nachher-Fenster noch nicht vollständig, heißt es **läuft noch** – mit den
+  bisherigen Zahlen, aber ohne Einordnung, damit wiederholtes Nachschauen keine Fehlalarme erzeugt.
+- **Tage:** nur **Routinetage** (Check-in und mindestens 2 Mahlzeiten). „Beobachtete“ Tage enthalten jeden Tag mit
+  Symptom; würde man ruhige Tage später seltener erfassen, entstünde eine Scheinverschlechterung. Die Gegenrechnung mit
+  beobachteten Tagen läuft mit, die Oberfläche warnt, wenn sie die Einordnung ändert. Ein Wochenblock zählt ab 4
+  Routinetagen, eingeordnet wird ab 3 Blöcken je Seite.
+- **Kennzahlen:** Reaktionen pro 30 Tage (einmal über den ganzen Zeitraum geclustert, alle Quellen, ab Schwere 2; ein
+  ungetimter SYMPTOM-Tag ohne getimte Reaktion zählt als 1) und Symptomlast als Tagesmittel. Unter 4 Reaktionen in
+  beiden Fenstern zusammen gibt es nur Zahlen.
+- **Bereich:** je Seite der Quotient θ = Σ Werte / Σ Routinetage über die Blöcke; gepooltes t-Intervall über die
+  Block-Residuen e = (Wert_Block − θ·Tage_Block)/mittlere Blockgröße mit K₁ + K₂ − 2 Freiheitsgraden. Mehrtägige
+  Schübe machen benachbarte Wochen ähnlich: Die Tag-zu-Tag-Korrelation wird als ρ(k) = w·φᵏ aus Lag 1 und 2 geschätzt
+  (jedes Segment um sein eigenes Mittel zentriert, also ohne Niveausprung) und das Intervall um den Faktor
+  verbreitert, den diese Korrelation für genau diese Blocklage ergibt.
+- **Einordnung:** weniger / mehr nach der Änderung (Bereich ohne 0) oder kein klarer Unterschied – dann mit „Besserung
+  bis X nicht ausgeschlossen“. Bei N Vergleichen sind etwa N · 5 % zufällig auffällig; die Seite nennt das.
+- **Hinweise und Störfaktoren:** Regression zur Mitte (Vorher-Mittel über dem 75. Perzentil der gleitenden
+  4-Wochen-Mittel der bis zu 12 Wochen davor), andere Änderungen und Anlaufzeiten in den Fenstern (auch geschätzte),
+  Austeste im Zeitraum, Wechsel von Symptom-Tags zu Symptom-Einträgen (Last nicht vergleichbar), wenige oder
+  ungleich viele Routinetage, deutlich veränderte Bedarfsmedikation, Einnahmen schon vor dem eingetragenen Start
+  (≥ 50 % des Plans), Einnahmetreue nachher unter 80 %.
+- **Anlaufzeit** steht in der Phase (Formular-Vorschlag: Mastzellstabilisator 28, Leukotrien-Antagonist 14, H1/H2 7
+  Tage) und ist kein Regler in der Auswertung: In den Testdaten sieht eine Anlaufzeit von 14 Tagen nach dem
+  Cromoglicinsäure-Start zufällig „wirksam“ aus, 0 und 28 Tage nicht.
+
+**Kalibrierung** (`TherapyTest`): Ohne Effekt schließt der Bereich die 0 in 3,7–7,6 % der Fälle aus (simulierte
+Reihen mit latentem AR(1)-Schubprozess, φ = 0 / 0,5 / 0,8, 0,07 und 0,45 Reaktionen pro Tag; gemischte Tage der
+Testdaten); der Test verlangt ≤ 10 %. Der zuerst geplante Perzentil-Bootstrap über Wochenblöcke gab 14–25 %, ohne die
+Korrelations-Korrektur waren es bei φ = 0,8 rund 15 %. Die **Trennschärfe** ist mit 4 Wochen gering: Eine Halbierung der
+Reaktionen wird in etwa 9–17 % erkannt, eine Reduktion um 80 % in 16–48 % (Symptomlast: 19–55 % bzw. 44–92 %).
+„Kein klarer Unterschied“ heißt deshalb meist zu wenig Aussagekraft, nicht „wirkt nicht“. Ein belastbarer
+N-of-1-Nachweis bräuchte Wechsel An/Aus/An in Absprache mit Ärztin oder Arzt.
+
+**Adhärenz:** je Phase und Tag geplante (Einnahmen pro Tag) gegen erfasste Einnahmen; Tage ganz ohne
+Medikamenten-Einträge gelten als „nicht erfasst“ und zählen nicht als vergessen.
+
+## Austesten: Auswertung der Stufen
+
+Code: `analysis/ChallengeEvaluator.kt`, `analysis/Safety.kt`. Alles ist Vorschlag – Ergebnisse bestätigt, Urteile setzt
+und den Status übernimmt der Mensch ([ADR 0012](adr/0012-challenges-therapy-phases.md)).
+
+- **Exposition je Stufe:** die verknüpfte Mahlzeit mit dem Lebensmittel; ist sie gelöscht (z. B. durch einen Re-Import)
+  oder enthält das Lebensmittel nicht mehr, eine Mahlzeit ±3 h um die gespeicherte Zeit; ohne Verknüpfung die
+  Mahlzeit mit dem Lebensmittel am Plantag (mehrere: die früheste, markiert; keine: ±1 Tag, markiert).
+  Ausgewertet wird auch auf Vorschlägen, damit eine Reaktion nie hinter einer fehlenden Verknüpfung verschwindet.
+- **Fenster:** bis zur nächsten Stufe, höchstens die Beobachtungszeit (Standard 72 h); die letzte Stufe volle
+  Beobachtungszeit. Rechnung in absoluten Millisekunden (sommerzeitfest).
+- **Vorschlag (erste zutreffende Regel):** nicht erfasst · kritisches Symptom (Grad ≥ 3 oder Atemwege/Kreislauf, ab
+  Schwere 1) → kritisch · Exposition während einer laufenden Reaktion → unklar · Reaktion ab Schwere 2 im Fenster →
+  Reaktion (auch vor Fensterende) · ungetimter SYMPTOM-Tag an einem späteren Fenstertag → Reaktion, am selben Tag →
+  unklar · Fenster offen → läuft · ein Fenstertag nicht beobachtet → unklar · Bedarfs-/Notfallmedikation (12 h vorher
+  bis Fensterende), neu begonnenes Medikament oder Extra-Dosis → unklar (kann maskieren) · nur Schwere 1 → leicht ·
+  sonst keine Reaktion.
+- **Zufallsrate:** dieselbe Uhrzeit ±1 h an beobachteten Tagen der 8 Wochen vor dem Start (außerhalb laufender
+  Reaktionen, ganzes Vergleichsfenster beobachtet, mindestens 10 Zeitpunkte): Anteil mit Reaktionsbeginn binnen 8 h
+  bzw. im ganzen Fenster. In den Testdaten etwa 27 % bzw. 66–79 %.
+- **Abbruch** wird empfohlen, sobald eine Stufe eine Reaktion oder ein kritisches Symptom hat.
+- **Urteilsvorschlag:** kritisch oder Reaktion in Stufe 1 → nicht verträglich; erste Reaktion in einer späteren Stufe
+  nach ruhigen Stufen → dosisabhängig (bei Stufen an Folgetagen auch Aufsummieren möglich); alle Stufen ruhig, erfasst
+  und beobachtet → verträglich; sonst unklar. Eine einzelne Reaktion erst nach über 8 h oder bei einer Zufallsrate ab
+  50 % (8 h) ergibt „unklar“.
+- **Vorbedingungen:** 3 stabile, beobachtete Tage vorher (keine Reaktion, kein nachgetragener Symptom-Tag, keine
+  Episode ohne Ende in den 7 Tagen davor); keine Medikamentenänderung in den 7 Tagen vorher und keine laufende
+  Anlaufzeit (regelmäßige Medikamente ohne Phase werden genannt); Lebensmittel 3 Tage vorher nicht gegessen; sonst nur
+  bekannte Lebensmittel (≥ 3× in 90 Tagen, nicht als meiden/dosisabhängig/im Test markiert, nicht auffällig in einem
+  einzelnen Analyse-Durchlauf ohne Verschiebungen); kein anderer Austest.
+- **Störfaktoren je Stufe:** neue und verdächtige Lebensmittel (24 h vorher bis Fensterende), Auslöser- und
+  Umgebungs-Tags, Aktivität bis 4 h danach, Bedarfs-/Notfallmedikation, Reaktion in den 24 h davor; für den ganzen
+  Test Medikamentenänderungen, zusätzliche Portionen, nicht erfasste Tage und andere Austeste. Zu jeder Reaktion die
+  konkurrierenden Expositionen der 8 h davor.
+- **Sicherheit:** „nur nach ärztlicher Rücksprache“ bei einer Reaktion ab Grad 3 bis 72 h oder einem Atemwegs-/
+  Kreislauf-Symptom bis 24 h nach irgendeiner Mahlzeit mit dem Lebensmittel (gesamter Datenbestand), bei einer
+  verknüpften Reaktion ab Grad 3 oder einer früheren kritischen Austest-Stufe. Starten verlangt dann eine frische
+  Bestätigung. Ab Grad 3 zeigt die Stufe die Notfall-Labor-Checkliste.
+
 ## Validierung
 
 Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) liefert die Analyse
@@ -124,16 +212,21 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - Gute/schlechte Tage: **Stress** → mehr Reaktionstage und weniger Energie.
 - Ohne Auslöser (Reaktionen auf zufällige Tage verteilt, 300 Durchläufe) war in 3,7 % der Durchläufe irgendein
   Kandidat verdächtig (Ziel ≤ 5 %), bei den Tagen in 3,3 %. Der Test läuft dauerhaft mit 100 Durchläufen über ein
-  Jahr, von dem nur 120 Tage Einträge haben (Lücken dürfen die Schwelle nicht verfälschen).
+  Jahr, von dem nur 120 Tage Einträge haben (Lücken dürfen die Schwelle nicht verfälschen) – einmal mit geschätzten
+  Regimen und einmal mit Therapiephasen samt Dosiswechsel und Anlaufzeit als Blockgrenzen.
 
 ## Wo es in der App steht
 
 - **Analyse** (`/analysis`): Reiter Auslöser (Karten für „verdächtig“/„beobachten“ mit Latenzprofil, Tabelle für den
   Rest, alle Vorkommen im Seitenpanel), Gute & schlechte Tage, Zusammenhänge (Heatmap + stärkste Paare).
 - **Übersicht** (`/overview`): 7 Tage gegen die Vorwoche, Hinweise der Analyse, letzte Reaktionen.
-- **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel.
+- **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“.
+- **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
+- **Medikamente → Therapiephasen**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
 - API: `/api/analysis/triggers` (+ `/{key}`), `/api/analysis/days`, `/api/analysis/correlations`,
-  `/api/analysis/foods`, `/api/overview`. Ergebnisse werden je Parameter und Datenstand 10 Minuten zwischengespeichert.
+  `/api/analysis/foods`, `/api/analysis/medications`, `/api/overview`, `/api/challenges/{id}/evaluation`,
+  `/api/challenges/precheck`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten zwischengespeichert;
+  Austest-Änderungen zählen dabei nicht als neuer Datenstand.
 
 ## Abweichungen vom ersten Entwurf
 
@@ -142,6 +235,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - Statt alle Mahlzeiten 24 h nach einer Reaktion zu verwerfen, wird nur die aktive Reaktion ausgeschlossen und der
   Rest als eigene Phase verglichen. Bei häufigen Symptomen bliebe sonst kaum etwas übrig; die Vergleichbarkeit
   bleibt durch die Schichtung erhalten.
+- Vorher/Nachher (Phase 4a): t-Intervall über Wochenblöcke mit Korrelations-Korrektur statt Perzentil-Bootstrap
+  (14–25 % Fehlalarme bei ~4 Blöcken je Seite) und Routinetage statt beobachteter Tage (ergebnisunabhängig).
 
 ## Grenzen
 
@@ -149,3 +244,7 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   können Zusammenhänge erzeugen oder verdecken. Gemeinsam gegessene Lebensmittel lassen sich nur begrenzt trennen.
 - Kumulative Effekte („Fass läuft über“) erfasst das Verfahren nur grob über Tage und Korrelationen.
 - SYMPTOM-Tags aus der App tragen nur die Erfassungszeit; Latenzen auf ihrer Basis sind ungenau.
+- Vorher/Nachher ist ein Vorher-Nachher-Vergleich einer Person: Trends, Jahreszeiten und andere Änderungen können
+  einen Unterschied erzeugen oder verdecken; mit 4 Wochen je Seite werden nur große Änderungen sichtbar.
+- Bei häufigen Reaktionen sagt eine Reaktion im 72-h-Fenster einer Austest-Stufe wenig; die Zufallsrate zeigt, wie
+  wenig.
