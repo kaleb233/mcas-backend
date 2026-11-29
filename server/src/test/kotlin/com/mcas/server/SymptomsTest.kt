@@ -5,17 +5,17 @@ import com.mcas.server.analysis.ReactionEvent
 import com.mcas.server.analysis.ReactionSource
 import com.mcas.server.analysis.Reactions
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.DaySummaryDto
-import com.mcas.server.api.EpisodeDto
-import com.mcas.server.api.EpisodeInput
-import com.mcas.server.api.EpisodeSummaryDto
-import com.mcas.server.api.MealInput
-import com.mcas.server.api.NightEntryInput
-import com.mcas.server.api.SymptomDefInput
-import com.mcas.server.api.SymptomEntryDto
-import com.mcas.server.api.SymptomEntryInput
-import com.mcas.server.api.TagInput
-import com.mcas.server.api.TimelineDto
+import com.mcas.core.api.DaySummaryDto
+import com.mcas.core.api.EpisodeDto
+import com.mcas.core.api.EpisodeInput
+import com.mcas.core.api.EpisodeSummaryDto
+import com.mcas.core.api.MealInput
+import com.mcas.core.api.NightEntryInput
+import com.mcas.core.api.SymptomDefInput
+import com.mcas.core.api.SymptomEntryDto
+import com.mcas.core.api.SymptomEntryInput
+import com.mcas.core.api.TagInput
+import com.mcas.core.api.TimelineDto
 import com.mcas.server.db.Seeds
 import com.mcas.server.db.Tables
 import com.mcas.server.db.exec
@@ -148,12 +148,12 @@ class SymptomsTest {
     @Test
     fun `symptoms, episodes and the timeline over http`() = apiTest { client, services ->
         val day = "2026-11-12"
-        val food = services.entries.createFood(com.mcas.server.api.FoodInput(name = "Tomate", category = "VEGETABLE"))
+        val food = services.entries.createFood(com.mcas.core.api.FoodInput(name = "Tomate", category = "VEGETABLE"))
         services.entries.createMeal(MealInput(day, at(day, "12:00"), foodIds = listOf(food.id)))
         val wake = at(day, "03:00")
         val night = services.entries.createNightEntry(NightEntryInput(day, wake))
         services.db.write { conn ->
-            conn.exec("UPDATE night_entries SET createdAt = ? WHERE id = ?", wake + 24L * Reactions.HOUR + 5 * 60_000, night.id)
+            conn.exec("UPDATE night_entries SET createdAt = ?, origin = 'import' WHERE id = ?", wake + 24L * Reactions.HOUR + 5 * 60_000, night.id)
         }
 
         val created = client.post("/api/symptom-entries") {

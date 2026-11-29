@@ -250,12 +250,12 @@ class AnalysisData(
 
             val nightWakes = IntArray(days)
             conn.query(
-                "SELECT date, wakeTime, createdAt, drinkVolumeMl FROM night_entries WHERE deleted = 0 AND date BETWEEN ? AND ?",
+                "SELECT date, wakeTime, createdAt, drinkVolumeMl, origin FROM night_entries WHERE deleted = 0 AND date BETWEEN ? AND ?",
                 from.minusDays(1).toString(), to.plusDays(1).toString(),
             ) { rs ->
                 val date = LocalDate.parse(rs.getString(1))
                 val wake = rs.getLong(2)
-                val corrected = NightNormalization.correctedWakeTime(wake, rs.getLong(3)) ?: wake
+                val corrected = NightNormalization.correctedWakeTime(wake, rs.getLong(3), rs.getString(5)) ?: wake
                 // The night before a day runs from 18:00 the evening before until noon.
                 val shifted = corrected + 6 * Reactions.HOUR
                 val day = dayStart.indexOfLast { it <= shifted }

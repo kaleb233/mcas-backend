@@ -14,6 +14,7 @@ application {
 }
 
 dependencies {
+    implementation(project(":core"))
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.content.negotiation)
@@ -28,6 +29,7 @@ dependencies {
     implementation(libs.password4j)
     implementation(libs.logback.classic)
     implementation(libs.commons.math3)
+    implementation(libs.qrcodegen)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)
@@ -39,6 +41,7 @@ dependencies {
 // Downloads what compiling and packaging need without any sources, so the Docker build keeps the jars in its
 // cached dependency layer instead of fetching them from Maven Central on every source change. Kotlin 2.4 compiles
 // through kotlinBuildToolsApiClasspath; older setups use kotlinCompilerClasspath – whichever exists is resolved.
+// Only external modules: the :core project is compiled later from its sources.
 tasks.register("resolveDependencies") {
     val names = setOf(
         "compileClasspath",
@@ -47,13 +50,21 @@ tasks.register("resolveDependencies") {
         "kotlinCompilerClasspath",
         "kotlinCompilerPluginClasspathMain",
     )
-    val classpaths = files(configurations.matching { it.name in names })
+    val classpaths = files(
+        configurations.matching { it.name in names }.map { configuration ->
+            configuration.incoming.artifactView {
+                componentFilter { it is org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+            }.files
+        },
+    )
     inputs.files(classpaths)
     doLast { logger.lifecycle("Resolved ${classpaths.files.size} files") }
 }
 
 tasks.test {
     useJUnitPlatform()
+    // A @Test that returns a value is never run; fail instead of skipping it silently.
+    systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
     systemProperty("mcas.repoRoot", rootDir.absolutePath)
     environment("UPDATE_TS_TYPES", System.getenv("UPDATE_TS_TYPES") ?: "")
     testLogging {

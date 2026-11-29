@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.Rules
 import com.mcas.server.analysis.RestingVitals
 import com.mcas.server.db.Database
 import com.mcas.server.db.Row
@@ -9,6 +10,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import com.mcas.core.api.VitalDayDto
+import com.mcas.core.api.VitalInput
+import com.mcas.core.api.VitalsReportDto
 
 /** Single measurements of pulse, blood pressure and SpO2, and their daily resting values. */
 class VitalService(
@@ -17,7 +21,7 @@ class VitalService(
     private val entries: EntryService,
     private val zone: ZoneId,
 ) {
-    fun create(input: VitalInput) = entries.create(Tables.vitalEntries, values(input)) { it.toVitalDto() }
+    fun create(input: VitalInput) = entries.create(Tables.vitalEntries, values(input), id = input.id, createdAt = input.createdAt) { it.toVitalDto() }
 
     fun update(id: String, input: VitalInput) = entries.update(Tables.vitalEntries, id, input.baseRev, values(input)) { it.toVitalDto() }
 
@@ -64,16 +68,16 @@ class VitalService(
 
     companion object {
         val POSITIONS = RestingVitals.POSITIONS.toSet()
-        private const val COMMENT_MAX = 2000
+        private const val COMMENT_MAX = Rules.COMMENT_MAX
         private const val DEFAULT_DAYS = 365L
         private const val MAX_DAYS = 3700L
 
         /** Plausible ranges of a manual entry; blood pressure only as a pair. Shared with the stand test readings. */
         fun checkValues(heartRate: Int?, systolic: Int?, diastolic: Int?, spo2: Int?) {
-            Validation.range(heartRate?.toLong(), "heartRate", 20, 250)
-            Validation.range(systolic?.toLong(), "systolic", 50, 260)
-            Validation.range(diastolic?.toLong(), "diastolic", 20, 180)
-            Validation.range(spo2?.toLong(), "spo2", 50, 100)
+            Validation.range(heartRate?.toLong(), "heartRate", Rules.HEART_RATE)
+            Validation.range(systolic?.toLong(), "systolic", Rules.SYSTOLIC)
+            Validation.range(diastolic?.toLong(), "diastolic", Rules.DIASTOLIC)
+            Validation.range(spo2?.toLong(), "spo2", Rules.SPO2)
             if ((systolic == null) != (diastolic == null)) badRequest("validation", "systolic and diastolic belong together")
             if (systolic != null && diastolic != null && systolic <= diastolic) badRequest("validation", "systolic must be above diastolic")
         }

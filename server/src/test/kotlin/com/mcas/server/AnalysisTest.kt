@@ -13,14 +13,14 @@ import com.mcas.server.analysis.ReactionSource
 import com.mcas.server.analysis.Reactions
 import com.mcas.server.analysis.TriggerEngine
 import com.mcas.server.analysis.Window
-import com.mcas.server.api.CorrelationReportDto
-import com.mcas.server.api.DayReportDto
-import com.mcas.server.api.FoodStatsDto
-import com.mcas.server.api.NightEntryInput
-import com.mcas.server.api.OverviewDto
-import com.mcas.server.api.ScheduleInput
-import com.mcas.server.api.TriggerDetailDto
-import com.mcas.server.api.TriggerReportDto
+import com.mcas.core.api.CorrelationReportDto
+import com.mcas.core.api.DayReportDto
+import com.mcas.core.api.FoodStatsDto
+import com.mcas.core.api.NightEntryInput
+import com.mcas.core.api.OverviewDto
+import com.mcas.core.api.ScheduleInput
+import com.mcas.core.api.TriggerDetailDto
+import com.mcas.core.api.TriggerReportDto
 import com.mcas.server.db.exec
 import com.mcas.server.db.query
 import com.mcas.server.importexport.ImportMode
@@ -183,7 +183,7 @@ class AnalysisTest {
         val buggyWake = at(evening, "03:00")
         val buggy = services.entries.createNightEntry(NightEntryInput(evening, buggyWake))
         services.db.write { conn ->
-            conn.exec("UPDATE night_entries SET createdAt = ? WHERE id = ?", buggyWake + 24 * Reactions.HOUR + 5 * 60_000, buggy.id)
+            conn.exec("UPDATE night_entries SET createdAt = ?, origin = 'import' WHERE id = ?", buggyWake + 24 * Reactions.HOUR + 5 * 60_000, buggy.id)
         }
         val data = load(services, LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-12"))
         assertEquals(listOf(0, 0, 2, 0), data.nightWakes.toList())

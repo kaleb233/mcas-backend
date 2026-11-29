@@ -19,7 +19,7 @@ python3 fixtures/make_fixture.py            # synthetische Testdaten neu erzeuge
 ## Tests
 
 ```bash
-./gradlew :server:test
+./gradlew :core:test :server:test
 cd web && npm run typecheck && npm test
 ./gradlew :server:installDist && cd web && npm run build && npx playwright test
 ```
@@ -31,7 +31,10 @@ Mehr dazu, welche Tests was absichern, in [docs/testing.md](docs/testing.md).
 - Code, Kommentare und Commit-Messages auf Englisch; Commits als Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`,
   `chore:`, `ci:`). Kommentare nur, wenn das „Warum“ nicht offensichtlich ist.
 - Texte der Oberfläche nur über `web/src/i18n/de.ts` **und** `en.ts`.
-- DTO geändert → `UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'`.
+- DTO geändert → `UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'`; Endpunkt geändert →
+  `UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'`.
+- Die REST-API ist der Vertrag mit den Clients: DTOs und Endpunkt-Beschreibungen liegen im Modul `core` (reines
+  Kotlin/JVM, nur Java-17-APIs, kein Ktor/JDBC – die Android-App nutzt es mit); Routen nur über `serve(endpoint)`.
 - Datenbank: neue Migration als neue Datei `V<n>__name.sql`, bestehende nie ändern; nie hart löschen (Tombstones),
   jeder Schreibzugriff über `RowStore.put`. Hintergrund in [docs/adr/](docs/adr/README.md).
 - Analyse: Änderungen an der Methode müssen die Null-Kalibrierung in `AnalysisTest` bestehen und in

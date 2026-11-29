@@ -17,6 +17,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import com.mcas.core.api.DayDetailDto
+import com.mcas.core.api.DayMedicationDto
+import com.mcas.core.api.DaySummaryDto
+import com.mcas.core.api.EpisodeSummaryDto
+import com.mcas.core.api.TimelineDto
 
 /** What the reaction logic needs for a date range, loaded in one go. */
 data class ReactionInputs(
@@ -179,7 +184,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
             val nights = store.list(conn, Tables.nightEntries, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromDate, toDate), "wakeTime")
                 .map { stored ->
                     val dto = stored.toNightEntryDto()
-                    val corrected = NightNormalization.correctedWakeTime(dto.wakeTime, dto.createdAt)
+                    val corrected = NightNormalization.correctedWakeTime(dto.wakeTime, dto.createdAt, stored.origin)
                     if (corrected != null) {
                         shifted += dto.id
                         dto.copy(wakeTime = corrected)

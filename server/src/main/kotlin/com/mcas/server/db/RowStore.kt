@@ -33,7 +33,10 @@ data class ChangeLogEntry(
  * Generic access to the mirror tables. Every write appends to change_log; the generated
  * change_log key becomes the row's rev, assigned inside the caller's write transaction.
  */
-class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
+class RowStore(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val changes: ChangeBus? = null,
+) {
 
     fun now(): Long = clock()
 
@@ -86,6 +89,7 @@ class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
         snapshot[Meta.DELETED] = deleted
         if (effectiveFoods != null) snapshot[Tables.FOOD_IDS] = effectiveFoods
         val rev = appendLog(conn, spec.name, id, if (deleted) "delete" else "upsert", snapshot, source)
+        changes?.record(spec.name, rev, source)
 
         val columns = spec.colNames
         val values = columns.map { Values.toDb(data[it]) }
@@ -117,6 +121,12 @@ class RowStore(private val clock: () -> Long = System::currentTimeMillis) {
         data["updatedAt"] = maxOf(at, current.updatedAt)
         return put(conn, spec, data, source, deleted = true, foodIds = current.foodIds)
     }
+
+    /** The row exactly as written at [rev] (its change_log snapshot), or null if [rev] is not a change of this row. */
+    fun snapshotAt(conn: Connection, table: String, rowId: String, rev: Long): Row? =
+        conn.queryOne("SELECT snapshot FROM change_log WHERE rev = ? AND tbl = ? AND rowId = ?", rev, table, rowId) {
+            Values.jsonToRow(Json.parseToJsonElement(it.getString(1)).jsonObject)
+        }
 
     fun mealFoodIds(conn: Connection, mealId: String): List<String> =
         conn.query("SELECT foodItemId FROM ${Tables.MEAL_FOODS} WHERE mealEntryId = ? ORDER BY foodItemId", mealId) {

@@ -2,8 +2,9 @@
 
 ## Projekt
 
-MCAS Tracker Server – selbst gehostetes Backend + Desktop-Web-App; der mobile Client (native Android-App) entsteht
-in Phase 3 im Repo `kaleb233/mcas-app-android`.
+MCAS Tracker Server – selbst gehostetes Backend + Desktop-Web-App; der mobile Client (native Android-App, drei Modi:
+Client / Standalone / Standalone + Sync) entsteht in Phase 3 im Repo `kaleb233/mcas-app-android` und teilt sich mit
+dem Server das Gradle-Modul `core` (Git-Submodul im App-Repo).
 Single-User. Ziel: Erfassen und Auswerten, um individuelle MCAS-Auslöser zu finden („was geht, was nicht“).
 Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 **Öffentlich:** Repo und Image `ghcr.io/kaleb233/mcas-backend` sind public, Lizenz AGPL-3.0-only (`LICENSE`).
@@ -19,7 +20,8 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 | `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
-| `docs/sync-protocol.md` | früherer Sync-Entwurf, nicht mehr maßgeblich – gültige Regeln zu Identität, Merge und Tombstones stehen hier, in ADR 0004 und in der Phase-3-Spezifikation der Roadmap |
+| `docs/openapi.json` | die REST-API als OpenAPI 3.1, erzeugt aus den Endpunkt-Beschreibungen in `core` |
+| `docs/sync-protocol.md` | früherer Sync-Entwurf, überholt – gültig sind ADR 0004, ADR 0016–0018 und die Roadmap |
 | `CONTRIBUTING.md`, `SECURITY.md` | für das öffentliche Repo |
 
 ## Arbeitsweise
@@ -36,22 +38,34 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 
 ## Tech-Stack
 
-- **Server:** Kotlin 2.4, Ktor 3.6 (Netty), JVM 21, kotlinx.serialization, Gradle 8.14 (Kotlin DSL + Version Catalog)
+- **Server:** Kotlin 2.4, Ktor 3.6 (Netty), JVM 21, kotlinx.serialization, Gradle 9.9 (Kotlin DSL + Version Catalog);
+  QR-Codes mit `io.nayuki:qrcodegen`
+- **Kern (`core`):** reines Kotlin/JVM, `-Xjdk-release=17` (Android-tauglich), nur kotlinx.serialization – kein Ktor,
+  kein JDBC, keine Java-APIs, die Android fehlen (z. B. `HexFormat`); geteilt mit der Android-App
 - **DB:** SQLite (xerial sqlite-jdbc) über **schlanke JDBC-Schicht + Tabellen-Registry** (bewusst kein Exposed: Import/Merge/Sync laufen generisch über Tabellen-Metadaten), Flyway-SQL-Migrationen
-- **Auth:** Argon2id (password4j), Session-Cookie `mcas_session` (HttpOnly, SameSite=Strict), CSRF-Header `X-Requested-With: mcas` Pflicht bei schreibenden `/api`-Aufrufen, Login-Rate-Limit
+- **Auth:** Argon2id (password4j), Session-Cookie `mcas_session` (HttpOnly, SameSite=Strict) oder Geräte-Token
+  (`Authorization: Bearer mcas_…`), CSRF-Header `X-Requested-With: mcas` Pflicht bei schreibenden `/api`-Aufrufen
+  (auch für Geräte), Login-Rate-Limit (gilt auch für Kopplungscodes)
 - **Web:** React 19, TypeScript 7, Vite 8, Mantine 9, TanStack Query 5 / Router 1 / Table **8** (v9 hat neue API), ECharts 6 (eigener Wrapper `components/EChart.tsx`), react-i18next, Figtree
 - **Tests:** JUnit 5 + Ktor `testApplication`, Vitest, Playwright 1.63 (passt zum vorinstallierten Chromium der Cloud-Umgebung)
-- **CI:** `.github/workflows/ci.yml` – Tests + e2e, Docker-Smoke-Test; auf `main`: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` (`latest` + `v0.0.N`), Tag + GitHub Release
+- **CI:** `.github/workflows/ci.yml` – `core`- und Server-Tests + e2e, Docker-Smoke-Test; auf `main`: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` (`latest` + `v0.0.N`), Tag + GitHub Release
 
 ## Struktur
 
 ```
+core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
+├── api/                  alle DTOs (Dtos, VitalDtos, AnalysisDtos, ReportDtos, ProfileDtos, DeviceDtos, Errors mit
+│                         ErrorCodes), Endpoint<I, O> + Endpoints (jede Operation: Methode, Pfad, Parameter, Body,
+│                         Antwort, Access PUBLIC/USER/SESSION/DEVICE), API_VERSION
+├── Ids.kt, SeedCatalog.kt UUIDv5 (Tagesprotokoll, Seeds, Profil), Client-ID-Prüfung; Symptom- und Labortest-Seeds
+├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben (Server prüft, Clients spiegeln)
+└── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
 server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
 ├── config/AppConfig.kt   Umgebungsvariablen (MCAS_*, TZ, PUID/PGID nur im Entrypoint)
-├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool), Tables (Registry, ColType JSON_LIST/JSON), RowStore (Writes + change_log),
-│                         Values (Typ-Konvertierung, JSON), Ids (UUIDv5 DailyLog, Tokens), Seeds (Symptom- und Labortest-Katalog),
-│                         SettingsStore, Jdbc-Helfer
+├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool, meldet Commits), Tables (Registry, ColType JSON_LIST/JSON),
+│                         RowStore (Writes + change_log, snapshotAt), ChangeBus (Live-Ereignisse), Values (Typ-Konvertierung,
+│                         JSON), Ids (Tokens, Hashes; geteilte IDs aus core), Seeds (ensure), SettingsStore, Jdbc-Helfer
 ├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h),
 │                         AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
@@ -59,23 +73,25 @@ server/src/main/kotlin/com/mcas/server/
 │                         ChallengeEvaluator + Safety (Austest-Auswertung, „nur nach ärztlicher Rücksprache“),
 │                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel),
 │                         RestingVitals (Ruhewerte je Tag/Lage, Hauptlage) + StandTestEvaluator (Puls-/Blutdruck-Befund)
-├── merge/ThreeWayMerge   feldweiser 3-Wege-Merge (heute für den Import; Basis für künftige Clients)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
-├── api/                  Dtos, Validation, Errors, DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
+├── api/                  DtoMapping (Stored → DTO), Validation, Errors, WriteContext (Quelle, Merge-Modus je Anfrage),
+│                         DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
 │                         EntryService (CRUD, Kataloge, PATCH, prepare-Hook), ScheduleService (Therapiephasen),
 │                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
 │                         LabService (Labortests, Werte, Befund als Batch, Bericht),
 │                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen),
 │                         VitalService (Messungen, Bericht), StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung),
-│                         ProfileService (Singleton-Profil, Upsert mit baseRev), ReportService + ReportDtos (Arztbericht)
+│                         ProfileService (Singleton-Profil, Upsert mit baseRev), ReportService (Arztbericht)
 ├── files/                FileStore (content-adressiert, Staging, Hash-Prüfung), FileTypes (Erkennung am Inhalt),
 │                         Exif (JPEG-Kopf), Thumbnails (ImageIO, abgesichert)
-├── auth/AuthService      Setup/Login/Sessions/Rate-Limit
+├── auth/                 AuthService (Setup/Login/Sessions/Rate-Limit), DeviceService (Kopplungscodes, Geräte-Token,
+│                         Widerruf, Erhalt beim Wiederherstellen), PairingQr (Link + QR-Matrix)
 ├── backup/               BackupService (VACUUM INTO, Aufbewahrung, Restore), BackupScheduler
-├── web/                  Plugins (Security-Header, CSRF, authenticated{}), Routes (/api), WebRoutes (SPA)
-└── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts
+├── web/                  Plugins (Security-Header, CSRF, authenticated{} mit Session oder Bearer → Caller), Serve
+│                         (serve(endpoint), ApiCall.io setzt WriteContext), Routes (/api), LiveEvents (/api/events), WebRoutes (SPA)
+└── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts, OpenApiGenerator → docs/openapi.json
 server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql,
-                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql, V6__profile.sql
+                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql, V6__profile.sql, V7__devices.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -139,6 +155,23 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `UUIDv5(Seeds.NAMESPACE, "profile:singleton")`, Upsert per `PUT /api/profile` mit `baseRev` (0 = noch keins). Alles
   trägt die Person ein: **nie** Diagnosen vorschlagen (auch nicht aus Analyse, Tryptase oder Stehtest), Übernahme aus
   dem Katalog nur per Knopf und **nie mit Dosis**. Nicht im App-Import, aber in Gesamtexport und Backup.
+- **API-Vertrag** ([ADR 0016](docs/adr/0016-mobile-client.md)): DTOs und Endpunkt-Beschreibungen nur in `core`; jede Route
+  über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
+  Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
+- **Geräte** ([ADR 0017](docs/adr/0017-device-pairing.md)): `devices`/`pairing_codes` wie `users`/`sessions` außerhalb der
+  Tabellen-Registry (kein `change_log`, kein CSV); Code 10 min/einmalig, Token bis zum Widerruf, nur SHA-256 gespeichert;
+  `Access.SESSION` sperrt Geräte (403 `device_forbidden`; auch Gesamtexport – enthält den Passwort-Hash); nur
+  `Bearer mcas_…` ist ein Geräte-Token; Wiederherstellen behält die aktuelle Geräteliste (atomar in `replaceWith`).
+- **Writes für Clients** ([ADR 0018](docs/adr/0018-client-writes.md)): Create-Inputs mit optionaler `id`/`createdAt`
+  (gleiche ID + gleicher Inhalt = gespeicherte Zeile ohne neue `rev`, sonst `id_conflict`/`deleted`).
+  `X-Mcas-Merge: fields` → veraltetes `baseRev` wird gegen `RowStore.snapshotAt` feldweise gemergt (Listen als Menge,
+  JSON als Ganzes, `checkMergedRow` für Regeln zwischen Feldern, Konflikte in `X-Mcas-Conflicts`); Tabellen mit
+  `prepare`-Hook (Phasen, Austeste) mergen nie; Löschen endgültig. Schreibquelle immer `WriteContext.current.source`
+  (`web`, `device:<id>`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
+- **Live-Ereignisse:** `RowStore.put` → `ChangeBus.record`, `Database.write` meldet nach COMMIT; `/api/events` streamt
+  `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
+  (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
+- Nacht-Normalisierung (+24 h) nur für Zeilen mit `origin = import` (Alt-Fehler der App).
 - Arztbericht (`GET /api/reports/doctor`): stellt nur zusammen, rechnet nichts Neues und schreibt nie. Auslöser-Hinweise
   („verdächtig“ + nachrangig „beobachten“) aus dem Standard-Analysezeitraum, Austeste nur mit dem Urteil des Menschen,
   kein Vorher/Nachher, Tagebuch-Notizen nur mit Häkchen. Wortwahl wie in der Web-App („nach“, nie „durch“) – ein Vitest
@@ -178,7 +211,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Sprache im Code: Englisch. UI-Texte nur über `web/src/i18n/de.ts` **und** `en.ts` (en ist gegen de typisiert).
 - Commits: Englisch, conventional commits (feat/fix/ci/docs/test/chore).
 - Kommentare nur für nicht-offensichtliches „Warum“.
-- DTO geändert → `UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'` (CI schlägt sonst fehl).
+- DTO geändert → `UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'`; DTO oder Endpunkt geändert →
+  `UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'` (CI schlägt sonst fehl).
 - Blockierendes JDBC in Routen immer in `withContext(Dispatchers.IO)`.
 - Fehler als `ApiException(status, code)`; Codes werden im Web unter `errors.<code>` übersetzt.
 
@@ -186,9 +220,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 
 - npm braucht: `NO_PROXY=localhost no_proxy=localhost npm --noproxy=localhost install` (globale npmrc nimmt die Registry vom Proxy aus).
 - Kein Docker-Daemon → Image-Build/Smoke-Test nur in CI.
-- Ein kalter Gradle-Download (leerer `GRADLE_USER_HOME`) scheitert über den Proxy der Cloud-Session oft mit 404/429;
-  mit dem vorhandenen Cache und `--offline` prüfen. Neue Abhängigkeits-Konfigurationen in `:server:resolveDependencies`
-  aufnehmen, sonst lädt der Docker-Build sie bei jeder Quelländerung neu.
+- Maven Central antwortet über den Proxy der Cloud-Session oft mit 404/429; Googles Spiegel
+  `https://maven-central.storage-download.googleapis.com/maven2/` ist zuverlässig. Das Setup-Skript der Umgebung legt
+  dafür `~/.gradle/init.d/maven-central-mirror.init.gradle.kts` an (nur Session, nicht im Repo; Text in der Roadmap,
+  Phase 3b). Neue Abhängigkeits-Konfigurationen in `:server:resolveDependencies` aufnehmen, sonst lädt der Docker-Build
+  sie bei jeder Quelländerung neu; das Task löst nur externe Module auf (`core` wird aus den Quellen gebaut).
+- Für das App-Repo installiert das Setup-Skript das Android-SDK nach `/opt/android-sdk` (Phase 3b).
 - E2E lokal: `./gradlew :server:installDist && cd web && npm run build && npx playwright test`
   (Screenshots mit `SCREENSHOT_DIR=<pfad>`).
 
@@ -203,6 +240,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Analyse-Ergebnisse sind gecacht (Schlüssel: Parameter + höchste `rev` + Epoche, 10 min); Tests rufen Engines direkt.
 - Kotlin-DTO-Felder mit Default werden im TS-Typ optional (`reasons?: string[]`) – im Web `?? []` nutzen.
 - Backtick-Testnamen in Kotlin dürfen kein `:` enthalten (JVM).
+- Ein `@Test` mit Ausdruck-Rumpf (`= withServices { … }`) darf keinen Wert liefern – JUnit überspringt ihn sonst; der
+  Build bricht dann ab (`junit.platform.discovery.issue.severity.critical=WARNING`). Abhilfe: `(): Unit = …`.
+- DTO-Felder aus `core` sind modulfremd: Kotlin castet sie nicht smart (`if (x.value != null) f(x.value)` scheitert) –
+  erst in eine lokale `val` holen. `import` ist ein hartes Schlüsselwort (Endpunkt heißt `importFile`).
+- Server-Sent Events: neue Streams in `Compression` ausnehmen (`excludeContentType`), sonst puffert gzip den Stream.
+- `apiTest`-Anfragen mit Geräte-Token brauchen weiter `X-Requested-With: mcas`; der Merge-Header ist `X-Mcas-Merge: fields`.
 - i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`profile.severe`, `card.severe`) – bei Skript-Änderungen
   den Bereich mitprüfen; `t()` ist untypisiert, ein gelöschter Schlüssel fällt erst in der Oberfläche auf.
 - Seiten mit ECharts lazy laden (`lazyRouteComponent`), sonst landet ECharts im Haupt-Chunk.
@@ -234,7 +277,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4b – Labor, Dokumente & Fotos (#8)
 - [x] Phase 4c – Vitals & Stehtest (#9)
 - [x] Phase 4d – Arztbericht & Notfallausweis (#10)
-- [ ] **Nächster Schritt: Phase 3 – neuer mobiler Client** (native Android-App im Repo `mcas-app-android`;
-  Spezifikation und offene Fragen in `docs/roadmap.md`)
+- [x] Phase 3a – Server-Grundlagen für Clients: `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes,
+  Live-Aktualisierung (#12)
+- [ ] **Phase 3b – App-Gerüst, CI, Design-System** im Repo `mcas-app-android` (kaleb233/mcas-app-android#1; wartet auf
+  die Freigabe des Designs per Screenshots, ADR 0019); danach 3c Client-Modus, 3d Standalone, 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

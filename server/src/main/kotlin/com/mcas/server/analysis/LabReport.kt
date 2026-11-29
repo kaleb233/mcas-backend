@@ -1,14 +1,14 @@
 package com.mcas.server.analysis
 
 import com.mcas.server.api.DayService
-import com.mcas.server.api.LabPointDto
-import com.mcas.server.api.LabReportDto
-import com.mcas.server.api.LabResultDto
-import com.mcas.server.api.LabSeriesDto
-import com.mcas.server.api.LabTestDto
-import com.mcas.server.api.LabTestReportDto
-import com.mcas.server.api.TryptaseBaselineDto
-import com.mcas.server.api.TryptaseRuleDto
+import com.mcas.core.api.LabPointDto
+import com.mcas.core.api.LabReportDto
+import com.mcas.core.api.LabResultDto
+import com.mcas.core.api.LabSeriesDto
+import com.mcas.core.api.LabTestDto
+import com.mcas.core.api.LabTestReportDto
+import com.mcas.core.api.TryptaseBaselineDto
+import com.mcas.core.api.TryptaseRuleDto
 import com.mcas.server.api.toLabResultDto
 import com.mcas.server.api.toLabTestDto
 import com.mcas.server.db.RowStore
@@ -158,7 +158,8 @@ object LabReport {
         return values.filter { it.context == "ACUTE" }.sortedByDescending { plotTime(it, zone) }.map { acute ->
             val (timing, latency) = timing(acute, episodes)
             val unit = LabUnits.parse(acute.unit)?.takeIf { it.dimension == NG_PER_ML.dimension }
-            val acuteNg = if (acute.value != null && unit != null) LabUnits.convert(BigDecimal.valueOf(acute.value), unit, NG_PER_ML) else null
+            val acuteValue = acute.value
+            val acuteNg = if (acuteValue != null && unit != null) LabUnits.convert(BigDecimal.valueOf(acuteValue), unit, NG_PER_ML) else null
             fun result(outcome: String, baseline: TryptaseBaselineDto? = null, alternatives: List<TryptaseBaselineDto> = emptyList(), notes: List<String> = emptyList()) =
                 TryptaseRuleDto(
                     resultId = acute.id, date = acute.date, timestamp = acute.timestamp, episodeId = acute.episodeId,

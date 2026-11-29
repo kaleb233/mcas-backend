@@ -1,7 +1,4 @@
-package com.mcas.server.merge
-
-import com.mcas.server.db.Row
-import com.mcas.server.db.Values
+package com.mcas.core.merge
 
 /**
  * Field-wise three-way merge of a row changed on two sides since a common base.
@@ -35,10 +32,10 @@ object ThreeWayMerge {
         for ((field, incomingValue) in incoming) {
             if (field in bookkeeping) continue
             val serverValue = server[field]
-            if (Values.same(serverValue, incomingValue)) continue
+            if (FieldValues.same(serverValue, incomingValue)) continue
             val baseValue = base?.get(field)
-            val incomingChanged = !Values.same(incomingValue, baseValue)
-            val serverChanged = !Values.same(serverValue, baseValue)
+            val incomingChanged = !FieldValues.same(incomingValue, baseValue)
+            val serverChanged = !FieldValues.same(serverValue, baseValue)
             val takeIncoming = when {
                 incomingChanged && !serverChanged -> true
                 !incomingChanged && serverChanged -> false
@@ -66,5 +63,5 @@ object ThreeWayMerge {
 
     /** True if [current] differs from [base] in any field that [base] knows about. */
     fun changedSince(base: Row, current: Row, fields: Collection<String> = base.keys): Boolean =
-        fields.filter { it !in bookkeeping }.any { field -> !Values.same(base[field], current[field]) }
+        fields.filter { it !in bookkeeping }.any { field -> !FieldValues.same(base[field], current[field]) }
 }

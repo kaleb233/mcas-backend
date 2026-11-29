@@ -46,6 +46,30 @@ Health data is sensitive: do not expose the port directly without TLS.
 Uploads of photos and documents are up to `MCAS_MAX_FILE_MB` (default 25 MB) per file. The proxy must allow request
 bodies of that size – Caddy does by default; for nginx set `client_max_body_size 30m;`.
 
+Live updates (`/api/events`, server-sent events) need a proxy that passes the stream through unbuffered. The server
+sends `X-Accel-Buffering: no` and `Cache-Control: no-cache`; Caddy streams by default. For nginx:
+
+```nginx
+location /api/events {
+    proxy_pass http://mcas-tracker:8420;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+Without it the web app still works and reloads on focus, as before.
+
+## Mobile app (pairing)
+
+*Settings → Devices → Pair a device* shows a QR code with the server address and a one-time code (10 minutes). The
+address is the one the browser used – set `MCAS_BASE_URL` if the phone reaches the server under another address (for
+example a VPN hostname or the HTTPS name of your reverse proxy). Paired devices keep their token until you disconnect
+them there; they cannot import, download or restore backups, download the full export (it holds a copy of the whole
+database), change the password or manage devices.
+
+The app connects over HTTPS or plain HTTP and can skip the certificate check for self-signed certificates. Both
+expose the token and your data to anyone on the same network – prefer HTTPS with a valid certificate or a VPN.
+
 ## Permissions
 
 The container starts as root only to fix the owner of `/data`, then runs the server as `PUID:PGID`
@@ -99,5 +123,5 @@ servers must never use the same data directory at the same time.
 | `MCAS_SECURE_COOKIES` | auto | `true` = cookie only over HTTPS |
 | `MCAS_MAX_UPLOAD_MB` | `512` | max upload size (import, backup restore) |
 | `MCAS_MAX_FILE_MB` | `25` | max size of one photo or document |
-| `MCAS_BASE_URL` | – | public URL (used for device pairing QR codes in a later phase) |
+| `MCAS_BASE_URL` | – | public URL the mobile app should use; shown in the pairing QR code (default: the address the browser used) |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=50 …` | JVM options |

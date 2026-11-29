@@ -1,67 +1,49 @@
 package com.mcas.server.web
 
+import com.mcas.core.api.API_VERSION
+import com.mcas.core.api.Crud
+import com.mcas.core.api.Endpoints
+import com.mcas.core.api.InfoDto
+import com.mcas.core.api.PairResultDto
+import com.mcas.core.api.PairingCodeDto
 import com.mcas.server.Services
 import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.ApplyVerdictInput
-import com.mcas.server.api.AttachmentInput
 import com.mcas.server.api.AttachmentService
-import com.mcas.server.api.UploadParams
-import com.mcas.server.files.FileTypes
-import io.ktor.http.ContentType
-import io.ktor.server.http.content.LocalPathContent
-import io.ktor.server.response.respondOutputStream
-import com.mcas.server.api.ContainerInput
-import com.mcas.server.api.CredentialsInput
-import com.mcas.server.api.DayTagInput
-import com.mcas.server.api.DrinkInput
 import com.mcas.server.api.EntryService
-import com.mcas.server.api.FoodInput
-import com.mcas.server.api.InfoDto
-import com.mcas.server.api.LabResultBatchInput
-import com.mcas.server.api.MealInput
-import com.mcas.server.api.MedicationDefInput
-import com.mcas.server.api.MedicationEntryInput
-import com.mcas.server.api.NightEntryInput
-import com.mcas.server.api.PasswordChangeInput
-import com.mcas.server.api.ProfileInput
-import com.mcas.server.api.ScheduleChangeInput
-import com.mcas.server.api.TagInput
-import com.mcas.server.api.SymptomDefInput
-import com.mcas.server.api.SymptomEntryInput
-import com.mcas.server.api.EpisodeInput
-import com.mcas.server.api.UserDto
+import com.mcas.server.api.UploadParams
 import com.mcas.server.api.Validation
 import com.mcas.server.api.badRequest
 import com.mcas.server.auth.AuthService
+import com.mcas.server.auth.DeviceService
+import com.mcas.server.auth.PairingQr
 import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
+import com.mcas.server.files.FileTypes
 import com.mcas.server.importexport.ImportMode
+import com.mcas.server.typegen.OpenApiGenerator
 import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.CookieEncoding
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.http.content.LocalPathContent
 import io.ktor.server.plugins.origin
-import io.ktor.server.request.receive
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.userAgent
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
-import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
-import io.ktor.server.routing.patch
-import io.ktor.server.routing.post
-import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -72,335 +54,259 @@ fun Route.publicRoutes(s: Services) {
         call.respondText("ok")
     }
 
-    get("/api/info") {
-        val needsSetup = withContext(Dispatchers.IO) { s.auth.needsSetup() }
-        call.respond(
-            InfoDto(
-                name = "MCAS Tracker Server",
-                version = s.config.version,
-                schemaVersion = s.db.schemaVersion,
-                timeZone = s.config.zone.id,
-                needsSetup = needsSetup,
-                serverTime = System.currentTimeMillis(),
-                maxFileBytes = s.config.maxFileBytes,
-            ),
-        )
-    }
+    serve(Endpoints.info) { io { info(s) } }
 
-    post("/api/setup") {
-        val input = call.receive<CredentialsInput>()
-        val session = withContext(Dispatchers.IO) { s.auth.setup(input.username, input.password, call.request.userAgent()) }
+    serve(Endpoints.openApi) { OpenApiGenerator.document }
+
+    serve(Endpoints.setup) {
+        val session = io { s.auth.setup(input.username, input.password, call.request.userAgent()) }
         call.setSessionCookie(s, session.token, session.expiresAt)
-        call.respond(HttpStatusCode.Created, session.user)
+        session.user
     }
 
-    post("/api/auth/login") {
-        val input = call.receive<CredentialsInput>()
+    serve(Endpoints.login) {
         val clientKey = call.request.origin.remoteHost
-        val session = withContext(Dispatchers.IO) {
-            s.auth.login(input.username, input.password, clientKey, call.request.userAgent())
-        }
+        val session = io { s.auth.login(input.username, input.password, clientKey, call.request.userAgent()) }
         call.setSessionCookie(s, session.token, session.expiresAt)
-        call.respond(session.user)
+        session.user
     }
 
-    post("/api/auth/logout") {
+    serve(Endpoints.pair) {
+        val clientKey = call.request.origin.remoteHost
+        val paired = io { s.devices.pair(input.code, input.deviceName, input.platform, input.appVersion, clientKey) }
+        PairResultDto(paired.deviceId, paired.token, paired.user, io { info(s) })
+    }
+
+    serve(Endpoints.logout) {
         val token = call.request.cookies[AuthService.COOKIE]
-        withContext(Dispatchers.IO) { s.auth.logout(token) }
+        io { s.auth.logout(token) }
         call.response.cookies.append(
             Cookie(AuthService.COOKIE, "", maxAge = 0, path = "/", httpOnly = true, encoding = CookieEncoding.RAW),
         )
-        call.respond(HttpStatusCode.NoContent)
     }
 }
 
-fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
-    route("/api") {
-        get("/auth/me") { call.respond<UserDto>(call.sessionUser.user) }
+fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
+    serve(Endpoints.me) { call.caller.user }
 
-        post("/auth/password") {
-            val input = call.receive<PasswordChangeInput>()
-            val session = call.sessionUser
-            withContext(Dispatchers.IO) {
-                s.auth.changePassword(session.user.id, input.currentPassword, input.newPassword, session.token)
-            }
-            call.respond(HttpStatusCode.NoContent)
-        }
+    serve(Endpoints.changePassword) {
+        val caller = call.caller
+        io { s.auth.changePassword(caller.user.id, input.currentPassword, input.newPassword, caller.sessionToken!!) }
+    }
 
-        get("/days") {
-            val today = LocalDate.now(s.config.zone)
-            val to = call.request.queryParameters["to"]?.let { Validation.date(it, "to") } ?: today.toString()
-            val from = call.request.queryParameters["from"]?.let { Validation.date(it, "from") }
-                ?: LocalDate.parse(to).minusDays(30).toString()
-            call.respond(withContext(Dispatchers.IO) { s.days.summaries(from, to) })
-        }
+    serve(Endpoints.createPairingCode) {
+        val code = io { s.devices.createCode(call.caller.user.id) }
+        val url = call.serverUrl(s)
+        val link = PairingQr.link(url, code.code)
+        PairingCodeDto(DeviceService.formatCode(code.code), code.expiresAt, url, link, PairingQr.matrix(link))
+    }
+    serve(Endpoints.deviceList) { io { s.devices.list() } }
+    serve(Endpoints.revokeDevice) { io { s.devices.revoke(path("id")) } }
+    serve(Endpoints.thisDevice) { io { s.devices.get(call.caller.deviceId!!) } }
+    serve(Endpoints.unpair) { io { s.devices.revoke(call.caller.deviceId!!) } }
 
-        get("/days/{date}") {
-            val date = Validation.date(call.parameters["date"])
-            call.respond(withContext(Dispatchers.IO) { s.days.detail(date) })
-        }
+    serve(Endpoints.events) { liveEvents(s) }
 
-        patch("/daily-logs/{date}") {
-            val patch = call.receive<JsonObject>()
-            call.respond(withContext(Dispatchers.IO) { s.entries.patchDailyLog(call.parameters["date"]!!, patch) })
-        }
+    serve(Endpoints.days) {
+        val today = LocalDate.now(s.config.zone)
+        val to = query("to")?.let { Validation.date(it, "to") } ?: today.toString()
+        val from = query("from")?.let { Validation.date(it, "from") } ?: LocalDate.parse(to).minusDays(30).toString()
+        io { s.days.summaries(from, to) }
+    }
+    serve(Endpoints.day) { io { s.days.detail(Validation.date(path("date"))) } }
+    serve(Endpoints.patchDailyLog) { io { s.entries.patchDailyLog(path("date"), input) } }
 
-        crud(s.entries, "/drinks", Tables.drinkEntries, s.entries::createDrink, s.entries::updateDrink)
-        crud(s.entries, "/meals", Tables.mealEntries, s.entries::createMeal, s.entries::updateMeal)
-        crud(s.entries, "/medication-entries", Tables.medicationEntries, s.entries::createMedicationEntry, s.entries::updateMedicationEntry)
-        crud(s.entries, "/day-tags", Tables.dayTags, s.entries::createDayTag, s.entries::updateDayTag)
-        crud(s.entries, "/night-entries", Tables.nightEntries, s.entries::createNightEntry, s.entries::updateNightEntry)
-        crud(s.entries, "/symptom-entries", Tables.symptomEntries, s.entries::createSymptomEntry, s.entries::updateSymptomEntry)
-        crud(s.entries, "/episodes", Tables.episodes, s.entries::createEpisode, s.entries::updateEpisode)
+    crud(Endpoints.drinks, Tables.drinkEntries, s.entries, s.entries::createDrink, s.entries::updateDrink)
+    crud(Endpoints.meals, Tables.mealEntries, s.entries, s.entries::createMeal, s.entries::updateMeal)
+    crud(Endpoints.medicationEntries, Tables.medicationEntries, s.entries, s.entries::createMedicationEntry, s.entries::updateMedicationEntry)
+    crud(Endpoints.dayTags, Tables.dayTags, s.entries, s.entries::createDayTag, s.entries::updateDayTag)
+    crud(Endpoints.nightEntries, Tables.nightEntries, s.entries, s.entries::createNightEntry, s.entries::updateNightEntry)
+    crud(Endpoints.symptomEntries, Tables.symptomEntries, s.entries, s.entries::createSymptomEntry, s.entries::updateSymptomEntry)
+    crud(Endpoints.episodes, Tables.episodes, s.entries, s.entries::createEpisode, s.entries::updateEpisode)
 
-        get("/episodes") {
-            val today = LocalDate.now(s.config.zone)
-            val to = call.request.queryParameters["to"]?.let { Validation.date(it, "to") } ?: today.toString()
-            val from = call.request.queryParameters["from"]?.let { Validation.date(it, "from") }
-                ?: LocalDate.parse(to).minusDays(365).toString()
-            call.respond(withContext(Dispatchers.IO) { s.days.episodes(from, to) })
-        }
+    serve(Endpoints.episodeList) {
+        val today = LocalDate.now(s.config.zone)
+        val to = query("to")?.let { Validation.date(it, "to") } ?: today.toString()
+        val from = query("from")?.let { Validation.date(it, "from") } ?: LocalDate.parse(to).minusDays(365).toString()
+        io { s.days.episodes(from, to) }
+    }
 
-        get("/timeline") {
-            val from = call.request.queryParameters["from"]?.toLongOrNull() ?: badRequest("validation", "from (epoch ms) is required")
-            val to = call.request.queryParameters["to"]?.toLongOrNull() ?: badRequest("validation", "to (epoch ms) is required")
-            call.respond(withContext(Dispatchers.IO) { s.days.timeline(from, to) })
-        }
+    serve(Endpoints.timeline) {
+        val from = query("from")?.toLongOrNull() ?: badRequest("validation", "from (epoch ms) is required")
+        val to = query("to")?.toLongOrNull() ?: badRequest("validation", "to (epoch ms) is required")
+        io { s.days.timeline(from, to) }
+    }
 
-        route("/analysis") {
-            fun ApplicationCall.analysisParams() = request.queryParameters.let { q ->
-                s.analysis.params(q["from"], q["to"], q["window"], q["sources"], q["minSeverity"], q["days"])
-            }
-            get("/triggers") {
-                val params = withContext(Dispatchers.IO) { call.analysisParams() }
-                call.respond(withContext(Dispatchers.IO) { s.analysis.triggers(params) })
-            }
-            get("/triggers/{key}") {
-                val params = withContext(Dispatchers.IO) { call.analysisParams() }
-                call.respond(withContext(Dispatchers.IO) { s.analysis.trigger(call.parameters["key"]!!, params) })
-            }
-            get("/days") {
-                val outcome = when (call.request.queryParameters["outcome"] ?: "reaction") {
-                    "reaction" -> DayOutcome.REACTION
-                    "energy" -> DayOutcome.ENERGY
-                    else -> badRequest("validation", "outcome must be reaction or energy")
-                }
-                val params = withContext(Dispatchers.IO) { call.analysisParams() }
-                call.respond(withContext(Dispatchers.IO) { s.analysis.days(params, outcome) })
-            }
-            get("/correlations") {
-                val params = withContext(Dispatchers.IO) { call.analysisParams() }
-                call.respond(withContext(Dispatchers.IO) { s.analysis.correlations(params) })
-            }
-            get("/foods") { call.respond(withContext(Dispatchers.IO) { s.analysis.foods() }) }
-            get("/medications") { call.respond(withContext(Dispatchers.IO) { s.analysis.therapy() }) }
+    fun ApiCall<*>.analysisParams() = s.analysis.params(query("from"), query("to"), query("window"), query("sources"), query("minSeverity"), query("days"))
+    serve(Endpoints.triggers) { io { s.analysis.triggers(analysisParams()) } }
+    serve(Endpoints.trigger) { io { s.analysis.trigger(path("key"), analysisParams()) } }
+    serve(Endpoints.dayAnalysis) {
+        val outcome = when (query("outcome") ?: "reaction") {
+            "reaction" -> DayOutcome.REACTION
+            "energy" -> DayOutcome.ENERGY
+            else -> badRequest("validation", "outcome must be reaction or energy")
         }
-        get("/overview") {
-            call.respond(withContext(Dispatchers.IO) { s.analysis.overview().copy(activeChallenge = s.challenges.activeSummary()) })
-        }
+        io { s.analysis.days(analysisParams(), outcome) }
+    }
+    serve(Endpoints.correlations) { io { s.analysis.correlations(analysisParams()) } }
+    serve(Endpoints.foodStats) { io { s.analysis.foods() } }
+    serve(Endpoints.therapy) { io { s.analysis.therapy() } }
+    serve(Endpoints.overview) { io { s.analysis.overview().copy(activeChallenge = s.challenges.activeSummary()) } }
 
-        get("/challenges") { call.respond(withContext(Dispatchers.IO) { s.challenges.list() }) }
-        get("/challenges/precheck") {
-            val q = call.request.queryParameters
-            val foodId = q["foodId"] ?: badRequest("validation", "foodId is required")
-            call.respond(withContext(Dispatchers.IO) { s.challenges.precheck(foodId, q["startDate"] ?: badRequest("validation", "startDate is required")) })
-        }
-        crud(s.entries, "/challenges", Tables.foodChallenges, s.challenges::create, s.challenges::update)
-        get("/challenges/{id}/evaluation") {
-            call.respond(withContext(Dispatchers.IO) { s.challenges.evaluation(call.parameters["id"]!!) })
-        }
-        post("/challenges/{id}/apply-verdict") {
-            val input = call.receive<ApplyVerdictInput>()
-            call.respond(withContext(Dispatchers.IO) { s.challenges.applyVerdict(call.parameters["id"]!!, input) })
-        }
+    serve(Endpoints.challengeList) { io { s.challenges.list() } }
+    serve(Endpoints.challengePrecheck) {
+        val foodId = query("foodId") ?: badRequest("validation", "foodId is required")
+        val startDate = query("startDate") ?: badRequest("validation", "startDate is required")
+        io { s.challenges.precheck(foodId, startDate) }
+    }
+    crud(Endpoints.challenges, Tables.foodChallenges, s.entries, s.challenges::create, s.challenges::update)
+    serve(Endpoints.challengeEvaluation) { io { s.challenges.evaluation(path("id")) } }
+    serve(Endpoints.applyVerdict) { io { s.challenges.applyVerdict(path("id"), input) } }
 
-        get("/catalog") { call.respond(withContext(Dispatchers.IO) { s.entries.catalog() }) }
-        crud(s.entries, "/containers", Tables.containers, s.entries::createContainer, s.entries::updateContainer)
-        crud(s.entries, "/foods", Tables.foodItems, s.entries::createFood, s.entries::updateFood)
-        crud(s.entries, "/tags", Tables.tags, s.entries::createTag, s.entries::updateTag)
-        crud(s.entries, "/medications", Tables.medicationDefs, s.entries::createMedicationDef, s.entries::updateMedicationDef)
-        crud(s.entries, "/symptoms", Tables.symptomDefs, s.entries::createSymptomDef, s.entries::updateSymptomDef)
+    serve(Endpoints.catalog) { io { s.entries.catalog() } }
+    crud(Endpoints.containers, Tables.containers, s.entries, s.entries::createContainer, s.entries::updateContainer)
+    crud(Endpoints.foods, Tables.foodItems, s.entries, s.entries::createFood, s.entries::updateFood)
+    crud(Endpoints.tags, Tables.tags, s.entries, s.entries::createTag, s.entries::updateTag)
+    crud(Endpoints.medications, Tables.medicationDefs, s.entries, s.entries::createMedicationDef, s.entries::updateMedicationDef)
+    crud(Endpoints.symptoms, Tables.symptomDefs, s.entries, s.entries::createSymptomDef, s.entries::updateSymptomDef)
 
-        get("/medication-schedules") { call.respond(withContext(Dispatchers.IO) { s.schedules.list() }) }
-        get("/medication-schedules/suggestions") { call.respond(withContext(Dispatchers.IO) { s.schedules.suggestions() }) }
-        crud(s.entries, "/medication-schedules", Tables.medicationSchedules, s.schedules::create, s.schedules::update)
-        post("/medication-schedules/{id}/change") {
-            val input = call.receive<ScheduleChangeInput>()
-            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.schedules.change(call.parameters["id"]!!, input) })
-        }
+    serve(Endpoints.scheduleList) { io { s.schedules.list() } }
+    serve(Endpoints.scheduleSuggestions) { io { s.schedules.suggestions() } }
+    crud(Endpoints.schedules, Tables.medicationSchedules, s.entries, s.schedules::create, s.schedules::update)
+    serve(Endpoints.changeSchedule) { io { s.schedules.change(path("id"), input) } }
 
-        crud(s.entries, "/lab-tests", Tables.labTests, s.labs::createTest, s.labs::updateTest)
-        get("/lab-results") {
-            val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.labs.results(q["testId"], q["episodeId"], q["from"], q["to"]) })
-        }
-        post("/lab-results/batch") {
-            val input = call.receive<LabResultBatchInput>()
-            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.labs.createBatch(input) })
-        }
-        crud(s.entries, "/lab-results", Tables.labResults, s.labs::createResult, s.labs::updateResult)
-        get("/labs/report") { call.respond(withContext(Dispatchers.IO) { s.labs.report() }) }
+    crud(Endpoints.labTests, Tables.labTests, s.entries, s.labs::createTest, s.labs::updateTest)
+    serve(Endpoints.labResultList) { io { s.labs.results(query("testId"), query("episodeId"), query("from"), query("to")) } }
+    serve(Endpoints.labResultBatch) { io { s.labs.createBatch(input) } }
+    crud(Endpoints.labResults, Tables.labResults, s.entries, s.labs::createResult, s.labs::updateResult)
+    serve(Endpoints.labReport) { io { s.labs.report() } }
 
-        crud(s.entries, "/vitals", Tables.vitalEntries, s.vitals::create, s.vitals::update)
-        get("/vitals/report") {
-            val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.vitals.report(q["from"], q["to"]) })
-        }
-        get("/stand-tests") {
-            val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.standTests.list(q["from"], q["to"]) })
-        }
-        get("/stand-tests/precheck") { call.respond(withContext(Dispatchers.IO) { s.standTests.precheck() }) }
-        crud(s.entries, "/stand-tests", Tables.standTests, s.standTests::create, s.standTests::update)
-        get("/stand-tests/{id}/evaluation") {
-            call.respond(withContext(Dispatchers.IO) { s.standTests.evaluation(call.parameters["id"]!!) })
-        }
+    crud(Endpoints.vitals, Tables.vitalEntries, s.entries, s.vitals::create, s.vitals::update)
+    serve(Endpoints.vitalsReport) { io { s.vitals.report(query("from"), query("to")) } }
+    serve(Endpoints.standTestList) { io { s.standTests.list(query("from"), query("to")) } }
+    serve(Endpoints.standTestPrecheck) { io { s.standTests.precheck() } }
+    crud(Endpoints.standTests, Tables.standTests, s.entries, s.standTests::create, s.standTests::update)
+    serve(Endpoints.standTestEvaluation) { io { s.standTests.evaluation(path("id")) } }
 
-        get("/attachments") {
-            val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.attachments.list(q["episodeId"], q["challengeId"], q["date"], q["from"], q["to"], q["kind"]) })
-        }
-        post("/attachments") {
-            val q = call.request.queryParameters
-            val params = UploadParams(
-                fileName = q["fileName"],
-                kind = q["kind"],
-                docType = q["docType"],
-                date = q["date"],
-                timestamp = q["timestamp"]?.let { it.toLongOrNull() ?: badRequest("validation", "timestamp must be epoch ms") },
-                episodeId = q["episodeId"],
-                challengeId = q["challengeId"],
-            )
-            val created = withContext(Dispatchers.IO) { call.receiveChannel().toInputStream().use { s.attachments.upload(it, params) } }
-            call.respond(HttpStatusCode.Created, created)
-        }
-        put("/attachments/{id}") {
-            val input = call.receive<AttachmentInput>()
-            call.respond(withContext(Dispatchers.IO) { s.attachments.update(call.parameters["id"]!!, input) })
-        }
-        delete("/attachments/{id}") {
-            val baseRev = call.request.queryParameters["baseRev"]?.toLongOrNull()
-            withContext(Dispatchers.IO) { s.attachments.delete(call.parameters["id"]!!, baseRev) }
-            call.respond(HttpStatusCode.NoContent)
-        }
-        get("/attachments/{id}/content") {
-            val (attachment, path) = withContext(Dispatchers.IO) { s.attachments.content(call.parameters["id"]!!) }
-            val inline = call.request.queryParameters["download"] != "true" && FileTypes.forMime(attachment.mime)?.inline == true
-            // Browser PDF viewers break with a sandbox CSP and ignore the others; images and downloads get the strict one.
-            call.attributes.put(CspOverride, if (inline && attachment.mime == FileTypes.PDF) "" else FILE_CSP)
-            call.response.header(HttpHeaders.ContentDisposition, disposition(inline, attachment.fileName))
-            call.sendFile(path, ContentType.parse(attachment.mime), "\"${attachment.sha256}\"")
-        }
-        get("/attachments/{id}/thumbnail") {
-            val (attachment, path) = withContext(Dispatchers.IO) { s.attachments.thumbnail(call.parameters["id"]!!) }
-            call.attributes.put(CspOverride, FILE_CSP)
-            call.sendFile(path, ContentType.Image.JPEG, "\"thumb-${attachment.sha256}\"")
-        }
-        get("/files/stats") { call.respond(withContext(Dispatchers.IO) { s.attachments.stats() }) }
-        post("/files/cleanup") { call.respond(withContext(Dispatchers.IO) { s.attachments.cleanup() }) }
+    serve(Endpoints.attachmentList) {
+        io { s.attachments.list(query("episodeId"), query("challengeId"), query("date"), query("from"), query("to"), query("kind")) }
+    }
+    serve(Endpoints.uploadAttachment) {
+        val params = UploadParams(
+            fileName = query("fileName"),
+            kind = query("kind"),
+            docType = query("docType"),
+            date = query("date"),
+            timestamp = query("timestamp")?.let { it.toLongOrNull() ?: badRequest("validation", "timestamp must be epoch ms") },
+            episodeId = query("episodeId"),
+            challengeId = query("challengeId"),
+            id = query("id"),
+        )
+        val body = call.receiveChannel()
+        io { body.toInputStream().use { s.attachments.upload(it, params) } }
+    }
+    serve(Endpoints.updateAttachment) { io { s.attachments.update(path("id"), input) } }
+    serve(Endpoints.deleteAttachment) { io { s.attachments.delete(path("id"), query("baseRev")?.toLongOrNull()) } }
+    serve(Endpoints.attachmentContent) {
+        val (attachment, path) = io { s.attachments.content(path("id")) }
+        val inline = query("download") != "true" && FileTypes.forMime(attachment.mime)?.inline == true
+        // Browser PDF viewers break with a sandbox CSP and ignore the others; images and downloads get the strict one.
+        call.attributes.put(CspOverride, if (inline && attachment.mime == FileTypes.PDF) "" else FILE_CSP)
+        call.response.header(HttpHeaders.ContentDisposition, disposition(inline, attachment.fileName))
+        call.sendFile(path, ContentType.parse(attachment.mime), "\"${attachment.sha256}\"")
+    }
+    serve(Endpoints.attachmentThumbnail) {
+        val (attachment, path) = io { s.attachments.thumbnail(path("id")) }
+        call.attributes.put(CspOverride, FILE_CSP)
+        call.sendFile(path, ContentType.Image.JPEG, "\"thumb-${attachment.sha256}\"")
+    }
+    serve(Endpoints.fileStats) { io { s.attachments.stats() } }
+    serve(Endpoints.fileCleanup) { io { s.attachments.cleanup() } }
 
-        get("/profile") { call.respond(withContext(Dispatchers.IO) { s.profile.get() }) }
-        put("/profile") {
-            val input = call.receive<ProfileInput>()
-            call.respond(withContext(Dispatchers.IO) { s.profile.put(input) })
-        }
-        get("/reports/doctor") {
-            val q = call.request.queryParameters
-            call.respond(withContext(Dispatchers.IO) { s.reports.doctor(q["from"], q["to"]) })
-        }
+    serve(Endpoints.profile) { io { s.profile.get() } }
+    serve(Endpoints.saveProfile) { io { s.profile.put(input) } }
+    serve(Endpoints.doctorReport) { io { s.reports.doctor(query("from"), query("to")) } }
 
-        get("/history/{table}/{id}") {
-            call.respond(withContext(Dispatchers.IO) { s.entries.history(call.parameters["table"]!!, call.parameters["id"]!!) })
-        }
+    serve(Endpoints.history) { io { s.entries.history(path("table"), path("id")) } }
 
-        post("/import") {
-            val mode = when (call.request.queryParameters["mode"] ?: "merge") {
-                "merge" -> ImportMode.MERGE
-                "replace" -> ImportMode.REPLACE
-                "add" -> ImportMode.ADD
-                else -> badRequest("validation", "mode must be merge, replace or add")
-            }
-            val force = call.request.queryParameters["force"] == "true"
-            withUpload(s, call) { file ->
-                call.respond(withContext(Dispatchers.IO) { s.imports.import(file, mode, force) })
+    serve(Endpoints.importFile) {
+        val mode = when (query("mode") ?: "merge") {
+            "merge" -> ImportMode.MERGE
+            "replace" -> ImportMode.REPLACE
+            "add" -> ImportMode.ADD
+            else -> badRequest("validation", "mode must be merge, replace or add")
+        }
+        val force = query("force") == "true"
+        withUpload(s, call) { file -> io { s.imports.import(file, mode, force) } }
+    }
+
+    serve(Endpoints.exportAppCsv) {
+        sendGenerated(s, call, "mcas-tracker-${LocalDate.now(s.config.zone)}.zip") { s.exports.writeAppCsvZip(it) }
+    }
+
+    serve(Endpoints.exportFull) {
+        // Streamed: with photos and documents the archive can be large, so no temporary copy.
+        call.attachment("mcas-server-export-${LocalDate.now(s.config.zone)}.zip")
+        call.respondOutputStream(ContentType.Application.Zip) {
+            withContext(Dispatchers.IO) { s.exports.writeFullZip(this@respondOutputStream) }
+        }
+    }
+
+    serve(Endpoints.backupList) { io { s.backups.list() } }
+    serve(Endpoints.createBackup) { io { s.backups.create("manual") } }
+    serve(Endpoints.downloadBackup) {
+        val file = s.backups.resolve(path("name"))
+        call.attachment(file.fileName.toString())
+        call.respondFile(file.toFile())
+    }
+    serve(Endpoints.deleteBackup) { io { s.backups.delete(path("name")) } }
+    serve(Endpoints.restoreBackup) {
+        val source = s.backups.resolve(path("name"))
+        io {
+            val staged = Files.createTempFile(createdTmp(s), "restore-", ".db")
+            try {
+                Files.copy(source, staged, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                s.backups.restore(staged)
+            } finally {
+                Files.deleteIfExists(staged)
             }
         }
+    }
+    serve(Endpoints.restoreUpload) { withUpload(s, call) { file -> io { s.backups.restore(file) } } }
 
-        get("/export/app-csv") {
-            sendGenerated(s, call, "mcas-tracker-${LocalDate.now(s.config.zone)}.zip") { s.exports.writeAppCsvZip(it) }
-        }
-
-        get("/export/full") {
-            // Streamed: with photos and documents the archive can be large, so no temporary copy.
-            call.attachment("mcas-server-export-${LocalDate.now(s.config.zone)}.zip")
-            call.respondOutputStream(ContentType.Application.Zip) {
-                withContext(Dispatchers.IO) { s.exports.writeFullZip(this@respondOutputStream) }
-            }
-        }
-
-        get("/backups") { call.respond(withContext(Dispatchers.IO) { s.backups.list() }) }
-
-        post("/backups") {
-            call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { s.backups.create("manual") })
-        }
-
-        get("/backups/{name}") {
-            val file = s.backups.resolve(call.parameters["name"]!!)
-            call.attachment(file.fileName.toString())
-            call.respondFile(file.toFile())
-        }
-
-        delete("/backups/{name}") {
-            withContext(Dispatchers.IO) { s.backups.delete(call.parameters["name"]!!) }
-            call.respond(HttpStatusCode.NoContent)
-        }
-
-        post("/backups/{name}/restore") {
-            val source = s.backups.resolve(call.parameters["name"]!!)
-            val safety = withContext(Dispatchers.IO) {
-                val staged = Files.createTempFile(createdTmp(s), "restore-", ".db")
-                try {
-                    Files.copy(source, staged, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                    s.backups.restore(staged)
-                } finally {
-                    Files.deleteIfExists(staged)
-                }
-            }
-            call.respond(safety)
-        }
-
-        post("/backups/restore-upload") {
-            withUpload(s, call) { file ->
-                call.respond(withContext(Dispatchers.IO) { s.backups.restore(file) })
-            }
-        }
-
-        route("{...}") {
-            handle { throw ApiException(HttpStatusCode.NotFound, "not_found") }
-        }
+    route("/api/{...}") {
+        handle { throw ApiException(HttpStatusCode.NotFound, "not_found") }
     }
 }
 
-private inline fun <reified I : Any, reified D : Any> Route.crud(
-    entries: EntryService,
-    path: String,
+private fun <I, D> Route.crud(
+    endpoints: Crud<I, D>,
     spec: TableSpec,
-    crossinline create: (I) -> D,
-    crossinline update: (String, I) -> D,
+    entries: EntryService,
+    create: (I) -> D,
+    update: (String, I) -> D,
 ) {
-    post(path) {
-        val input = call.receive<I>()
-        call.respond(HttpStatusCode.Created, withContext(Dispatchers.IO) { create(input) })
-    }
-    put("$path/{id}") {
-        val input = call.receive<I>()
-        call.respond(withContext(Dispatchers.IO) { update(call.parameters["id"]!!, input) })
-    }
-    delete("$path/{id}") {
-        val baseRev = call.request.queryParameters["baseRev"]?.toLongOrNull()
-        withContext(Dispatchers.IO) { entries.delete(spec, call.parameters["id"]!!, baseRev) }
-        call.respond(HttpStatusCode.NoContent)
-    }
+    serve(endpoints.create) { io { create(input) } }
+    serve(endpoints.update) { io { update(path("id"), input) } }
+    serve(endpoints.delete) { io { entries.delete(spec, path("id"), query("baseRev")?.toLongOrNull()) } }
+}
+
+private fun info(s: Services) = InfoDto(
+    name = "MCAS Tracker Server",
+    version = s.config.version,
+    schemaVersion = s.db.schemaVersion,
+    timeZone = s.config.zone.id,
+    needsSetup = s.auth.needsSetup(),
+    serverTime = System.currentTimeMillis(),
+    maxFileBytes = s.config.maxFileBytes,
+    apiVersion = API_VERSION,
+)
+
+/** The address the app should use: MCAS_BASE_URL if set, otherwise the one this request came in on. */
+private fun ApplicationCall.serverUrl(s: Services): String = s.config.baseUrl ?: run {
+    val origin = request.origin
+    val defaultPort = (origin.scheme == "https" && origin.serverPort == 443) || (origin.scheme == "http" && origin.serverPort == 80)
+    "${origin.scheme}://${origin.serverHost}${if (defaultPort) "" else ":${origin.serverPort}"}"
 }
 
 private fun ApplicationCall.setSessionCookie(s: Services, token: String, expiresAt: Long) {
@@ -452,7 +358,7 @@ private suspend fun ApplicationCall.sendFile(path: Path, type: ContentType, etag
 private fun createdTmp(s: Services): Path = Files.createDirectories(s.config.tmpDir)
 
 /** Streams the request body into a temp file (size-limited) and cleans up afterwards. */
-private suspend fun withUpload(s: Services, call: ApplicationCall, block: suspend (Path) -> Unit) {
+private suspend fun <T> withUpload(s: Services, call: ApplicationCall, block: suspend (Path) -> T): T {
     val dir = Files.createTempDirectory(createdTmp(s), "upload-")
     val file = dir.resolve("upload.bin")
     try {
@@ -474,7 +380,7 @@ private suspend fun withUpload(s: Services, call: ApplicationCall, block: suspen
                 }
             }
         }
-        block(file)
+        return block(file)
     } finally {
         withContext(Dispatchers.IO) { dir.toFile().deleteRecursively() }
     }

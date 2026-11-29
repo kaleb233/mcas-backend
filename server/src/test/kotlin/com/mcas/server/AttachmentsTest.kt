@@ -1,10 +1,10 @@
 package com.mcas.server
 
-import com.mcas.server.api.AttachmentDto
-import com.mcas.server.api.AttachmentInput
-import com.mcas.server.api.EpisodeInput
-import com.mcas.server.api.FileStatsDto
-import com.mcas.server.api.LabResultInput
+import com.mcas.core.api.AttachmentDto
+import com.mcas.core.api.AttachmentInput
+import com.mcas.core.api.EpisodeInput
+import com.mcas.core.api.FileStatsDto
+import com.mcas.core.api.LabResultInput
 import com.mcas.server.api.UploadParams
 import com.mcas.server.db.Seeds
 import com.mcas.server.db.Tables

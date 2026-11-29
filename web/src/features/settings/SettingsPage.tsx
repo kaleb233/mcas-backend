@@ -42,8 +42,9 @@ import type { SettingsSearch } from '../../router';
 import { useModalItem } from '../../lib/useModalItem';
 import { ORGAN_COLORS, ORGAN_SYSTEMS, symptomName } from '../../lib/symptoms';
 import { CatalogActions, runSave } from '../catalog/CatalogShared';
+import { DevicesTab } from './DevicesTab';
 
-export type SettingsTab = 'data' | 'backups' | 'catalogs' | 'account' | 'appearance' | 'about';
+export type SettingsTab = 'data' | 'backups' | 'catalogs' | 'devices' | 'account' | 'appearance' | 'about';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -58,6 +59,7 @@ export function SettingsPage() {
           <Tabs.Tab value="data">{t('settings.data')}</Tabs.Tab>
           <Tabs.Tab value="backups">{t('settings.backups')}</Tabs.Tab>
           <Tabs.Tab value="catalogs">{t('settings.catalogs')}</Tabs.Tab>
+          <Tabs.Tab value="devices">{t('settings.devices')}</Tabs.Tab>
           <Tabs.Tab value="account">{t('settings.account')}</Tabs.Tab>
           <Tabs.Tab value="appearance">{t('settings.appearance')}</Tabs.Tab>
           <Tabs.Tab value="about">{t('settings.about')}</Tabs.Tab>
@@ -70,6 +72,9 @@ export function SettingsPage() {
         </Tabs.Panel>
         <Tabs.Panel value="catalogs">
           <CatalogsTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="devices">
+          <DevicesTab />
         </Tabs.Panel>
         <Tabs.Panel value="account">
           <AccountTab />

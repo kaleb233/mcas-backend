@@ -9,6 +9,7 @@ export interface InfoDto {
   needsSetup: boolean;
   serverTime: number;
   maxFileBytes: number;
+  apiVersion: number;
 }
 
 export interface UserDto {
@@ -372,6 +373,8 @@ export interface ContainerInput {
   sortOrder?: number;
   isActive?: boolean;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface FoodInput {
@@ -386,6 +389,8 @@ export interface FoodInput {
   tolerance?: string;
   notes?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface TagInput {
@@ -396,6 +401,8 @@ export interface TagInput {
   isActive?: boolean;
   symptomDefId?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface MedicationDefInput {
@@ -409,6 +416,8 @@ export interface MedicationDefInput {
   brand?: string | null;
   excipients?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface DrinkInput {
@@ -419,6 +428,8 @@ export interface DrinkInput {
   isNight?: boolean;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface MealInput {
@@ -429,6 +440,8 @@ export interface MealInput {
   comment?: string | null;
   foodIds?: string[];
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface MedicationEntryInput {
@@ -438,6 +451,8 @@ export interface MedicationEntryInput {
   dose?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface DayTagInput {
@@ -446,6 +461,8 @@ export interface DayTagInput {
   timestamp?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface NightEntryInput {
@@ -454,6 +471,8 @@ export interface NightEntryInput {
   drinkVolumeMl?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface ChangeLogDto {
@@ -503,6 +522,8 @@ export interface SymptomDefInput {
   sortOrder?: number;
   isActive?: boolean;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface SymptomEntryInput {
@@ -515,6 +536,8 @@ export interface SymptomEntryInput {
   episodeId?: string | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface EpisodeInput {
@@ -526,6 +549,8 @@ export interface EpisodeInput {
   suspectedTagIds?: string[];
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface EpisodeSummaryDto {
@@ -788,6 +813,8 @@ export interface ScheduleInput {
   rampUpDays?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface ScheduleChangeInput {
@@ -797,6 +824,7 @@ export interface ScheduleChangeInput {
   rampUpDays?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  newId?: string | null;
 }
 
 export interface ScheduleSuggestionDto {
@@ -927,6 +955,8 @@ export interface ChallengeInput {
   safetyConfirmed?: boolean;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface ApplyVerdictInput {
@@ -1036,6 +1066,8 @@ export interface LabTestInput {
   sortOrder?: number;
   isActive?: boolean;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface LabResultInput {
@@ -1054,6 +1086,8 @@ export interface LabResultInput {
   attachmentId?: string | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface LabResultBatchInput {
@@ -1156,6 +1190,8 @@ export interface VitalInput {
   spo2?: number | null;
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface VitalsReportDto {
@@ -1183,6 +1219,8 @@ export interface StandTestInput {
   readings: StandTestReadingDto[];
   comment?: string | null;
   baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
 }
 
 export interface StandTestEvaluationDto {
@@ -1469,4 +1507,50 @@ export interface ReportStandTestDto {
   heartRate: HeartRateFindingDto;
   bloodPressure: BloodPressureFindingDto;
   doctorReasons: string[];
+}
+
+export interface PairingCodeDto {
+  code: string;
+  expiresAt: number;
+  url: string;
+  link: string;
+  qr: QrCodeDto;
+}
+
+export interface QrCodeDto {
+  size: number;
+  modules: string[];
+}
+
+export interface PairInput {
+  code: string;
+  deviceName: string;
+  platform?: string | null;
+  appVersion?: string | null;
+}
+
+export interface PairResultDto {
+  deviceId: string;
+  token: string;
+  user: UserDto;
+  info: InfoDto;
+}
+
+export interface DeviceDto {
+  id: string;
+  name: string;
+  platform: string | null;
+  appVersion: string | null;
+  createdAt: number;
+  lastSeenAt: number | null;
+}
+
+export interface ReadyEventDto {
+  rev: number;
+}
+
+export interface ChangeEventDto {
+  rev: number;
+  tables: string[];
+  sources: string[];
 }

@@ -7,8 +7,11 @@ kompakt in [CLAUDE.md](../CLAUDE.md#struktur), die Gründe hinter den Entscheidu
 
 ```mermaid
 flowchart LR
-    App["Android-App<br/>(Room-Schema v1)"] -- "Backup .db / CSV-ZIP" --> Import
+    App["Alte Android-App<br/>(Room-Schema v1)"] -- "Backup .db / CSV-ZIP" --> Import
     Browser["Web-App<br/>React + Mantine"] -- "JSON, Session-Cookie,<br/>X-Requested-With: mcas" --> Api
+    Mobile["Neuer mobiler Client<br/>(mcas-app-android)"] -- "JSON, Geräte-Token,<br/>X-Mcas-Merge: fields" --> Api
+    Api -- "Server-Sent Events" --> Browser
+    Api -- "Server-Sent Events" --> Mobile
     subgraph Server["Ktor-Server – ein Container"]
         Import["ImportService<br/>3-Wege-Abgleich"] --> Store["RowStore<br/>change_log / rev"]
         Api["REST /api"] --> Store
@@ -29,6 +32,19 @@ flowchart LR
 Ein Prozess, eine SQLite-Datei plus Dateiablage, ein Volume. Die Web-App wird vom selben Server ausgeliefert; es gibt keine externen
 Anfragen zur Laufzeit.
 
+## Module
+
+| Modul | Inhalt |
+|---|---|
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`), erlaubte Werte und Grenzen (`Rules`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Reines Kotlin/JVM mit Java-17-APIs, nur kotlinx.serialization |
+| `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
+| `web/` | React-Web-App |
+
+Der Vertrag zwischen Server und Clients ist die REST-API: Der Server registriert jede Route aus ihrer
+Endpunkt-Beschreibung (`web/Serve.kt`, `serve(endpoint) { input -> … }`), der mobile Client baut seine Aufrufe aus
+denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das OpenAPI-Dokument
+(`/api/openapi.json`, `docs/openapi.json`). Die TypeScript-Typen der Web-App kommen wie bisher aus den DTOs.
+
 ## Server
 
 `server/src/main/kotlin/com/mcas/server/`
@@ -38,15 +54,14 @@ Anfragen zur Laufzeit.
 | `Application.kt` | `Services` verdrahtet alle Dienste; `mcasModule()` installiert Plugins, Fehlerbehandlung und Routen |
 | `config/` | Umgebungsvariablen (`MCAS_*`, `TZ`); `PUID`/`PGID` wertet nur das Entrypoint-Skript aus |
 | `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
-| `merge/` | feldweiser 3-Wege-Merge (heute für den Import) |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
 | `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Vitals (`VitalService`), Stehtest (`StandTestService`), Profil (`ProfileService`), Arztbericht (`ReportService`) |
 | `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel; Ruhewerte und Stehtest-Auswertung |
 | `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
-| `auth/` | Setup, Login, Sessions, Rate-Limit |
+| `auth/` | Setup, Login, Sessions, Rate-Limit; gekoppelte Geräte (`DeviceService`, `PairingQr`) |
 | `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
-| `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen, Auslieferung der SPA |
-| `typegen/` | erzeugt `web/src/api/types.gen.ts` aus den DTOs |
+| `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen (Session oder Geräte-Token), `serve(endpoint)`, Live-Ereignisse, Auslieferung der SPA |
+| `typegen/` | erzeugt `web/src/api/types.gen.ts` und `docs/openapi.json` |
 
 ### Datenhaltung
 
@@ -61,9 +76,22 @@ Anfragen zur Laufzeit.
   Fremdschlüssel-Reihenfolge).
 - **Schreibpfad:** `RowStore.put` innerhalb `db.write { }` schreibt die Zeile und einen `change_log`-Eintrag mit dem
   kompletten Stand; der AUTOINCREMENT-Schlüssel des `change_log` ist die neue `rev`. Löschen ist immer ein Tombstone
-  (`RowStore.tombstone`). Siehe [ADR 0004](adr/0004-tombstones-changelog-baserev.md).
+  (`RowStore.tombstone`). Siehe [ADR 0004](adr/0004-tombstones-changelog-baserev.md). Quelle jedes Writes ist `web`,
+  `device:<id>`, `import` oder `seed` (`change_log.source`, `updatedBy`, `origin`).
 - **Konflikte im Web:** PUT/DELETE senden `baseRev`; weicht die gespeicherte `rev` ab, antwortet der Server mit 409
   `stale` und die Web-App lädt neu.
+- **Writes für Clients** ([ADR 0018](adr/0018-client-writes.md)): Die Route setzt je Anfrage einen `WriteContext`
+  (Quelle, Merge-Modus, Zeitpunkt der Änderung), den die Dienste lesen.
+  - Create-Eingaben mit `id`: gleiche ID und gleicher Inhalt → die gespeicherte Zeile, keine neue `rev`; sonst 409
+    `id_conflict` bzw. `deleted`. `createdAt` aus dem Client, höchstens 5 Minuten vor der Serveruhr.
+  - Mit `X-Mcas-Merge: fields` wird ein veraltetes `baseRev` gegen `RowStore.snapshotAt` (den `change_log`-Stand
+    dieser `rev`) feldweise gemergt (`EntryService.update`): ID-Listen als Menge, Regeln zwischen Feldern geprüft,
+    beidseitig geänderte Felder in `X-Mcas-Conflicts`. Tabellen mit `prepare`-Hook (Phasen, Austeste) mergen nie.
+  - Unveränderte Writes schreiben im Merge-Modus nichts; Löschen ist endgültig (`EntryService.startDelete`).
+- **Live-Ereignisse:** `RowStore.put` meldet jede geschriebene Zeile an den `ChangeBus`, `Database.write` gibt sie erst
+  nach dem Commit frei (Rollback verwirft sie). `GET /api/events` (`web/LiveEvents.kt`) streamt `ready`, `change`
+  (300 ms gebündelt), `reset` (nach Wiederherstellen) und `ping`; der Stream ist von der Kompression ausgenommen und
+  prüft vor jedem Ereignis, ob Session bzw. Gerät noch gelten (`Caller.stillValid`, verlängert die Session nicht).
 - **Seeds** (`db/Seeds.kt`): Symptom- und Labortest-Katalog mit festen UUIDv5-IDs, beim Start und nach jedem
   Wiederherstellen nur eingefügt, wenn die ID fehlt.
 - **Löschen durch den Nutzer** (`EntryService.delete`): optionale Verweise lebender Zeilen auf die gelöschte Zeile
@@ -209,15 +237,24 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
    - `/api/attachments` (Upload, PUT, DELETE, `/{id}/content`, `/{id}/thumbnail`), `/api/files/stats`, `/cleanup`
    - `/api/vitals` (CRUD), `/api/vitals/report`, `/api/stand-tests` (CRUD), `/{id}/evaluation`, `/precheck`
    - `/api/profile` (GET, PUT), `/api/reports/doctor`
+   - Geräte und Live-Ereignisse: `/api/devices/pairing`, `/pair`, `/api/devices`, `/me`, `/api/events`;
+     vollständig in `docs/openapi.json`
 
 ### Authentifizierung und Sicherheit
 
 - **Konto:** `POST /api/setup` funktioniert nur, solange kein Konto existiert. Passwörter werden mit Argon2id gehasht
   (password4j).
-- **Session-Cookie** `mcas_session`: HttpOnly, SameSite=Strict, optional Secure. Alle `/api`-Routen außer Setup, Login
-  und Info verlangen eine Session.
-- **CSRF:** Schreibende Aufrufe müssen den Header `X-Requested-With: mcas` tragen.
-- **Login-Rate-Limit:** höchstens 10 Fehlversuche je Client in 15 Minuten.
+- **Session-Cookie** `mcas_session`: HttpOnly, SameSite=Strict, optional Secure. Alle `/api`-Routen außer Info,
+  OpenAPI, Setup, Login, Logout und Koppeln verlangen eine Session oder einen Geräte-Token.
+- **Geräte** ([ADR 0017](adr/0017-device-pairing.md)): `POST /api/devices/pairing` (Session) erzeugt einen Einmal-Code
+  (10 Minuten, einmalig) samt QR-Matrix (`io.nayuki:qrcodegen`); `POST /api/devices/pair` tauscht ihn gegen einen
+  Token, der als `Authorization: Bearer mcas_…` gilt, bis das Gerät getrennt wird. Code und Token liegen nur als
+  SHA-256 in `pairing_codes` bzw. `devices`. Nur `Bearer mcas_…` gilt als Geräte-Token, andere Bearer-Header (vom
+  Reverse Proxy) fallen auf das Cookie zurück. Endpunkte mit `Access.SESSION` (Import, Backups, Gesamtexport, Passwort,
+  Geräteverwaltung, Dateien aufräumen) antworten Geräten mit 403 `device_forbidden`. Ein Wiederherstellen übernimmt die
+  aktuelle Geräteliste (`BackupService.preserve`) – innerhalb der Schreibsperre von `Database.replaceWith`.
+- **CSRF:** Schreibende Aufrufe müssen den Header `X-Requested-With: mcas` tragen – auch mit Geräte-Token.
+- **Login-Rate-Limit:** höchstens 10 Fehlversuche je Client in 15 Minuten; falsche Kopplungscodes zählen genauso.
 - **Sicherheits-Header:** Content-Security-Policy (je Antwort übersteuerbar, siehe Dateien), `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`.
 - **Uploads:** nur Bilder und PDFs, erkannt am Inhalt; SVG, HTML, XML und Text werden abgelehnt.
@@ -241,11 +278,13 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 |---|---|
 | `router.tsx` | TanStack Router; Seiten werden teils lazy geladen (Trends, Analyse, Labor, Vitals, Berichte, Druckseiten); Druckseiten hängen direkt an der Wurzel, nicht an `AppLayout` |
 | `components/` | `AppLayout` (Navigation, Befehlspalette Strg+K), `EChart`-Wrapper (Canvas oder SVG), `PageHeader`, Picker |
-| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Vitals & Stehtest, Berichte (Arztbericht, Notfallausweis, Druckseiten), Einstellungen, Auth |
+| `features/<bereich>/` | Tagebuch, Tabelle, Reaktionen, Trends, Analyse, Übersicht, Austesten, Kataloge (inkl. Therapiephasen), Labor & Dokumente, Vitals & Stehtest, Berichte (Arztbericht, Notfallausweis, Druckseiten), Einstellungen (inkl. Geräte mit QR-Code), Auth |
 | `api/` | `client.ts` (fetch mit CSRF-Header), `hooks.ts` (TanStack Query), `types.gen.ts` (generiert) |
 | `i18n/` | `de.ts` (Referenz) und `en.ts` (gegen `de` typisiert) |
 | `lib/` | Farben (Energie-Skala und Urin-SG wie in der App), Datumsfunktionen, Statistik-Helfer, Symptome, Analyse-Formatierung, Austest-Vorlagen und -Regeln, Laborwerte (Eingabe wie im Befund, Referenz, Formel), Dateien (Vorschau-Strategie, Upload per XHR mit Fortschritt), Vitals (Formatierung, Hauptlage, Messplan, Uhr des geführten Tests, Entwurf), Berichte (Zeitraum, Druckauftrag, ganze Einträge mit „+N“), Profil (Bereinigen, Sortierung der Unverträglichkeiten, Übernahme aus dem Katalog ohne Dosis) |
 
+- **Live-Aktualisierung:** `useLiveUpdates` (in `AppLayout`, nur angemeldet) hört auf `/api/events` und lädt die
+  Queries der geschriebenen Tabellen neu (`lib/live.ts`); unbekannte Tabellen laden alles neu, `reset` ebenso.
 - **Datenaktualität:** Schreib-Hooks invalidieren nach jedem Eintrag `day`, `days`, `episodes`, `timeline`, `analysis`,
   `overview` und `challenges`; Katalogänderungen invalidieren `catalog` und `analysis`; Phasen zusätzlich `schedules`
   und `challenges`; Laborwerte `labs` und `day`; Dateien `attachments`, `files`, `day` und `labs`; Einträge auch
@@ -258,15 +297,17 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 ## Auslieferung
 
 - **Dockerfile:**
-  - Mehrstufig: Web-Build (Node) und Server-Build (Gradle) laufen auf der Build-Plattform, damit arm64 nicht unter
+  - Mehrstufig: Web-Build (Node) und Server-Build (Gradle 9) laufen auf der Build-Plattform, damit arm64 nicht unter
     QEMU kompiliert wird; das Laufzeit-Image ist `eclipse-temurin:21-jre`.
-  - Eine eigene Schicht lädt vorab alle JARs (`:server:resolveDependencies`, nur Build-Dateien kopiert). Sie bleibt im
+  - Eine eigene Schicht lädt vorab alle externen JARs (`:server:resolveDependencies`, nur Build-Dateien von `core` und
+    `server` kopiert; `core` selbst wird erst mit den Quellen gebaut). Sie bleibt im
     CI-Cache, solange sich die Build-Dateien nicht ändern; sonst würde jeder Build alles von Maven Central holen, das
     bei vielen Downloads mit 429 antwortet. `gradle.properties` lässt Gradle 429 außerdem länger wiederholen.
   - Das Entrypoint-Skript setzt den Besitz von `/data` auf `PUID`/`PGID` und startet den Server ohne Root.
   - `HEALTHCHECK` auf `/healthz`.
 - **CI** (`.github/workflows/ci.yml`):
-  - Job „Tests“: Server-Tests, Web-Typecheck, Unit-Tests, Build und Playwright-E2E gegen das echte Server-Paket.
+  - Job „Tests“: `core`- und Server-Tests (inkl. Drift von TS-Typen und OpenAPI), Web-Typecheck, Unit-Tests, Build und
+    Playwright-E2E gegen das echte Server-Paket.
   - Job „Docker image“: Smoke-Test des Containers, inklusive Upload eines synthetischen PNG und Abruf des
     Vorschaubilds (prüft ImageIO im echten Laufzeit-Image).
   - Auf `main` zusätzlich: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` mit `latest` und `v0.0.N`, Git-Tag

@@ -6,6 +6,12 @@ import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import java.time.ZoneId
+import com.mcas.core.api.LabReportDto
+import com.mcas.core.api.LabResultBatchInput
+import com.mcas.core.api.LabResultDto
+import com.mcas.core.api.LabResultInput
+import com.mcas.core.api.LabTestDto
+import com.mcas.core.api.LabTestInput
 
 /** Lab tests (catalogue), lab values and the lab report with the tryptase rule. */
 class LabService(
@@ -14,7 +20,8 @@ class LabService(
     private val entries: EntryService,
     private val zone: ZoneId,
 ) {
-    fun createTest(input: LabTestInput) = entries.create(Tables.labTests, testValues(input, builtIn = false)) { it.toLabTestDto() }
+    fun createTest(input: LabTestInput) =
+        entries.create(Tables.labTests, testValues(input, builtIn = false), id = input.id, createdAt = input.createdAt) { it.toLabTestDto() }
 
     fun updateTest(id: String, input: LabTestInput): LabTestDto {
         val builtIn = db.read { conn -> store.get(conn, Tables.labTests, id)?.data?.get("seedKey") != null }
@@ -31,7 +38,8 @@ class LabService(
         store.list(conn, Tables.labResults, where.toString(), args, "date, COALESCE(timestamp, 0), rowid").map { it.toLabResultDto() }
     }
 
-    fun createResult(input: LabResultInput) = entries.create(Tables.labResults, resultValues(input)) { it.toLabResultDto() }
+    fun createResult(input: LabResultInput) =
+        entries.create(Tables.labResults, resultValues(input), id = input.id, createdAt = input.createdAt) { it.toLabResultDto() }
 
     fun updateResult(id: String, input: LabResultInput) =
         entries.update(Tables.labResults, id, input.baseRev, resultValues(input)) { it.toLabResultDto() }
@@ -40,8 +48,10 @@ class LabService(
     fun createBatch(input: LabResultBatchInput): List<LabResultDto> {
         if (input.results.isEmpty()) badRequest("validation", "results must not be empty")
         if (input.results.size > MAX_BATCH) badRequest("validation", "at most $MAX_BATCH values per report")
-        val values = input.results.map(::resultValues)
-        return db.write { conn -> values.map { entries.insert(conn, Tables.labResults, it).toLabResultDto() } }
+        val values = input.results.map { it to resultValues(it) }
+        return db.write { conn ->
+            values.map { (result, row) -> entries.insert(conn, Tables.labResults, row, id = result.id, createdAt = result.createdAt).toLabResultDto() }
+        }
     }
 
     fun report(): LabReportDto = db.read { conn -> LabReport.build(conn, store, zone) }

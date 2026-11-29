@@ -1,17 +1,17 @@
 package com.mcas.server
 
-import com.mcas.server.api.CatalogDto
-import com.mcas.server.api.ChangeLogDto
-import com.mcas.server.api.ContainerDto
-import com.mcas.server.api.DailyLogDto
-import com.mcas.server.api.DayDetailDto
-import com.mcas.server.api.DaySummaryDto
-import com.mcas.server.api.DrinkDto
-import com.mcas.server.api.ErrorDto
-import com.mcas.server.api.FoodDto
-import com.mcas.server.api.ImportReportDto
-import com.mcas.server.api.InfoDto
-import com.mcas.server.api.MealDto
+import com.mcas.core.api.CatalogDto
+import com.mcas.core.api.ChangeLogDto
+import com.mcas.core.api.ContainerDto
+import com.mcas.core.api.DailyLogDto
+import com.mcas.core.api.DayDetailDto
+import com.mcas.core.api.DaySummaryDto
+import com.mcas.core.api.DrinkDto
+import com.mcas.core.api.ErrorDto
+import com.mcas.core.api.FoodDto
+import com.mcas.core.api.ImportReportDto
+import com.mcas.core.api.InfoDto
+import com.mcas.core.api.MealDto
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -37,7 +37,7 @@ class ApiTest {
     fun `setup, session and csrf rules`() = apiTest { client, _ ->
         val info = client.get("/api/info").body<InfoDto>()
         assertEquals(false, info.needsSetup)
-        assertEquals("tester", client.get("/api/auth/me").body<com.mcas.server.api.UserDto>().username)
+        assertEquals("tester", client.get("/api/auth/me").body<com.mcas.core.api.UserDto>().username)
 
         val again = client.post("/api/setup") {
             contentType(ContentType.Application.Json)

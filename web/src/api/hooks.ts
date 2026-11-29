@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { createRevTracker, queryKeysFor } from '../lib/live';
 import { api } from './client';
 import type {
   ApplyVerdictInput,
@@ -72,6 +74,10 @@ import type {
   DoctorReportDto,
   ProfileDto,
   ProfileInput,
+  ChangeEventDto,
+  ReadyEventDto,
+  DeviceDto,
+  PairingCodeDto,
 } from './types.gen';
 
 export const keys = {
@@ -105,6 +111,7 @@ export const keys = {
   standTestPrecheck: ['vitals', 'standTests', 'precheck'] as const,
   profile: ['profile'] as const,
   doctorReport: (from: string, to: string) => ['reports', 'doctor', from, to] as const,
+  devices: ['devices'] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -670,4 +677,64 @@ export function useDoctorReport(from: string, to: string, enabled = true) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+}
+
+// ---- Paired devices ----------------------------------------------------------------------------
+
+/** Paired devices; [refetchInterval] polls while a pairing code is on screen. */
+export function useDevices(refetchInterval: number | false = false) {
+  return useQuery({ queryKey: keys.devices, queryFn: () => api.get<DeviceDto[]>('/devices'), refetchInterval });
+}
+
+export function useCreatePairingCode() {
+  return useMutation({ mutationFn: () => api.post<PairingCodeDto>('/devices/pairing') });
+}
+
+export function useRevokeDevice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/devices/${id}`),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.devices }),
+  });
+}
+
+/**
+ * Keeps the open views current while another device or tab writes: listens to the server's event stream
+ * (`/api/events`) and refreshes the affected queries. The browser reconnects by itself.
+ */
+export function useLiveUpdates(enabled: boolean) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!enabled || typeof EventSource === 'undefined') return;
+    const revs = createRevTracker();
+    let source: EventSource | null = null;
+    const open = () => {
+      if (source) return;
+      source = new EventSource('/api/events');
+      source.addEventListener('ready', (event) => {
+        const ready = JSON.parse((event as MessageEvent<string>).data) as ReadyEventDto;
+        if (revs.ready(ready.rev)) void client.invalidateQueries();
+      });
+      source.addEventListener('change', (event) => {
+        const change = JSON.parse((event as MessageEvent<string>).data) as ChangeEventDto;
+        revs.change(change.rev);
+        const keys = queryKeysFor(change.tables);
+        if (keys === null) void client.invalidateQueries();
+        else for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+      });
+      source.addEventListener('reset', () => void client.invalidateQueries());
+    };
+    const close = () => {
+      source?.close();
+      source = null;
+    };
+    // Hidden tabs hand their connection back: over HTTP/1.1 a browser keeps only six per server.
+    const onVisibility = () => (document.visibilityState === 'hidden' ? close() : open());
+    if (document.visibilityState !== 'hidden') open();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      close();
+    };
+  }, [client, enabled]);
 }

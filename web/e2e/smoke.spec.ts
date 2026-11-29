@@ -604,6 +604,58 @@ test("doctor's report and emergency card print as A4", async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('mcas.report.job'))).toBeNull();
 });
 
+test('pair a device with the QR code and disconnect it', async ({ page, playwright, baseURL }) => {
+  await login(page);
+  await page.goto('/settings?tab=devices');
+  await expect(page.getByText('Noch kein Gerät gekoppelt.')).toBeVisible();
+  await page.getByRole('button', { name: 'Gerät koppeln' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('img', { name: 'QR-Code zum Koppeln' })).toBeVisible();
+  const code = ((await dialog.getByTestId('pairing-code').textContent()) ?? '').trim();
+  expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  await expect(dialog.getByText(baseURL ?? '')).toBeVisible();
+  await page.waitForTimeout(400); // the dialog fades in
+  await shot(page, '40-devices-pairing');
+
+  // The phone: its own request context, without the browser's session cookie.
+  const phone = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { 'X-Requested-With': 'mcas' } });
+  const paired = await phone.post('/api/devices/pair', { data: { code, deviceName: 'Testhandy', platform: 'android', appVersion: '0.1.0' } });
+  expect(paired.status()).toBe(201);
+  const { token } = (await paired.json()) as { token: string };
+  const auth = { Authorization: `Bearer ${token}` };
+
+  // The dialog closes by itself once the new device shows up in the list.
+  await expect(dialog).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText('Testhandy ist gekoppelt.')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Testhandy', exact: true })).toBeVisible();
+  await expect(page.getByText('android · 0.1.0')).toBeVisible();
+  expect((await phone.get('/api/days', { headers: auth })).status()).toBe(200);
+  expect((await phone.get('/api/backups', { headers: auth })).status()).toBe(403);
+  await withoutToasts(page);
+  await shot(page, '41-devices');
+
+  // Live update: what the phone writes shows up in the open journal without a reload.
+  await page.goto('/journal?date=2026-11-20');
+  await expect(page.getByRole('heading', { name: 'Tagesverlauf' })).toBeVisible();
+  const id = '6f1c2b8e-3d4a-4b5c-9d6e-7f8a9b0c1d2e';
+  const drink = { id, date: '2026-11-20', timestamp: Date.parse('2026-11-20T10:30:00+01:00'), volumeMl: 330, comment: 'vom Handy' };
+  const created = await phone.post('/api/drinks', { data: drink, headers: { ...auth, 'X-Mcas-Merge': 'fields' } });
+  expect(created.status()).toBe(201);
+  await expect(page.getByText('vom Handy')).toBeVisible({ timeout: 10_000 });
+  // Sending it again (lost response) creates no second entry.
+  expect((await phone.post('/api/drinks', { data: drink, headers: { ...auth, 'X-Mcas-Merge': 'fields' } })).status()).toBe(201);
+  await expect(page.getByText('vom Handy')).toHaveCount(1);
+
+  await page.goto('/settings?tab=devices');
+  await page.getByRole('button', { name: 'Trennen' }).click();
+  await page.getByRole('button', { name: 'Wirklich trennen?' }).click();
+  await expect(page.getByText('Noch kein Gerät gekoppelt.')).toBeVisible();
+  const refused = await phone.get('/api/days', { headers: auth });
+  expect(refused.status()).toBe(401);
+  expect(((await refused.json()) as { error: string }).error).toBe('device_revoked');
+  await phone.dispose();
+});
+
 test('session survives reload and logout protects the api', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Benutzername').fill('kaleb');

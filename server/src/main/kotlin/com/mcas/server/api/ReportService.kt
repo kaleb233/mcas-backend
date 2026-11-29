@@ -23,6 +23,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import com.mcas.core.api.DoctorReportDto
+import com.mcas.core.api.ReportFoodsDto
+import com.mcas.core.api.ReportIntakeDto
+import com.mcas.core.api.ReportLabDto
+import com.mcas.core.api.ReportMedicationUseDto
+import com.mcas.core.api.ReportPhaseDto
+import com.mcas.core.api.ReportReactionDto
+import com.mcas.core.api.ReportRestingDto
+import com.mcas.core.api.ReportStandTestDto
+import com.mcas.core.api.ReportSummaryDto
+import com.mcas.core.api.ReportSymptomDto
+import com.mcas.core.api.ReportTriggersDto
+import com.mcas.core.api.ReportWeekDto
 
 /**
  * The doctor's report: what was logged in a period, put together with the existing rules and wording – no new

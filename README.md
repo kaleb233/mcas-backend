@@ -1,12 +1,12 @@
 # MCAS Tracker Server
 
-Selbst gehostetes Backend und Desktop-Web-App für den MCAS Tracker (Android-App, derzeit privat; ein neuer mobiler Client für diesen Server ist geplant). Ein Container, ein Datenverzeichnis – so einfach zu betreiben wie Actual Budget.
+Selbst gehostetes Backend und Desktop-Web-App für den MCAS Tracker. Ein neuer mobiler Client (native Android-App, [kaleb233/mcas-app-android](https://github.com/kaleb233/mcas-app-android)) entsteht gerade. Ein Container, ein Datenverzeichnis – so einfach zu betreiben wie Actual Budget.
 
 Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was geht und was nicht**.
 
 ![Tagebuch](docs/screenshots/journal.png)
 
-## Was es heute kann (Phase 0–2 und 4a–4d)
+## Was es heute kann (Phase 0–2, 3a und 4a–4d)
 
 - **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen, Reaktionen und Vitals – auch per Tastatur (`1`–`8`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
@@ -25,9 +25,11 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern + Fotos und Dokumente)
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
+- **Geräte** – Handy per QR-Code koppeln (Einmal-Code, 10 Minuten), jedes Gerät einzeln trennen; gekoppelte Geräte erfassen und sehen alles, dürfen aber nicht importieren, Backups oder den Gesamtexport laden, wiederherstellen oder das Passwort ändern. Was ein anderes Gerät oder ein anderer Tab einträgt, erscheint sofort (Live-Aktualisierung)
+- **API** – dokumentiert als OpenAPI 3.1 unter `/api/openapi.json` ([docs/openapi.json](docs/openapi.json)); Einträge mit eigener ID lassen sich gefahrlos wiederholen, Änderungen von zwei Geräten werden feldweise zusammengeführt
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
-Geplant: native Android-App als Client dieses Servers, KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal) – siehe [Roadmap](#roadmap).
+Geplant: native Android-App als Client dieses Servers (auch ohne Server nutzbar), KI-Auswertung mit eigenem Endpunkt (Cloud oder lokal) – siehe [Roadmap](#roadmap).
 
 | Analyse | Übersicht |
 |---|---|
@@ -42,6 +44,8 @@ Geplant: native Android-App als Client dieses Servers, KI-Auswertung mit eigenem
 | ![Vitals](docs/screenshots/vitals.png) | ![Stehtest](docs/screenshots/stand-test.png) |
 | **Arztbericht** | **Notfallausweis** |
 | ![Arztbericht](docs/screenshots/report.png) | ![Notfallausweis](docs/screenshots/emergency-card.png) |
+| **Gerät koppeln** | **Geräte** |
+| ![Gerät koppeln](docs/screenshots/devices-pairing.png) | ![Geräte](docs/screenshots/devices.png) |
 | **Tabelle** | **Trends** |
 | ![Tabelle](docs/screenshots/table.png) | ![Trends](docs/screenshots/trends.png) |
 
@@ -94,6 +98,7 @@ Ohne Registry geht es auch: Repository klonen, in der Compose-Datei `build: .` s
 | `MCAS_SECURE_COOKIES` | automatisch | Session-Cookie nur über HTTPS senden |
 | `MCAS_MAX_UPLOAD_MB` | `512` | maximale Größe von Import-/Backup-Uploads |
 | `MCAS_MAX_FILE_MB` | `25` | maximale Größe eines Fotos oder Dokuments |
+| `MCAS_BASE_URL` | – | Adresse, unter der das Handy den Server erreicht (steht im QR-Code zum Koppeln; Standard: die Adresse im Browser) |
 
 Zugriff von unterwegs am besten über WireGuard/VPN oder einen Reverse Proxy mit HTTPS – Details in [docs/deployment.md](docs/deployment.md).
 
@@ -117,7 +122,7 @@ cd web && npm install && npm run dev           # Web-App auf :5173, /api wird an
 Tests:
 
 ```bash
-./gradlew :server:test                         # Server (inkl. Prüfung der generierten TS-Typen)
+./gradlew :core:test :server:test             # Kern und Server (inkl. Prüfung von TS-Typen und OpenAPI)
 cd web && npm run typecheck && npm test        # Web
 cd web && npm run build && npm run e2e         # Ende-zu-Ende mit Playwright (braucht ./gradlew :server:installDist)
 ```
@@ -126,7 +131,10 @@ Die TypeScript-Typen der API (`web/src/api/types.gen.ts`) werden aus den Kotlin-
 
 ```bash
 UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'
+UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'    # docs/openapi.json
 ```
+
+DTOs, Endpunkt-Beschreibungen und gemeinsame Regeln liegen im Modul `core`, das sich Server und mobiler Client teilen.
 
 Testdaten (`fixtures/`) erzeugt `python3 fixtures/make_fixture.py` – ein App-Backup mit 120 Tagen realistischer Daten.
 
@@ -141,7 +149,8 @@ Weitere Dokumentation:
 | [docs/ai.md](docs/ai.md) | Konzept der optionalen KI-Auswertung |
 | [docs/testing.md](docs/testing.md) | Tests und synthetische Testdaten |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Mitwirken |
-| [docs/sync-protocol.md](docs/sync-protocol.md) | Sync-Entwurf (pausiert) |
+| [docs/openapi.json](docs/openapi.json) | die REST-API als OpenAPI 3.1 (erzeugt) |
+| [docs/sync-protocol.md](docs/sync-protocol.md) | früherer Sync-Entwurf (überholt) |
 | [CLAUDE.md](CLAUDE.md) | kompaktes Projektgedächtnis für Claude Code |
 
 ## Roadmap
@@ -153,7 +162,10 @@ Weitere Dokumentation:
   - [ ] Stufe 1 – erklären: Analyse in Alltagssprache, Schub-Nachbesprechung (Vorgeschichte, „Fass läuft über“, Tryptase-Zeitfenster), Wochenrückblick, Datenqualität-Tipps
   - [ ] Stufe 2 – Vorschläge zum Bestätigen: Auslöser aus Notizen, Lebensmittel-Eigenschaften und Dubletten, Hilfsstoff-Check bei Medikamenten
   - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
-- [ ] **Phase 3** – Native Android-App als Client dieses Servers, später mit Erfassen per Sprache und Foto
+- [ ] **Phase 3** – Native Android-App: Client dieses Servers, standalone oder mit Abgleich, später mit Erfassen per Sprache und Foto
+  - [x] 3a – Server-Grundlagen: gemeinsamer Kern, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung (#12)
+  - [ ] 3b – App-Gerüst und Design-System (Freigabe per Screenshots)
+  - [ ] 3c – Client-Modus; danach Standalone, Abgleich und weitere Funktionen
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund

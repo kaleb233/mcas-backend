@@ -18,6 +18,10 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import java.time.Instant
 import java.time.ZoneId
+import com.mcas.core.api.AttachmentDto
+import com.mcas.core.api.AttachmentInput
+import com.mcas.core.api.FileCleanupDto
+import com.mcas.core.api.FileStatsDto
 
 /** Upload context, validated before the body is read. */
 data class UploadParams(
@@ -28,6 +32,8 @@ data class UploadParams(
     val timestamp: Long? = null,
     val episodeId: String? = null,
     val challengeId: String? = null,
+    /** Client-generated UUID; repeating an upload of the same file returns the existing attachment. */
+    val id: String? = null,
 )
 
 /**
@@ -74,6 +80,7 @@ class AttachmentService(
         val docType = Validation.oneOf(params.docType, "docType", DOC_TYPES, nullable = true)
         val date = params.date?.let { Validation.date(it) }
         val timestamp = params.timestamp?.let { Validation.timestamp(it, "timestamp") }
+        params.id?.let { if (!com.mcas.core.Ids.isValid(it)) badRequest("validation", "id must be a lowercase UUID") }
 
         val staged = files.receive(input, maxFileBytes)
         try {
@@ -97,7 +104,13 @@ class AttachmentService(
                 "comment" to null,
             )
             return db.write { conn ->
-                val row = entries.insert(conn, Tables.attachments, values)
+                // A repeated upload (lost response): same id and content give the stored attachment back.
+                params.id?.let { store.get(conn, Tables.attachments, it) }?.let { existing ->
+                    if (existing.deleted) conflict("deleted", "attachment ${params.id} was deleted")
+                    if (existing.data["sha256"] != staged.sha256) conflict("id_conflict", "attachment ${params.id} has other content")
+                    return@write dto(existing)
+                }
+                val row = entries.insert(conn, Tables.attachments, values, id = params.id)
                 files.commit(staged)
                 dto(row)
             }
@@ -112,11 +125,12 @@ class AttachmentService(
     /** Tombstones first; the file goes only after that commit, re-checked under the write lock. */
     fun delete(id: String, baseRev: Long?) {
         val sha = db.write { conn ->
-            val current = entries.requireCurrent(conn, Tables.attachments, id, baseRev)
+            if (!entries.startDelete(conn, Tables.attachments, id, baseRev)) return@write null
+            val current = store.get(conn, Tables.attachments, id)!!
             entries.detachChildren(conn, Tables.attachments, id)
-            store.tombstone(conn, Tables.attachments, id, EntryService.SOURCE)
+            store.tombstone(conn, Tables.attachments, id, WriteContext.current.source)
             current.data["sha256"] as String
-        }
+        } ?: return
         db.write { conn -> if (!usedByLiveAttachment(conn, sha)) files.delete(sha) }
     }
 

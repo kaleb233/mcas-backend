@@ -8,6 +8,7 @@ password4j = "1.8.4"
 logback = "1.5.38"
 junit = "5.14.4"
 commons-math = "3.6.1"
+qrcodegen = "1.8.0"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
@@ -26,6 +27,7 @@ flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 password4j = { module = "com.password4j:password4j", version.ref = "password4j" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 commons-math3 = { module = "org.apache.commons:commons-math3", version.ref = "commons-math" }
+qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 

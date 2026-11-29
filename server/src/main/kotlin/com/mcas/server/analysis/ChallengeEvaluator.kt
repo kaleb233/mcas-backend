@@ -1,11 +1,11 @@
 package com.mcas.server.analysis
 
-import com.mcas.server.api.ChallengeCheckDto
-import com.mcas.server.api.ChallengeConfounderDto
-import com.mcas.server.api.ChallengeDto
-import com.mcas.server.api.ChallengeMealDto
-import com.mcas.server.api.ChallengeReactionDto
-import com.mcas.server.api.ChallengeStepEvalDto
+import com.mcas.core.api.ChallengeCheckDto
+import com.mcas.core.api.ChallengeConfounderDto
+import com.mcas.core.api.ChallengeDto
+import com.mcas.core.api.ChallengeMealDto
+import com.mcas.core.api.ChallengeReactionDto
+import com.mcas.core.api.ChallengeStepEvalDto
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit

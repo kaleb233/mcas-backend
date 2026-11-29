@@ -15,6 +15,15 @@ import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import com.mcas.core.api.ConditionMedicationDto
+import com.mcas.core.api.ConditionScheduleDto
+import com.mcas.core.api.StandTestConditionsDto
+import com.mcas.core.api.StandTestDto
+import com.mcas.core.api.StandTestEvaluationDto
+import com.mcas.core.api.StandTestInput
+import com.mcas.core.api.StandTestItemDto
+import com.mcas.core.api.StandTestPrecheckDto
+import com.mcas.core.api.StandTestReadingDto
 
 /**
  * Stand tests. The browser runs the guided test and sends the finished document; the server validates it
@@ -35,7 +44,8 @@ class StandTestService(
             .map { StandTestEvaluator.item(it.toStandTestDto()) }
     }
 
-    fun create(input: StandTestInput) = entries.create(Tables.standTests, values(input)) { it.toStandTestDto() }
+    fun create(input: StandTestInput) =
+        entries.create(Tables.standTests, values(input), id = input.id, createdAt = input.createdAt) { it.toStandTestDto() }
 
     fun update(id: String, input: StandTestInput) =
         entries.update(Tables.standTests, id, input.baseRev, values(input)) { it.toStandTestDto() }

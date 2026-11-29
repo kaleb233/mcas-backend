@@ -1,5 +1,6 @@
 package com.mcas.server.db
 
+import com.mcas.core.merge.FieldValues
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -78,28 +79,9 @@ object Values {
         return out
     }
 
-    fun same(a: Any?, b: Any?): Boolean = when {
-        a == null || b == null -> a == b
-        a is JsonElement || b is JsonElement -> toJson(a) == toJson(b)
-        a is Number && b is Number -> {
-            val ad = a.toDouble()
-            val bd = b.toDouble()
-            ad == bd
-        }
-        a is List<*> && b is List<*> -> a.map { it.toString() }.sorted() == b.map { it.toString() }.sorted()
-        else -> a == b
-    }
+    fun same(a: Any?, b: Any?): Boolean = FieldValues.same(a, b)
 
-    fun toJson(value: Any?): JsonElement = when (value) {
-        null -> JsonNull
-        is JsonElement -> value
-        is String -> JsonPrimitive(value)
-        is Boolean -> JsonPrimitive(value)
-        is Number -> JsonPrimitive(value)
-        is List<*> -> JsonArray(value.map { toJson(it) })
-        is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to toJson(v) })
-        else -> JsonPrimitive(value.toString())
-    }
+    fun toJson(value: Any?): JsonElement = FieldValues.toJson(value)
 
     fun rowToJson(row: Row): JsonObject = JsonObject(row.mapValues { toJson(it.value) })
 

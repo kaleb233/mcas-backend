@@ -13,8 +13,10 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS server
 WORKDIR /src
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle ./gradle
+COPY core/build.gradle.kts core/
 COPY server/build.gradle.kts server/
 RUN ./gradlew --no-daemon -q :server:resolveDependencies
+COPY core/src core/src
 COPY server/src server/src
 RUN ./gradlew --no-daemon :server:installDist -x test
 

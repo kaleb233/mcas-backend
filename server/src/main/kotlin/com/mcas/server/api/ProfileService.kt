@@ -1,99 +1,30 @@
 package com.mcas.server.api
 
+import com.mcas.core.merge.ThreeWayMerge
 import com.mcas.server.AppJson
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
 import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
-import com.mcas.server.db.Seeds
 import com.mcas.server.db.Stored
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
 import com.mcas.server.db.queryOne
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-
-@Serializable
-data class ProfileDiagnosisDto(
-    val text: String,
-    /** CONFIRMED or SUSPECTED – as told by the person, printed as "V. a. / suspected". */
-    val status: String,
-    /** Free text such as "2024" or "03/2025". */
-    val since: String?,
-)
-
-@Serializable
-data class ProfileIntoleranceDto(
-    val substance: String,
-    /** DRUG, EXCIPIENT, FOOD or OTHER. */
-    val kind: String,
-    val reaction: String?,
-    val severe: Boolean,
-)
-
-@Serializable
-data class ProfileMedicationDto(
-    /** Link to the catalogue; the name is always stored, so the card survives a deleted medication. */
-    val medicationDefId: String?,
-    val name: String,
-    /** As prescribed – never pre-filled from the catalogue's logging default. */
-    val dose: String?,
-    val instructions: String?,
-)
-
-@Serializable
-data class ProfileContactDto(val name: String, val relation: String?, val phone: String)
-
-@Serializable
-data class ProfileDoctorDto(val name: String, val specialty: String?, val phone: String?, val address: String?)
-
-@Serializable
-data class ProfileDto(
-    val name: String?,
-    val birthDate: String?,
-    val bloodType: String?,
-    val diagnoses: List<ProfileDiagnosisDto>,
-    val intolerances: List<ProfileIntoleranceDto>,
-    val emergencyMeds: List<ProfileMedicationDto>,
-    val contacts: List<ProfileContactDto>,
-    val doctors: List<ProfileDoctorDto>,
-    /** Word for word from the doctor's plan. */
-    val emergencyPlan: String?,
-    val emergencyPlanAuthor: String?,
-    val emergencyPlanDate: String?,
-    /** Anaesthesia, surgery, contrast media. */
-    val anesthesiaNotes: String?,
-    val notes: String?,
-    /** 0 until the profile was saved once. */
-    val rev: Long,
-    /** "As of" on card and report; null until saved. */
-    val updatedAt: Long?,
-)
-
-@Serializable
-data class ProfileInput(
-    val name: String?,
-    val birthDate: String?,
-    val bloodType: String?,
-    val diagnoses: List<ProfileDiagnosisDto>,
-    val intolerances: List<ProfileIntoleranceDto>,
-    val emergencyMeds: List<ProfileMedicationDto>,
-    val contacts: List<ProfileContactDto>,
-    val doctors: List<ProfileDoctorDto>,
-    val emergencyPlan: String?,
-    val emergencyPlanAuthor: String?,
-    val emergencyPlanDate: String?,
-    val anesthesiaNotes: String?,
-    val notes: String?,
-    /** 0 to create the profile. */
-    val baseRev: Long,
-)
+import com.mcas.core.api.ProfileContactDto
+import com.mcas.core.api.ProfileDiagnosisDto
+import com.mcas.core.api.ProfileDoctorDto
+import com.mcas.core.api.ProfileDto
+import com.mcas.core.api.ProfileInput
+import com.mcas.core.api.ProfileIntoleranceDto
+import com.mcas.core.api.ProfileMedicationDto
 
 /**
  * The profile behind report and emergency card: one row with a fixed id. Everything in it is entered by the
@@ -106,14 +37,28 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
         store.get(conn, Tables.profile, ID)?.takeUnless { it.deleted }?.toProfileDto() ?: EMPTY
 
     fun put(input: ProfileInput): ProfileDto {
-        val values = values(input)
+        var values = values(input)
         return db.write { conn ->
+            val context = WriteContext.current
             val current = store.get(conn, Tables.profile, ID)
             val live = current?.takeUnless { it.deleted }
-            if (input.baseRev != (live?.rev ?: 0L)) conflict("stale", "changed in the meantime, reload")
+            if (input.baseRev != (live?.rev ?: 0L)) {
+                if (!context.merge) conflict("stale", "changed in the meantime, reload")
+                // Merge mode (ADR 0018): field by field; the lists are documents and merge as a whole. Base 0 is the
+                // empty profile, so the client's untouched empty lists do not count as edits.
+                val base = if (input.baseRev == 0L) EMPTY_VALUES else {
+                    store.snapshotAt(conn, Tables.profile.name, ID, input.baseRev) ?: conflict("stale", "unknown baseRev, reload")
+                }
+                val result = ThreeWayMerge.merge(base, live?.data.orEmpty(), values, context.editedAt(store.now()), live?.updatedAt ?: 0L)
+                values = values.keys.associateWith { result.merged[it] }
+                context.conflicts += result.conflicts
+            }
+            if (context.merge && live != null && values.all { (field, value) -> Values.same(value, live.data[field]) }) return@write read(conn)
             // Only newly set links must point to a live medication; a deleted one never makes the profile unsavable.
+            // Checked on the list that is saved (after a merge it may be the server's).
             val known = live?.toProfileDto()?.emergencyMeds?.mapNotNull { it.medicationDefId }?.toSet().orEmpty()
-            for (id in input.emergencyMeds.mapNotNull { it.medicationDefId }.filter { it !in known }) {
+            val saved = AppJson.decodeFromJsonElement(ListSerializer(ProfileMedicationDto.serializer()), values["emergencyMeds"] as JsonElement)
+            for (id in saved.mapNotNull { it.medicationDefId }.filter { it !in known }) {
                 val alive = conn.queryOne("SELECT 1 FROM medication_defs WHERE id = ? AND deleted = 0", id) { true } == true
                 if (!alive) badRequest("validation", "medication $id does not exist")
             }
@@ -121,7 +66,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
             val base: Row = live?.data ?: mapOf("id" to ID, "createdAt" to (current?.data?.get("createdAt") ?: now))
             val updatedAt = maxOf(now, (current?.updatedAt ?: 0L) + 1)
             val data = Values.complete(Tables.profile, values + mapOf("updatedAt" to updatedAt), base, now)
-            store.put(conn, Tables.profile, data, EntryService.SOURCE)
+            store.put(conn, Tables.profile, data, context.source)
             read(conn)
         }
     }
@@ -198,7 +143,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
 
     companion object {
         /** Fixed, so every client writes the same row. */
-        val ID: String = Ids.uuidV5(Seeds.NAMESPACE, "profile:singleton").toString()
+        val ID: String = com.mcas.core.Ids.PROFILE_ID
         val DIAGNOSIS_STATUSES = setOf("CONFIRMED", "SUSPECTED")
         val INTOLERANCE_KINDS = setOf("DRUG", "EXCIPIENT", "FOOD", "OTHER")
         val BLOOD_TYPES = setOf("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-")
@@ -206,6 +151,14 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
         private const val MAX_INTOLERANCES = 50
         private const val MAX_MEDS = 10
         private const val MAX_PEOPLE = 10
+
+        /** The stored values of a profile nobody has filled in yet: the merge base for `baseRev` 0. */
+        private val EMPTY_VALUES: Row = mapOf(
+            "name" to null, "birthDate" to null, "bloodType" to null,
+            "diagnoses" to JsonArray(emptyList()), "intolerances" to JsonArray(emptyList()), "emergencyMeds" to JsonArray(emptyList()),
+            "contacts" to JsonArray(emptyList()), "doctors" to JsonArray(emptyList()),
+            "emergencyPlan" to null, "emergencyPlanAuthor" to null, "emergencyPlanDate" to null, "anesthesiaNotes" to null, "notes" to null,
+        )
 
         val EMPTY = ProfileDto(
             name = null, birthDate = null, bloodType = null, diagnoses = emptyList(), intolerances = emptyList(),

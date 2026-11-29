@@ -1,14 +1,14 @@
 package com.mcas.server.analysis
 
-import com.mcas.server.api.BloodPressureFindingDto
-import com.mcas.server.api.HeartRateFindingDto
-import com.mcas.server.api.StandTestBaselineDto
-import com.mcas.server.api.StandTestConditionsDto
-import com.mcas.server.api.StandTestDto
-import com.mcas.server.api.StandTestEvaluationDto
-import com.mcas.server.api.StandTestItemDto
-import com.mcas.server.api.StandTestPointDto
-import com.mcas.server.api.StandTestReadingDto
+import com.mcas.core.api.BloodPressureFindingDto
+import com.mcas.core.api.HeartRateFindingDto
+import com.mcas.core.api.StandTestBaselineDto
+import com.mcas.core.api.StandTestConditionsDto
+import com.mcas.core.api.StandTestDto
+import com.mcas.core.api.StandTestEvaluationDto
+import com.mcas.core.api.StandTestItemDto
+import com.mcas.core.api.StandTestPointDto
+import com.mcas.core.api.StandTestReadingDto
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -227,7 +227,8 @@ object StandTestEvaluator {
 
     private fun point(reading: StandTestReadingDto, baseHr: Double?, baseSys: Double?, baseDia: Double?): StandTestPointDto {
         val standing = reading.phase == STANDING
-        val hrIncrease = if (standing && reading.heartRate != null && baseHr != null) reading.heartRate - baseHr else null
+        val heartRate = reading.heartRate
+        val hrIncrease = if (standing && heartRate != null && baseHr != null) heartRate - baseHr else null
         val hasBp = reading.systolic != null && reading.diastolic != null
         val systolicDrop = if (standing && hasBp && baseSys != null) baseSys - reading.systolic!! else null
         val diastolicDrop = if (standing && hasBp && baseDia != null) baseDia - reading.diastolic!! else null

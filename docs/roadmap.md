@@ -1,6 +1,6 @@
 # Roadmap und Produktplan
 
-Stand: 29.11.2026. Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
+Stand: 29.11.2026 (Phase 3a). Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
 stehen in den [ADRs](adr/README.md), Methodik der Analyse in [analysis.md](analysis.md), KI-Konzept in [ai.md](ai.md).
 
 ## Ziel
@@ -23,7 +23,13 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Stack | Backend Kotlin/Ktor, Frontend React + TypeScript | 26.11.2026 | [ADR 0005](adr/0005-web-stack.md) |
 | Module | **gewählt:** Labor, Dokumente & Fotos, Vitals/POTS · **bewusst nicht:** Wetter/Pollen, Zyklus | 26.11.2026 | – |
 | Reihenfolge | Phase 2 vor dem Homelab-Checkpoint | 26.11.2026 | – |
-| Mobiler Client | native Android-App im eigenen Repo `kaleb233/mcas-app-android`, neu entworfen allein aus Server, REST-API, Doku und Web-App | 29.11.2026 | Phase 3 unten |
+| Mobiler Client | native Android-App (Kotlin, Compose) im eigenen, öffentlichen Repo `kaleb233/mcas-app-android`, App-ID `io.github.kaleb233.mcas`, AGPL-3.0-only | 29.11.2026 | [ADR 0016](adr/0016-mobile-client.md) |
+| Modi des Clients | Client (nur API) · Standalone (eigene SQLite) · Standalone + Sync; Wahl bei der Einrichtung, Wechsel in beide Richtungen; zuerst nur Client-Modus, danach Server-Funktionen schrittweise in die App (Standalone v1: Erfassen + Ansehen) | 29.11.2026 | [ADR 0016](adr/0016-mobile-client.md) |
+| Logik teilen | Gradle-Modul `core` im Backend, App bindet es per Git-Submodul ein | 29.11.2026 | [ADR 0016](adr/0016-mobile-client.md) |
+| Geräte | Koppeln per QR-Code (Einmal-Code, 10 min), Token bis zum Widerruf, keine Admin-Rechte | 29.11.2026 | [ADR 0017](adr/0017-device-pairing.md) |
+| Verbindung der App | HTTP und HTTPS frei wählbar, Schalter „Zertifikat nicht prüfen“ für selbst signierte Zertifikate | 29.11.2026 | [ADR 0017](adr/0017-device-pairing.md) |
+| Build & Release der App | Vorschau-APK je PR (eigener Schlüssel), signiertes Release bei Merge; Schlüssel nur als CI-Secrets | 29.11.2026 | Phase 3b |
+| Gestaltung der App | Design-System aus der Web-App, Freigabe per Screenshots vor allen Funktionen | 29.11.2026 | [ADR 0019](adr/0019-mobile-design.md) |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -61,7 +67,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
 | 4c | Vitals & Stehtest (POTS) | ✓ [#9](https://github.com/kaleb233/mcas-backend/pull/9) |
 | 4d | Arztbericht & Notfallausweis | ✓ [#10](https://github.com/kaleb233/mcas-backend/pull/10) |
-| **3** | **Neuer mobiler Client** (native Android-App) | **nächster Schritt** |
+| 3a | Server-Grundlagen für Clients: `core`, OpenAPI, Geräte, wiederholungsfeste Writes, Live-Aktualisierung | ✓ dieser Stand |
+| **3b** | **App: Gerüst, CI, Design-System** (Freigabe per Screenshots) | **nächster Schritt** |
+| 3c | App: Client-Modus v1 (Erfassen, Tag, Verlauf, Reaktionen, Kataloge, Notfallausweis) | geplant |
+| 3d ff. | Standalone, Sync, weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -155,49 +164,104 @@ Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
 - **Ausblick:** Bericht aus der KI-Auswertung erklären lassen (2c), Notfallausweis offline im mobilen Client (3),
   Vorlagen je Anlass (Allergologie, Hausarzt, Notaufnahme), falls Häkchen nicht reichen.
 
-## Nächster Schritt: Phase 3 – Neuer mobiler Client
+## Phase 3 – Neuer mobiler Client
 
 **Warum jetzt:** Alle Module aus Phase 4 sind fertig. Einziger Client dieses Servers ist bisher die Web-App, und die
-ist für den Desktop gebaut. Symptome, Reaktionen und Messungen entstehen aber unterwegs; dafür fehlt ein mobiler
-Client, der direkt mit diesem Server spricht.
+ist für den Desktop gebaut. Symptome, Reaktionen und Messungen entstehen aber unterwegs.
 
-**Entschieden (29.11.2026):**
-- Eine **native Android-App** im eigenen Repo `kaleb233/mcas-app-android`.
-- Sie wird neu entworfen, allein aus diesem Server, seiner REST-API und Doku sowie der Web-App. Die Web-App ist die
-  fachliche Referenz fürs Erfassen: Eintragsarten, Formulare, Validierung, API-Hooks.
-- Vertrag des Clients ist die REST-API (DTOs), nicht das Datenbankschema.
-- Gearbeitet wird nur in `mcas-backend` und `mcas-app-android`; keine weiteren Repos einbinden.
+**Entschieden (29.11.2026, Details in der Tabelle oben und in ADR 0016–0019):** native Android-App im Repo
+`kaleb233/mcas-app-android` mit drei Modi; zuerst nur der Client-Modus, danach wandern Server-Funktionen Schritt für
+Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (DTOs), nie das Datenbankschema.
 
-**Server-Teil** (Mindestumfang):
-- Geräte-Token: gehasht, widerrufbar, Koppeln per QR-Code
-- OpenAPI-Dokumentation
-- Writes, die eine Offline-Warteschlange vertragen: vom Client erzeugte UUIDs, idempotente Wiederholungen, `baseRev`
-  und feldweiser Merge mit dem vorhandenen `ThreeWayMerge`. Tagesprotokolle tragen die deterministische ID aus
-  `Ids.dailyLogId`; gelöscht wird nur per Tombstone ([ADR 0004](adr/0004-tombstones-changelog-baserev.md)).
-- optional Live-Aktualisierung per SSE
+**Teilphasen** – je Teilphase und Repo ein PR, der Nutzer merged:
 
-**Vorgehen:**
-1. Planen.
-2. Offene Entscheidungen mit dem Nutzer klären, jeweils mit Empfehlung zuerst.
-3. Plan zur Freigabe vorlegen.
-4. Umsetzen mit Tests.
+| Teilphase | Repo | Inhalt |
+|---|---|---|
+| 3a ✓ | `mcas-backend` | `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung, Doku |
+| 3b | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
+| 3c | `mcas-app-android` | Client-Modus v1 → Test durch den Nutzer |
+| 3d | `mcas-app-android` (+ `core`) | Standalone: lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline |
+| 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
+| 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
 
-Phase 3 ist groß: Schneide sie in Teilphasen, z. B. 3a Server-Grundlagen für Clients in `mcas-backend` und 3b Client
-in `mcas-app-android`, je Teilphase ein PR. In der Cloud-Session ist kein Android-SDK vorinstalliert: Die APK baut die
-CI des Client-Repos, und der Nutzer testet sie auf dem Handy.
+**Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
+Gestaltung kommt vor allen Funktionen, weil sie sich nur an Bildern prüfen lässt und der Nutzer sie freigeben will.
+Änderungs-Feed und Sammel-Push entstehen erst mit dem Sync-Modus, der sie braucht.
 
-### Offene Entscheidungen für die Planung
+**Gestaltung zuerst (Regel, [ADR 0019](adr/0019-mobile-design.md)):** 3b legt Farben, Schrift, Abstände und
+Komponenten passend zur Web-App fest und zeigt sie an Muster-Ansichten mit synthetischen Daten – jede Ansicht in
+8 Varianten (hell/dunkel × Deutsch/Englisch × kleines/großes Handy) als Screenshot-Test auf der JVM (Roborazzi). Erst
+nach der Freigabe der Screenshots durch den Nutzer entstehen Funktionen. Vor jedem PR werden alle Bilder angesehen, der
+PR zeigt sie.
 
-Jeweils mit Empfehlung und Aufwand:
-- **Offline:** Erfassung mit Warteschlange oder nur online?
-- **Umfang der ersten Version:** welche Eintragsarten, nur Erfassen oder auch Ansehen, Notfallausweis offline?
-- **Geräte koppeln:** Ablauf, Gültigkeit, Widerruf.
-- **Verbindung:** Die Server-Adresse ist frei einzutragen. Android blockiert Klartext-HTTP standardmäßig: HTTPS
-  voraussetzen oder HTTP (z. B. im VPN) ausdrücklich erlauben?
-- **App-ID (Paketname):** legt der Nutzer fest.
-- **Build und Release:** Signier-Schlüssel nur als CI-Secret, Vorschau-APK je Branch, Release erst nach Test durch
-  den Nutzer?
-- **Technik im Client:** Architektur, lokale Datenhaltung, Hintergrund-Sync und Gestaltung, jeweils mit Begründung.
+### Erledigt: Phase 3a – Server-Grundlagen für Clients (#12)
+
+- **Gemeinsamer Kern** (`core`, [ADR 0016](adr/0016-mobile-client.md)): alle DTOs, Endpunkt-Beschreibungen
+  (`Endpoints`, 116 Operationen), Fehlercodes, erlaubte Werte und Grenzen der Tagebuch-Eingaben (`Rules`), IDs,
+  Seed-Katalog, 3-Wege-Merge. Der Server registriert seine Routen über `serve(endpoint)`; Gradle 9.9.3.
+- **OpenAPI 3.1** unter `/api/openapi.json` und in `docs/openapi.json`, erzeugt aus den Endpunkt-Beschreibungen;
+  Tests sichern Aktualität, Abdeckung aller Routen, Login-Pflicht und die Liste der Fehlercodes.
+- **Geräte** ([ADR 0017](adr/0017-device-pairing.md)): Einstellungen → Geräte mit QR-Code, Einmal-Code, Liste und
+  „Trennen“; Geräte-Token als Bearer, ohne Admin-Rechte; Wiederherstellen behält die aktuelle Geräteliste.
+- **Writes für Clients** ([ADR 0018](adr/0018-client-writes.md)): Client-IDs und `createdAt`, Wiederholen ohne
+  Duplikat, Merge-Modus mit `X-Mcas-Merge: fields` (feldweise, Listen als Menge, Konflikte im Header), endgültiges
+  Löschen, Quelle `device:<id>`.
+- **Live-Aktualisierung** per Server-Sent Events (`/api/events`); die Web-App lädt betroffene Ansichten neu.
+- **Abweichungen von der Skizze:**
+  - Änderungs-Feed und Sammel-Push erst mit dem Sync-Modus (3e) – der Client-Modus braucht sie nicht, die
+    Einzel-Endpunkte vertragen bereits eine Warteschlange.
+  - Idempotenz über Client-IDs überall statt eines `Idempotency-Key`-Speichers.
+  - Tabelle `api_tokens` entfällt: der Token-Hash steht in `devices` (ein Token je Gerät).
+  - Zusätzlich korrigiert: Die Nacht-Normalisierung (+24 h) gilt nur noch für importierte Alt-Zeilen, sonst würde eine
+    einen Tag später nachgetragene Aufwachzeit verschoben.
+  - Therapiephasen und Austeste mergen nie (Regeln über mehrere Zeilen); dort bleibt 409 `stale`.
+  - `MergeAndCsvTest` heißt jetzt `CsvTest`; die Merge-Tests liegen in `core`.
+
+### Nächster Schritt: Phase 3b – App: Gerüst, CI, Design-System
+
+Umgesetzt in kaleb233/mcas-app-android#1; wartet auf die Design-Freigabe. Gestaltung und Abweichungen: `docs/design.md` im
+App-Repo.
+
+- Gradle-Projekt (AGP 9.5, Kotlin 2.4.21, Gradle 9.9.3), Module `:app` und `:designsystem`, Submodul `backend/` mit
+  `core`; minSdk 29, targetSdk 36 (höchste Robolectric-Stufe), compileSdk 37.2 (verlangt das Compose-BOM 2026.11).
+- CI: Lint, Unit- und Screenshot-Tests, Vorschau-APK (`.preview`) je PR, signiertes Release (`v0.1.N`) bei Merge.
+- Design-System und Komponenten-Katalog, Muster-Ansichten (Einrichtung, Koppeln, Heute, Erfassen, Verlauf,
+  Reaktionen, Notfallausweis, Einstellungen), Screenshot-Matrix → Freigabe durch den Nutzer.
+- Android-SDK in der Cloud-Session über das Setup-Skript der Umgebung (Umgebung → Bearbeiten → Setup-Skript; läuft bei
+  jedem Sessionstart eine Ebene über den Repos):
+
+  ```bash
+  #!/usr/bin/env bash
+  set -uo pipefail
+  SDK=/opt/android-sdk
+  if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+    mkdir -p "$SDK/cmdline-tools" /tmp/cmdline
+    curl -fsSL --retry 5 -o /tmp/cmdline/tools.zip \
+      https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+    unzip -q /tmp/cmdline/tools.zip -d /tmp/cmdline && mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+    rm -rf /tmp/cmdline
+  fi
+  yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+  "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
+  printf 'export ANDROID_HOME=%s\nexport ANDROID_SDK_ROOT=%s\n' "$SDK" "$SDK" > /etc/profile.d/android-sdk.sh
+  [ -d mcas-app-android ] && echo "sdk.dir=$SDK" > mcas-app-android/local.properties
+  [ -d mcas-app-android ] && git -C mcas-app-android submodule update --init --recursive
+  # Maven Central antwortet über den Session-Proxy oft mit 404/429; Googles Spiegel ist zuverlässig.
+  mkdir -p ~/.gradle/init.d
+  cat > ~/.gradle/init.d/maven-central-mirror.init.gradle.kts <<'EOF'
+  val mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+  beforeSettings {
+      pluginManagement.repositories.maven { url = uri(mirror) }
+      dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
+  }
+  EOF
+  ```
+
+### Danach: Phase 3c – Client-Modus v1
+
+Koppeln (QR, Deep Link `mcas://pair`, manuell), Verbindung (HTTP/HTTPS, „Zertifikat nicht prüfen“), alle acht
+Tagebuch-Eintragsarten mit Bearbeiten und Löschen, Check-in, Verlauf, Reaktionen mit „mit Ärztin/Arzt besprechen“,
+Kataloge, Notfallausweis (online), Einstellungen, Live-Aktualisierung; Integrations-Test gegen das Server-Image.
 
 ### Verbindlich (Server und Client)
 
@@ -207,8 +271,8 @@ Jeweils mit Empfehlung und Aufwand:
   - nach schweren Reaktionen „mit Arzt besprechen“
   - keine Wörter wie „positiv“, „negativ“, „normal“, „unauffällig“ oder „durch“
 - Die Null-Kalibrierung in `AnalysisTest` muss weiter bestehen.
-- Texte immer auf Deutsch und Englisch; nach DTO-Änderungen die TS-Typen neu erzeugen.
-- Keine echten Daten, Schlüssel oder Tokens in Tests, Screenshots oder Commits (`mcas-backend` ist öffentlich).
+- Texte immer auf Deutsch und Englisch; nach DTO-Änderungen TS-Typen und OpenAPI neu erzeugen.
+- Keine echten Daten, Schlüssel oder Tokens in Tests, Screenshots oder Commits (beide Repos sind öffentlich).
 - Abweichungen vom freigegebenen Plan in PR und Doku benennen.
 
 ## Danach
@@ -233,7 +297,7 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 | `attachments` | 4b ✓ | kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, timestamp?, episodeId?, challengeId?, comment – Inhalt in `/data/files` |
 | `vital_entries` / `stand_tests` | 4c ✓ | date, timestamp, position SUPINE/SITTING/STANDING, heartRate?, systolic?, diastolic?, spo2?, comment / date, startTime, protocol NASA_LEAN/SCHELLONG, mode GUIDED/MANUAL, status COMPLETED/ABORTED, abortedAtMinute?, abortReason?, readings (JSON), comment |
 | `profile` | 4d ✓ | genau eine Zeile (feste ID): name?, birthDate?, bloodType?, diagnoses, intolerances, emergencyMeds, contacts, doctors (JSON-Dokumente), emergencyPlan?, emergencyPlanAuthor?, emergencyPlanDate?, anesthesiaNotes?, notes? |
-| `devices`, `pairing_codes`, `api_tokens` | 3 | nur Server |
+| `devices`, `pairing_codes` | 3a ✓ | nur Server, ohne `change_log`: gekoppelte Geräte (Token-Hash, zuletzt aktiv, Widerruf) und Einmal-Codes |
 | KI-Profile | 2c | nur Server, API-Key verschlüsselt |
 
 ## Navigation (Ist und geplant)
@@ -241,7 +305,7 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
 - **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte ✓ (Arztbericht, Notfallausweis mit Profil)
 - **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals ✓
-- **Einstellungen** ✓ (+ Geräte 3, KI-Profile 2c)
+- **Einstellungen** ✓ (Geräte ✓ 3a, + KI-Profile 2c)
 
 ## Bekannte Grenzen und Tech-Debt
 
@@ -256,8 +320,14 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Bundle-Größe:** ECharts-Chunk ~640 kB, Haupt-Chunk ~1,2 MB – Code-Splitting bei Gelegenheit.
 - **Analyse-Cache:** pro Parameter und Datenstand, 10 Minuten; die erste Rechnung nach einer Änderung dauert bei langen
   Zeiträumen spürbar.
-- **Client-Writes:** `merge/ThreeWayMerge` dient heute nur dem Import; feldweiser Merge für Client-Writes kommt mit
-  Phase 3.
+- **Merge-Modus:** Haben beide Seiten dasselbe Feld geändert, gewinnt die neuere Änderung, die andere geht verloren
+  (der Client sieht das Feld in `X-Mcas-Conflicts`). Therapiephasen und Austeste mergen nie.
+- **Geräte:** Ein Token gilt bis zum Widerruf; „zuletzt aktiv“ ist auf 5 Minuten genau. Über HTTP oder mit
+  „Zertifikat nicht prüfen“ in der App ist die Verbindung nicht gegen Abfangen geschützt (Entscheidung des Nutzers).
+- **Live-Aktualisierung** braucht einen Reverse Proxy, der Server-Sent Events nicht puffert (siehe
+  [deployment.md](deployment.md)); ohne Verbindung lädt die Web-App wie bisher beim Fokus neu.
+- **OpenAPI:** Beschreibungen gibt es nur je Operation; Felder tragen keine Texte, Grenzen nur für die
+  Tagebuch-Eingaben.
 - **Fixture-Nächte** liegen auf dem Datum des Morgens (anders als die echte App, die das Abend-Datum speichert).
 - **Vorher/Nachher** mit 4 Wochen je Seite erkennt nur große Änderungen (Halbierung der Reaktionen in ~9–17 %);
   längere Fenster wären trennschärfer, aber anfälliger für andere Änderungen.

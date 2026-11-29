@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.api.ErrorCodes
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.Regimens
 import com.mcas.server.analysis.Stats
@@ -14,6 +15,10 @@ import java.sql.Connection
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleDto
+import com.mcas.core.api.ScheduleInput
+import com.mcas.core.api.ScheduleSuggestionDto
 
 /** Therapy phases: one row per stretch of a regular medication with a fixed dose. */
 class ScheduleService(private val db: Database, private val store: RowStore, private val entries: EntryService) {
@@ -27,7 +32,7 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
         return entries.create(Tables.medicationSchedules, values, prepare = { conn, _ ->
             checkOverlap(conn, values, exceptId = null)
             emptyMap()
-        }) { it.toScheduleDto() }
+        }, id = input.id, createdAt = input.createdAt) { it.toScheduleDto() }
     }
 
     fun update(id: String, input: ScheduleInput): ScheduleDto {
@@ -45,7 +50,28 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
         val timesPerDay = Validation.range(input.timesPerDay?.toLong(), "timesPerDay", 1, 24)
         val rampUpDays = Validation.range(input.rampUpDays?.toLong(), "rampUpDays", 0, 180)
         val comment = Validation.text(input.comment, "comment", COMMENT_MAX)
+        val newId = input.newId?.also { if (!com.mcas.core.Ids.isValid(it)) badRequest("validation", "newId must be a lowercase UUID") }
         return db.write { conn ->
+            // A repeated change: the new phase exists already (the old one has a new rev by now). It must be the phase
+            // this change makes, or the id was used for something else.
+            newId?.let { store.get(conn, Tables.medicationSchedules, it) }?.let { repeated ->
+                if (repeated.deleted) conflict(ErrorCodes.DELETED, "the phase $newId was deleted")
+                val spec = Tables.medicationSchedules
+                val expected = mapOf(
+                    "medicationDefId" to store.get(conn, spec, id)?.data?.get("medicationDefId"),
+                    "startDate" to date,
+                    "dose" to dose,
+                    "timesPerDay" to timesPerDay,
+                    "rampUpDays" to rampUpDays,
+                    "comment" to comment,
+                )
+                val same = expected.all { (field, value) ->
+                    val stored = value?.let { v -> spec.colByName[field]?.let { Values.coerce(it, v) } ?: v }
+                    Values.same(stored, repeated.data[field])
+                }
+                if (!same) conflict(ErrorCodes.ID_CONFLICT, "medication_schedules/$newId exists with other content")
+                return@write repeated.toScheduleDto()
+            }
             val current = entries.requireCurrent(conn, Tables.medicationSchedules, id, input.baseRev)
             val start = current.data["startDate"] as String
             val end = current.data["endDate"] as String?
@@ -55,12 +81,12 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
             val ended = LinkedHashMap(current.data)
             ended["endDate"] = LocalDate.parse(date).minusDays(1).toString()
             ended["updatedAt"] = maxOf(now, current.updatedAt + 1)
-            store.put(conn, Tables.medicationSchedules, ended, EntryService.SOURCE)
-            val newId = Ids.newId()
+            store.put(conn, Tables.medicationSchedules, ended, WriteContext.current.source)
+            val phaseId = newId ?: Ids.newId()
             val data = Values.complete(
                 Tables.medicationSchedules,
                 mapOf(
-                    "id" to newId,
+                    "id" to phaseId,
                     "medicationDefId" to current.data["medicationDefId"],
                     "startDate" to date,
                     "endDate" to end,
@@ -74,8 +100,8 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
                 null,
                 now,
             )
-            store.put(conn, Tables.medicationSchedules, data, EntryService.SOURCE)
-            store.get(conn, Tables.medicationSchedules, newId)!!.toScheduleDto()
+            store.put(conn, Tables.medicationSchedules, data, WriteContext.current.source)
+            store.get(conn, Tables.medicationSchedules, phaseId)!!.toScheduleDto()
         }
     }
 

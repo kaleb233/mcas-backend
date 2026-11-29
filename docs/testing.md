@@ -5,21 +5,31 @@ Was wo getestet wird, mit welchen Daten, und welche Tests man bei welcher Änder
 ## Befehle
 
 ```bash
-./gradlew :server:test                                   # alle Server-Tests (inkl. Drift-Prüfung der TS-Typen)
+./gradlew :core:test :server:test                        # Kern und Server (inkl. Drift-Prüfung von TS-Typen und OpenAPI)
 UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'   # TS-Typen nach DTO-Änderung neu erzeugen
+UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'    # docs/openapi.json nach API-Änderung neu erzeugen
 cd web && npm run typecheck && npm test                  # Web: Typecheck und Vitest
 ./gradlew :server:installDist && cd web && npm run build && npx playwright test   # Ende-zu-Ende
 ```
 
 In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --noproxy=localhost …`. Playwright ist auf
-1.63 festgelegt, passend zum vorinstallierten Chromium; nicht `playwright install` ausführen.
+1.63 festgelegt, passend zum vorinstallierten Chromium; nicht `playwright install` ausführen. Gradle lädt in der
+Cloud-Session über den Google-Spiegel von Maven Central (Init-Skript des Setup-Skripts, siehe Roadmap Phase 3b), weil
+Maven Central über den Proxy oft mit 404/429 antwortet.
+
+## Kern (`core`, JUnit 5)
+
+| Test | Sichert ab |
+|---|---|
+| `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20 – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
+| `ThreeWayMergeTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen) |
 
 ## Server (JUnit 5 + Ktor `testApplication`)
 
 | Test | Sichert ab |
 |---|---|
 | `DatabaseTest` | Migration legt alle Tabellen an; parallele Schreibzugriffe werden serialisiert und bekommen eindeutige, steigende `rev`; Tagesprotokoll-IDs sind deterministisch (UUIDv5) |
-| `MergeAndCsvTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen), CSV-Quoting und -Parser wie im App-Export |
+| `CsvTest` | CSV-Quoting und -Parser wie im App-Export |
 | `ImportTest` | App-Backup und CSV-ZIP vollständig importiert; Lebensmittel/Medikamente, die ein Austest bzw. eine Phase nutzt, kommen nach Handy-Löschung archiviert zurück, Ersetzen lässt beide Tabellen unberührt; erneuter Import ändert nichts; Web-Änderungen überleben, Handy-Änderungen und -Löschungen kommen an; Konflikte im Bericht; älteres Backup abgelehnt (außer `force`); Ersetzen behält Server-Felder; auf dem Handy gelöschter, noch benutzter Tag kommt archiviert zurück; „Nur ergänzen“ fügt nur hinzu, ordnet Kataloge per Name zu und übersteht spätere Handy-Importe; Server-Backups werden nicht als Handy-Import angenommen |
 | `ApiTest` | Setup-, Session- und CSRF-Regeln; Login-Rate-Limit; CRUD mit `baseRev`-Konflikten (409 `stale`); Mahlzeiten behalten ihre Lebensmittel, benutzte Katalogeinträge sind nicht löschbar; PATCH setzt und löscht einzelne Felder; Upload-Import per HTTP |
 | `BackupTest` | Backup ist eine lesbare SQLite-Kopie, Wiederherstellung bringt den alten Stand zurück, Aufbewahrung täglich/wöchentlich/monatlich, nur Server-Backups sind wiederherstellbar |
@@ -34,6 +44,10 @@ In der Cloud-Session braucht npm `NO_PROXY=localhost no_proxy=localhost npm --no
 | `ProfileTest` | genau ein Profil mit fester ID: Anlegen mit `baseRev = 0`, zweites Anlegen und veraltete `rev` → 409 `stale`; Validierung (Längen, Listen-Grenzen, Daten nicht in der Zukunft, Blutgruppe, Status und Arten); ein später gelöschtes Medikament blockiert das Speichern nicht, der gespeicherte Name bleibt; Profil im Gesamtexport, Analyse-Datenstand unverändert; HTTP |
 | `ReportTest` | Fixture plus synthetischer Tag 10.11.2026 (Grad-3-Episode mit Tomate als Verdacht, Bei-Bedarf- und Notfall-Medikament im Fenster, Dauermedikation und Einnahme 2 h 15 min nach dem Ende außerhalb, kritische Reaktion ohne Episode, Tryptase-Basis und Akutwert, Foto und PDF, Therapiephase, abgeschlossener Austest, Stehtest, Messungen): Bericht schreibt nie (`change_log` unverändert); Kennzahlen, Wochen ab Montag, Ruhewerte (Median sitzend); Symptome je Organsystem, Tags ohne Zuordnung unter „sonstige“; nur Episode und kritische Reaktion; Akut-Medikation mit Fenstergrenzen; Einnahmen auch ohne Phase, Bei-Bedarf je 30 Tage, Einnahmetreue im Zeitraum, laufende Phasen; Tryptase-Regel; Tomate und Käse „verdächtig“, „beobachten“ genau wie auf der Analyse-Seite; Austeste nur mit dem Urteil des Menschen; Lebensmittel nach Einstufung; nur Fotos (JPEG/PNG); Zeitraum-Prüfung und Standard (90 Tage), ohne Tagebuch keine Auslöser-Hinweise; Foto-Filter von `/api/attachments` |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
+| `OpenApiTest` | `docs/openapi.json` ist aktuell; jede registrierte `/api`-Route hat eine Endpunkt-Beschreibung und umgekehrt; jeder geschützte Endpunkt antwortet ohne Login mit 401; das ausgelieferte Dokument ist das erzeugte; jeder Fehlercode, den der Server wirft, steht in `ErrorCodes` (Quelltext-Scan). Das Dokument besteht außerdem `openapi-spec-validator` (von Hand geprüft) |
+| `DevicesTest` | Kopplungscode: Format, QR-Link, 10 Minuten (TestClock), einmalig, neuer Code entwertet alte, Tippfehler O/0 und I/L/1, Rate-Limit; nur Hashes in der Datenbank; Geräte-Token auf Tagebuch-Endpunkten, 403 auf Admin-Endpunkten, CSRF weiter Pflicht, Session ist kein Gerät; Trennen sofort wirksam (`device_revoked`), selbst trennen; „zuletzt aktiv“ höchstens alle 5 Minuten; Wiederherstellen behält die aktuelle Geräteliste |
+| `ClientWritesTest` | Client-ID bleibt, Wiederholen ohne Duplikat und neue `rev`, `id_conflict`, `deleted`, ungültige ID; `createdAt` zurückdatiert ja, mehr als 5 Minuten voraus nein; Merge einseitig, beidseitig (neuere Änderung gewinnt, korrigierte Handy-Uhr, Header), Web weiter strikt; `foodIds` und Verdachtslisten als Menge, Stehtest-Werte als Ganzes; ungültiges Merge-Ergebnis abgelehnt; Phasen mergen nie; Löschen idempotent, gewinnt, endgültig; unveränderte Writes ohne `rev` (auch PATCH); Profil-Merge; Upload, Befund und Dosiswechsel wiederholbar; Quelle `device:<id>`; SYMPTOM-Tag mit Client-`createdAt` live; Nacht einen Tag später nicht verschoben |
+| `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; `/api/info` nennt `apiVersion` |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
 eingeloggtem Client) bereit. Die `TestClock` startet bei `1_796_000_000_000` ms (30.11.2026), also nach den
@@ -111,7 +125,7 @@ zusammen in etwa 13 Sekunden.
 ## Web
 
 - **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`,
-  `reports.test.ts`, `profile.test.ts`):
+  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
@@ -121,7 +135,9 @@ zusammen in etwa 13 Sekunden.
   Fortsetzen nur in der Zeit), Wake Lock nur im sicheren Kontext; Zeitraum-Voreinstellungen, Druckauftrag (unbekannte
   Abschnitte, kaputte Daten, werfender Speicher), ganze Einträge mit „+N“; Profil bereinigen, ungespeicherte
   Änderungen, Reihenfolge der Unverträglichkeiten (schwere Arzneimittel/Hilfsstoffe zuerst, Lebensmittel zuletzt, auf
-  der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; **Wortwahl-Test** über die Texte von
+  der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; QR-Code als SVG-Pfad (Läufe dunkler
+  Module, Ruhezone), Countdown des Kopplungscodes; Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt
+  alles neu); **Wortwahl-Test** über die Texte von
   Bericht, Profil und Ausweis (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
   Entsprechungen). Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
@@ -150,7 +166,11 @@ zusammen in etwa 13 Sekunden.
      Druckseite (wartet auf `data-ready`) mit Verdachtsdiagnose, Grad-3-Reaktion, Tomate „verdächtig“, Tryptase-Regel,
      Stehtest und dekodiertem Foto, PDF mit mehreren A4-Seiten; im Dunkelmodus bleibt das Papier schwarz auf weiß;
      Abmelden löscht den Druckauftrag. Mit `SCREENSHOT_DIR` landen auch beide PDFs dort.
-  9. Sechster Test: Session übersteht ein Neuladen
+  9. Sechster Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
+     Request-Kontext ohne Cookie) → Dialog schließt sich, Gerät in der Liste; Bearer-Abruf 200, Backups 403; ein vom
+     Handy gesendetes Getränk erscheint ohne Neuladen im offenen Tagebuch (Server-Sent Events), Wiederholen erzeugt
+     keinen zweiten Eintrag; „Trennen“ → 401 `device_revoked`
+  10. Siebter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.
@@ -158,7 +178,7 @@ zusammen in etwa 13 Sekunden.
 ## CI
 
 `.github/workflows/ci.yml`:
-- **„Tests (server, web, e2e)“:** alle oben genannten.
+- **„Tests (server, web, e2e)“:** alle oben genannten, `core` eingeschlossen.
 - **„Docker image“:** Container-Smoke-Test (`/healthz`, `/api/info`, SPA, Besitz von `/data`, Upload eines
   synthetischen PNG und Abruf des Vorschaubilds). Auf `main` zusätzlich Multi-Arch-Push, Tag und Release.
 - Nicht automatisch prüfbar: ob ein PDF im PDF-Betrachter des Browsers öffnet (headless Chromium lädt es herunter),
@@ -168,7 +188,10 @@ zusammen in etwa 13 Sekunden.
 ## Regeln
 
 - Neue Funktion → Server-Test (fachlich) und, wenn sie sichtbar ist, ein Schritt im E2E-Test.
-- DTO geändert → TS-Typen neu erzeugen.
+- DTO oder Endpunkt geändert → TS-Typen und OpenAPI neu erzeugen.
+- Neuer Endpunkt → Beschreibung in `core/…/Endpoints.kt`, Route über `serve(endpoint)` (sonst schlägt `OpenApiTest` fehl).
 - Analyse-Methode geändert → Null-Kalibrierung und Fixture-Erwartungen müssen weiter halten; Abweichungen in
   [analysis.md](analysis.md) und ADR dokumentieren.
 - Keine echten Daten in Tests, Fixtures oder Screenshots.
+- Ein Test, der einen Wert zurückgibt, würde von JUnit stillschweigend übersprungen; `core` und `server` brechen in dem
+  Fall ab (`junit.platform.discovery.issue.severity.critical=WARNING`). So fiel ein Austest-Test auf, der nie lief.

@@ -25,7 +25,12 @@ import kotlin.concurrent.write
  * so read-then-write never hits SQLITE_BUSY_SNAPSHOT) and a small pool of query-only readers.
  * A read/write gate lets restore swap the database file while no statement is running.
  */
-class Database(private val dbFile: Path, private val readerCount: Int = 4) : Closeable {
+class Database(
+    private val dbFile: Path,
+    private val readerCount: Int = 4,
+    /** Told about every commit and rollback (live updates). */
+    private val changes: ChangeBus? = null,
+) : Closeable {
     private val log = LoggerFactory.getLogger(Database::class.java)
     private val gate = ReentrantReadWriteLock(true)
     private val writeLock = ReentrantLock(true)
@@ -100,9 +105,11 @@ class Database(private val dbFile: Path, private val readerCount: Int = 4) : Clo
             try {
                 val result = block(connection)
                 connection.execScript("COMMIT")
+                changes?.committed()
                 result
             } catch (t: Throwable) {
                 runCatching { connection.execScript("ROLLBACK") }
+                changes?.rolledBack()
                 throw t
             }
         }
@@ -122,11 +129,17 @@ class Database(private val dbFile: Path, private val readerCount: Int = 4) : Clo
         }
     }
 
-    /** Replaces the database file (restore). Blocks until running statements finish. */
-    fun replaceWith(source: Path) {
+    /**
+     * Replaces the database file (restore). Blocks until running statements finish. [keep] reads the old database,
+     * [finish] gets its result in a write transaction on the new one – both while the gate is closed, so no other
+     * statement ever sees the new file before [finish] has committed (paired devices stay exactly as they were).
+     */
+    fun <T> replaceWith(source: Path, keep: (Connection) -> T, finish: (Connection, T) -> Unit) {
         val staged = dbFile.resolveSibling("${dbFile.fileName}.restore")
         Files.copy(source, staged, StandardCopyOption.REPLACE_EXISTING)
         gate.write {
+            // The write lock holder may take the read lock again (ReentrantReadWriteLock), so read/write work here.
+            val kept = read(keep)
             closeLocked()
             try {
                 Files.move(staged, dbFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
@@ -135,6 +148,7 @@ class Database(private val dbFile: Path, private val readerCount: Int = 4) : Clo
             } finally {
                 openLocked()
             }
+            write { conn -> finish(conn, kept) }
         }
     }
 

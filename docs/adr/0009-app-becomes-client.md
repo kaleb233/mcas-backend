@@ -1,7 +1,6 @@
 # 0009 – Die App wird Client des Backends, Sync pausiert
 
-- **Status:** überholt (29.11.2026) – der mobile Client ist in der [Roadmap unter Phase 3](../roadmap.md) entschieden;
-  eine neue ADR folgt mit Phase 3
+- **Status:** ersetzt durch [0016](0016-mobile-client.md) (29.11.2026)
 - **Datum:** 26.11.2026
 
 ## Kontext

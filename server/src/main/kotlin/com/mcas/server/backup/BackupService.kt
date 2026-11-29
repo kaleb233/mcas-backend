@@ -1,7 +1,7 @@
 package com.mcas.server.backup
 
 import com.mcas.server.api.ApiException
-import com.mcas.server.api.BackupDto
+import com.mcas.core.api.BackupDto
 import com.mcas.server.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
@@ -32,6 +32,10 @@ class BackupService(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Runs in the first write after a restore, e.g. to add seeds an older backup does not have yet. */
     private val afterRestore: (java.sql.Connection) -> Unit = {},
+    /** Captures state that must survive a restore (paired devices) and returns how to put it back. */
+    private val preserve: (java.sql.Connection) -> (java.sql.Connection) -> Unit = { {} },
+    /** After a restore has completed (live updates tell clients to reload). */
+    private val restored: () -> Unit = {},
 ) {
     private val log = LoggerFactory.getLogger(BackupService::class.java)
     private val stampFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -117,11 +121,12 @@ class BackupService(
     fun restore(file: Path): BackupDto {
         validate(file)
         val safety = create("pre-restore")
-        db.replaceWith(file)
-        db.write { conn ->
+        db.replaceWith(file, preserve) { conn, reinstate ->
             SettingsStore.put(conn, SettingsStore.SERVER_EPOCH, Ids.newId())
             afterRestore(conn)
+            reinstate(conn)
         }
+        restored()
         log.warn("Database restored from {} (safety backup {})", file.name, safety.name)
         return safety
     }
