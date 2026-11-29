@@ -136,6 +136,8 @@ export interface DayDetailDto {
   episodes: EpisodeDto[];
   labResults: LabResultDto[];
   attachments: AttachmentDto[];
+  vitals: VitalDto[];
+  standTests: StandTestItemDto[];
 }
 
 export interface DailyLogDto {
@@ -285,6 +287,54 @@ export interface AttachmentDto {
   updatedAt: number;
 }
 
+export interface VitalDto {
+  id: string;
+  date: string;
+  timestamp: number;
+  position: string;
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
+  spo2: number | null;
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StandTestItemDto {
+  test: StandTestDto;
+  overall: string;
+  maxHrIncrease: number | null;
+  discussWithDoctor: boolean;
+}
+
+export interface StandTestDto {
+  id: string;
+  date: string;
+  startTime: number;
+  protocol: string;
+  mode: string;
+  status: string;
+  abortedAtMinute: number | null;
+  abortReason: string | null;
+  readings: StandTestReadingDto[];
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface StandTestReadingDto {
+  phase: string;
+  minute: number;
+  heartRate?: number | null;
+  systolic?: number | null;
+  diastolic?: number | null;
+  spo2?: number | null;
+  symptoms?: string[];
+}
+
 export interface DaySummaryDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -298,11 +348,22 @@ export interface DaySummaryDto {
   symptomBurden: number;
   reactionCount: number;
   maxEpisodeGrade: number | null;
+  vitals: DayVitalsDto[];
 }
 
 export interface DayMedicationDto {
   medicationDefId: string;
   dose: number | null;
+}
+
+export interface DayVitalsDto {
+  position: string;
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
+  spo2: number | null;
+  count: number;
+  duringReaction: number;
 }
 
 export interface ContainerInput {
@@ -486,6 +547,7 @@ export interface TimelineDto {
   episodes: EpisodeDto[];
   dailyLogs: DailyLogDto[];
   shiftedNightIds: string[];
+  vitals: VitalDto[];
 }
 
 export interface TriggerReportDto {
@@ -623,6 +685,7 @@ export interface CorrelationReportDto {
   series: string[];
   outcomes: string[];
   pairs: CorrelationDto[];
+  vitalsPosition: string | null;
 }
 
 export interface CorrelationDto {
@@ -1081,4 +1144,126 @@ export interface FileStatsDto {
 export interface FileCleanupDto {
   removedFiles: number;
   removedBytes: number;
+}
+
+export interface VitalInput {
+  date: string;
+  timestamp: number;
+  position: string;
+  heartRate?: number | null;
+  systolic?: number | null;
+  diastolic?: number | null;
+  spo2?: number | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface VitalsReportDto {
+  from: string;
+  to: string;
+  primaryPosition: string | null;
+  entries: VitalDto[];
+  duringReactionIds: string[];
+  days: VitalDayDto[];
+}
+
+export interface VitalDayDto {
+  date: string;
+  positions: DayVitalsDto[];
+}
+
+export interface StandTestInput {
+  date: string;
+  startTime: number;
+  protocol: string;
+  mode?: string;
+  status?: string;
+  abortedAtMinute?: number | null;
+  abortReason?: string | null;
+  readings: StandTestReadingDto[];
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface StandTestEvaluationDto {
+  test: StandTestDto;
+  baseline: StandTestBaselineDto;
+  heartRate: HeartRateFindingDto;
+  bloodPressure: BloodPressureFindingDto;
+  overall: string;
+  notes: string[];
+  doctorReasons: string[];
+  points: StandTestPointDto[];
+  conditions: StandTestConditionsDto;
+}
+
+export interface StandTestBaselineDto {
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
+  heartRateMinutes: number[];
+  bloodPressureMinutes: number[];
+}
+
+export interface HeartRateFindingDto {
+  outcome: string;
+  readings: number;
+  readingsMet: number;
+  maxIncrease: number | null;
+  maxIncreaseMinute: number | null;
+  maxHeartRate: number | null;
+  lastMinute: number | null;
+}
+
+export interface BloodPressureFindingDto {
+  outcome: string;
+  readings: number;
+  maxSystolicDrop: number | null;
+  maxDiastolicDrop: number | null;
+  dropMinute: number | null;
+}
+
+export interface StandTestPointDto {
+  phase: string;
+  minute: number;
+  heartRate: number | null;
+  systolic: number | null;
+  diastolic: number | null;
+  spo2: number | null;
+  pulsePressure: number | null;
+  hrIncrease: number | null;
+  systolicDrop: number | null;
+  diastolicDrop: number | null;
+  hrCriterion: boolean;
+  bpDrop: boolean;
+  symptoms: string[];
+}
+
+export interface StandTestConditionsDto {
+  medications: ConditionMedicationDto[];
+  schedules: ConditionScheduleDto[];
+  mealsBefore: number;
+  lastMealTime: number | null;
+  fluidBeforeMl: number;
+  reactionBefore: boolean;
+  reactionDuring: boolean;
+}
+
+export interface ConditionMedicationDto {
+  medicationDefId: string;
+  timestamp: number;
+  dose: number | null;
+}
+
+export interface ConditionScheduleDto {
+  medicationDefId: string;
+  startDate: string;
+  dose: number | null;
+  timesPerDay: number | null;
+}
+
+export interface StandTestPrecheckDto {
+  recentReaction: boolean;
+  lastReactionStart: number | null;
+  severeReaction: boolean;
 }

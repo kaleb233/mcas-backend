@@ -2,6 +2,7 @@ package com.mcas.server
 
 import com.mcas.server.analysis.LabReport
 import com.mcas.server.analysis.LabUnits
+import com.mcas.server.analysis.ReactionWindow
 import com.mcas.server.api.EpisodeInput
 import com.mcas.server.api.LabReportDto
 import com.mcas.server.api.LabResultBatchInput
@@ -261,7 +262,7 @@ class LabsTest {
         val acuteTime = at("2026-11-02", "11:00")
         val early = value("BASELINE", 4.0, at("2026-10-03", "08:00"))
         val afterReaction = value("BASELINE", 6.0, at("2026-10-31", "08:00"))
-        val windows = mapOf(afterReaction.id to LabReport.ReactionWindows(listOf(LabReport.Window(at("2026-10-30", "18:00"), at("2026-10-30", "22:00"))), emptySet()))
+        val windows = mapOf(afterReaction.id to LabReport.ReactionWindows(listOf(ReactionWindow(at("2026-10-30", "18:00"), at("2026-10-30", "22:00"))), emptySet()))
         val acute = value("ACUTE", 8.9, acuteTime)
 
         val first = rules(listOf(early, afterReaction, acute), reactions = windows).single()

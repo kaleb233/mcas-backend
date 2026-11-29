@@ -155,6 +155,8 @@ data class CorrelationReportDto(
     val series: List<String>,
     val outcomes: List<String>,
     val pairs: List<CorrelationDto>,
+    /** Body position of the restingHr and systolic series (the one with the most measurement days). */
+    val vitalsPosition: String?,
 )
 
 @Serializable
