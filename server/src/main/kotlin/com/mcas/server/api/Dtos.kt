@@ -462,6 +462,7 @@ data class DayDetailDto(
     val symptoms: List<SymptomEntryDto>,
     val episodes: List<EpisodeDto>,
     val labResults: List<LabResultDto>,
+    val attachments: List<AttachmentDto>,
 )
 
 @Serializable
@@ -533,6 +534,8 @@ data class InfoDto(
     val timeZone: String,
     val needsSetup: Boolean,
     val serverTime: Long,
+    /** Upload limit for one photo or document. */
+    val maxFileBytes: Long,
 )
 
 @Serializable
@@ -673,6 +676,62 @@ data class LabResultInput(
 @Serializable
 data class LabResultBatchInput(
     val results: List<LabResultInput>,
+)
+
+@Serializable
+data class AttachmentDto(
+    val id: String,
+    /** PHOTO or DOCUMENT. */
+    val kind: String,
+    /** Detected by the server from the content. */
+    val mime: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    val fileName: String,
+    val title: String?,
+    /** LETTER, LAB_REPORT, FINDING, PRESCRIPTION or OTHER (documents). */
+    val docType: String?,
+    val date: String,
+    /** Capture or document time, if known. */
+    val timestamp: Long?,
+    val episodeId: String?,
+    val challengeId: String?,
+    val comment: String?,
+    /** False when the file is no longer on disk (deleted while an older backup was restored). */
+    val available: Boolean = true,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class AttachmentInput(
+    val kind: String = "DOCUMENT",
+    val title: String? = null,
+    val docType: String? = null,
+    val date: String,
+    val timestamp: Long? = null,
+    val episodeId: String? = null,
+    val challengeId: String? = null,
+    val comment: String? = null,
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class FileStatsDto(
+    val files: Int,
+    val bytes: Long,
+    /** Files that neither a live attachment nor a kept backup refers to. */
+    val unusedFiles: Int,
+    val unusedBytes: Long,
+    /** Live attachments whose file is missing. */
+    val missingFiles: Int,
+)
+
+@Serializable
+data class FileCleanupDto(
+    val removedFiles: Int,
+    val removedBytes: Long,
 )
 
 // ---- Mappers -----------------------------------------------------------------------------
@@ -864,6 +923,26 @@ fun Stored.toLabResultDto() = LabResultDto(
     episodeId = strOrNull("episodeId"),
     attachmentId = strOrNull("attachmentId"),
     comment = strOrNull("comment"),
+    rev = rev,
+    createdAt = long("createdAt"),
+    updatedAt = long("updatedAt"),
+)
+
+fun Stored.toAttachmentDto(available: Boolean = true) = AttachmentDto(
+    id = id,
+    kind = str("kind"),
+    mime = str("mime"),
+    sizeBytes = long("sizeBytes"),
+    sha256 = str("sha256"),
+    fileName = str("fileName"),
+    title = strOrNull("title"),
+    docType = strOrNull("docType"),
+    date = str("date"),
+    timestamp = longOrNull("timestamp"),
+    episodeId = strOrNull("episodeId"),
+    challengeId = strOrNull("challengeId"),
+    comment = strOrNull("comment"),
+    available = available,
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),

@@ -8,6 +8,7 @@ export interface InfoDto {
   timeZone: string;
   needsSetup: boolean;
   serverTime: number;
+  maxFileBytes: number;
 }
 
 export interface UserDto {
@@ -134,6 +135,7 @@ export interface DayDetailDto {
   symptoms: SymptomEntryDto[];
   episodes: EpisodeDto[];
   labResults: LabResultDto[];
+  attachments: AttachmentDto[];
 }
 
 export interface DailyLogDto {
@@ -258,6 +260,26 @@ export interface LabResultDto {
   episodeId: string | null;
   attachmentId: string | null;
   comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AttachmentDto {
+  id: string;
+  kind: string;
+  mime: string;
+  sizeBytes: number;
+  sha256: string;
+  fileName: string;
+  title: string | null;
+  docType: string | null;
+  date: string;
+  timestamp: number | null;
+  episodeId: string | null;
+  challengeId: string | null;
+  comment: string | null;
+  available?: boolean;
   rev: number;
   createdAt: number;
   updatedAt: number;
@@ -1034,4 +1056,29 @@ export interface TryptaseBaselineDto {
   outcome: string;
   afterReaction: boolean;
   hoursAfterReaction: number | null;
+}
+
+export interface AttachmentInput {
+  kind?: string;
+  title?: string | null;
+  docType?: string | null;
+  date: string;
+  timestamp?: number | null;
+  episodeId?: string | null;
+  challengeId?: string | null;
+  comment?: string | null;
+  baseRev?: number | null;
+}
+
+export interface FileStatsDto {
+  files: number;
+  bytes: number;
+  unusedFiles: number;
+  unusedBytes: number;
+  missingFiles: number;
+}
+
+export interface FileCleanupDto {
+  removedFiles: number;
+  removedBytes: number;
 }

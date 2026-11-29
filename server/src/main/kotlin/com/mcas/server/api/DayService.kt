@@ -9,6 +9,7 @@ import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.query
+import com.mcas.server.files.FileStore
 import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
@@ -25,7 +26,7 @@ data class ReactionInputs(
     val untimedSymptomDates: Set<String>,
 )
 
-class DayService(private val db: Database, private val store: RowStore, private val zone: ZoneId) {
+class DayService(private val db: Database, private val store: RowStore, private val zone: ZoneId, private val files: FileStore) {
 
     fun detail(date: String): DayDetailDto = db.read { conn ->
         fun where() = "deleted = 0 AND date = ?"
@@ -40,6 +41,8 @@ class DayService(private val db: Database, private val store: RowStore, private 
             symptoms = store.list(conn, Tables.symptomEntries, where(), listOf(date), "timestamp").map { it.toSymptomEntryDto() },
             episodes = store.list(conn, Tables.episodes, where(), listOf(date), "startTime").map { it.toEpisodeDto() },
             labResults = store.list(conn, Tables.labResults, where(), listOf(date), "COALESCE(timestamp, 0), rowid").map { it.toLabResultDto() },
+            attachments = store.list(conn, Tables.attachments, where(), listOf(date), "COALESCE(timestamp, 0), rowid")
+                .map { it.toAttachmentDto(available = files.exists(it.data["sha256"] as String)) },
         )
     }
 

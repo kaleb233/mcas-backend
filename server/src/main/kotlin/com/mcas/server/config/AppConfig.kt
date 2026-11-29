@@ -19,10 +19,15 @@ data class AppConfig(
     val backupTime: LocalTime,
     val autoBackups: Boolean,
     val maxUploadBytes: Long,
+    /** Limit for one photo or document (imports and restores use [maxUploadBytes]). */
+    val maxFileBytes: Long = 25L * 1024 * 1024,
 ) {
     val dbFile: Path get() = dataDir.resolve("mcas.db")
     val backupDir: Path get() = dataDir.resolve("backups")
     val tmpDir: Path get() = dataDir.resolve("tmp")
+    val filesDir: Path get() = dataDir.resolve("files")
+    /** Derived data (thumbnails); safe to delete, never backed up or exported. */
+    val cacheDir: Path get() = dataDir.resolve("cache")
 
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): AppConfig {
@@ -50,6 +55,7 @@ data class AppConfig(
                     ?: LocalTime.of(3, 30),
                 autoBackups = value("MCAS_AUTO_BACKUPS").toBool(true),
                 maxUploadBytes = (value("MCAS_MAX_UPLOAD_MB")?.toLongOrNull() ?: 512L) * 1024 * 1024,
+                maxFileBytes = (value("MCAS_MAX_FILE_MB")?.toLongOrNull()?.takeIf { it > 0 } ?: 25L) * 1024 * 1024,
             )
         }
 

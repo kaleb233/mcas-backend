@@ -5,11 +5,15 @@ import com.mcas.server.db.Meta
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.query
+import com.mcas.server.files.FileStore
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -18,6 +22,7 @@ class ExportService(
     private val store: RowStore,
     private val tmpDir: Path,
     private val serverVersion: String,
+    private val files: FileStore,
 ) {
     /**
      * CSV ZIP in the Android app's export format v1 (same files, headers and value format),
@@ -59,12 +64,21 @@ class ExportService(
         }
     }
 
-    /** Everything: a consistent SQLite copy plus CSVs with all server columns for analysis. */
+    /**
+     * Everything: a consistent SQLite copy, CSVs with all server columns for analysis, and the files of
+     * live attachments under files/<aa>/<sha256> – the layout of the data directory, so unpacking
+     * restores them. Files are read after the database lock is released and stored uncompressed.
+     */
     fun writeFullZip(out: OutputStream) {
         Files.createDirectories(tmpDir)
         val snapshot = Files.createTempFile(tmpDir, "export-", ".db")
         try {
             db.vacuumInto(snapshot)
+            val hashes = db.read { conn ->
+                conn.query("SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0 ORDER BY sha256") { it.getString(1) }
+                    .filter(FileStore::isValid)
+            }
+            val (present, missing) = hashes.partition(files::exists)
             val csvFiles = db.read { conn ->
                 Tables.all.associate { spec ->
                     val header = spec.colNames + listOf(Meta.REV, Meta.UPDATED_BY, Meta.ORIGIN)
@@ -88,12 +102,22 @@ class ExportService(
                     put("version", 1)
                     put("exportedAt", store.now())
                     put("serverVersion", serverVersion)
+                    put("files", present.size)
+                    put("missingFiles", JsonArray(missing.map(::JsonPrimitive)))
                 }
                 zip.putText("metadata.json", metadata.toString())
                 zip.putNextEntry(ZipEntry("mcas.db"))
                 Files.copy(snapshot, zip)
                 zip.closeEntry()
                 csvFiles.forEach { (name, text) -> zip.putText(name, text) }
+                zip.setLevel(Deflater.NO_COMPRESSION)
+                for (sha in present) {
+                    val file = files.path(sha)
+                    if (!Files.isRegularFile(file)) continue
+                    zip.putNextEntry(ZipEntry("files/${sha.substring(0, 2)}/$sha"))
+                    Files.copy(file, zip)
+                    zip.closeEntry()
+                }
             }
         } finally {
             Files.deleteIfExists(snapshot)
