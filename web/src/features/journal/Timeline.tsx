@@ -1,12 +1,26 @@
 import { Badge, Group, Paper, Stack, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconAlertTriangle, IconCup, IconFlask2, IconPill, IconStethoscope, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconCup,
+  IconFlask2,
+  IconHeartbeat,
+  IconPill,
+  IconStethoscope,
+  IconTag,
+  IconToolsKitchen2,
+  IconWalk,
+  IconZzz,
+} from '@tabler/icons-react';
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChallenges } from '../../api/hooks';
 import type { CatalogDto, DayDetailDto } from '../../api/types.gen';
+import { currentLocale } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { timeOf } from '../../lib/dates';
 import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
+import { formatVitals, OVERALL_COLORS } from '../../lib/vitals';
 import type { EditTarget } from './EntryModal';
 
 interface Item {
@@ -16,11 +30,15 @@ interface Item {
   color: string;
   title: ReactNode;
   details?: ReactNode;
-  target: EditTarget;
+  target: EditTarget | null;
+  /** Opens a page instead of the edit dialog. */
+  open?: () => void;
 }
 
 export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog: CatalogDto; onEdit: (target: EditTarget) => void }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const locale = currentLocale();
   const challenges = useChallenges();
   const challengeSteps = new Map<string, number>();
   for (const challenge of challenges.data ?? []) {
@@ -130,7 +148,39 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
       details: night.comment ?? undefined,
       target: { kind: 'night', entry: night } as EditTarget,
     })),
+    ...day.vitals.map((vital) => ({
+      key: `v-${vital.id}`,
+      time: vital.timestamp,
+      icon: <IconHeartbeat size={18} />,
+      color: 'pink',
+      title: `${formatVitals(vital, t, locale)} (${t(`vitals.positionsInline.${vital.position}`)})`,
+      details: vital.comment ?? undefined,
+      target: { kind: 'vital', entry: vital } as EditTarget,
+    })),
+    ...day.standTests.map((item) => ({
+      key: `st-${item.test.id}`,
+      time: item.test.startTime,
+      icon: <IconWalk size={18} />,
+      color: 'pink',
+      title: (
+        <Group gap={6}>
+          <span>{t(`standTest.protocols.${item.test.protocol}`)}</span>
+          <Badge size="xs" variant="light" color={OVERALL_COLORS[item.overall] ?? 'gray'}>
+            {t(`standTest.overallShort.${item.overall}`)}
+          </Badge>
+          {item.discussWithDoctor && (
+            <Badge size="xs" variant="light" color="red">
+              {t('standTest.doctor')}
+            </Badge>
+          )}
+        </Group>
+      ),
+      details: [t(`standTest.statuses.${item.test.status}`), item.test.comment].filter(Boolean).join(' · '),
+      target: null,
+      open: () => void navigate({ to: '/vitals/stand-tests/$testId', params: { testId: item.test.id } }),
+    })),
   ].sort((a, b) => a.time - b.time);
+  const activate = (item: Item) => (item.open ? item.open() : item.target && onEdit(item.target));
 
   const untimed = day.dayTags.filter((tag) => tag.timestamp === null);
 
@@ -172,11 +222,11 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
               gap="sm"
               p={8}
               wrap="nowrap"
-              onClick={() => onEdit(item.target)}
+              onClick={() => activate(item)}
               role="button"
               tabIndex={0}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') onEdit(item.target);
+                if (event.key === 'Enter') activate(item);
               }}
             >
               <Text size="sm" fw={600} w={44} style={{ fontVariantNumeric: 'tabular-nums' }}>

@@ -19,6 +19,11 @@ data class ReactionEvent(
 
 data class EpisodeSpan(val id: String, val date: String, val start: Long, val end: Long?, val grade: Int)
 
+/** Start and end of a symptomatic stretch: an episode (open = 6 h) or a symptom/live tag (+ its duration). */
+data class ReactionWindow(val start: Long, val end: Long) {
+    fun contains(time: Long): Boolean = time in start..end
+}
+
 /** A reaction after clustering: everything that belongs to one flare. */
 data class Reaction(
     val start: Long,
@@ -48,6 +53,17 @@ object Reactions {
     const val EPISODE_LEAD_MS = 1 * HOUR
     const val EPISODE_TAIL_MS = 2 * HOUR
     const val OPEN_EPISODE_MS = 6 * HOUR
+    private const val MINUTE = 60_000L
+
+    /**
+     * When something was going on, for questions like "was this value taken during a reaction?"
+     * (lab baselines, resting vitals, stand test conditions). Unlike [cluster] it keeps every
+     * stretch separately and uses the episode end and symptom duration, not the clustering gaps.
+     * Events without a duration last [undatedEventMs].
+     */
+    fun windows(events: List<ReactionEvent>, episodes: List<EpisodeSpan>, undatedEventMs: Long = 0): List<ReactionWindow> =
+        episodes.map { ReactionWindow(it.start, it.end ?: (it.start + OPEN_EPISODE_MS)) } +
+            events.map { ReactionWindow(it.time, it.time + (it.durationMin?.let { minutes -> minutes * MINUTE } ?: undatedEventMs)) }
 
     fun cluster(events: List<ReactionEvent>, episodes: List<EpisodeSpan>): List<Reaction> {
         val reactions = mutableListOf<Reaction>()

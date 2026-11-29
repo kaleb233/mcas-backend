@@ -256,12 +256,34 @@ object Tables {
         fks = listOf(Fk("labTestId", "lab_tests"), Fk("episodeId", "episodes"), Fk("attachmentId", "attachments")),
     )
 
+    val vitalEntries = TableSpec(
+        name = "vital_entries",
+        cols = listOf(
+            id(), text("date", inApp = false), int("timestamp", inApp = false), text("position", default = "SITTING", inApp = false),
+            int("heartRate", nullable = true, inApp = false), int("systolic", nullable = true, inApp = false),
+            int("diastolic", nullable = true, inApp = false), int("spo2", nullable = true, inApp = false),
+            text("comment", nullable = true, inApp = false), created(), updated(),
+        ),
+    )
+
+    /** Readings live in one JSON document so a test is saved and edited as a whole and never mixes into resting values. */
+    val standTests = TableSpec(
+        name = "stand_tests",
+        cols = listOf(
+            id(), text("date", inApp = false), int("startTime", inApp = false), text("protocol", default = "NASA_LEAN", inApp = false),
+            text("mode", default = "MANUAL", inApp = false), text("status", default = "COMPLETED", inApp = false),
+            int("abortedAtMinute", nullable = true, inApp = false), text("abortReason", nullable = true, inApp = false),
+            json("readings"), text("comment", nullable = true, inApp = false), created(), updated(),
+        ),
+    )
+
     /** All synced tables in foreign-key-safe order (parents first). */
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
         episodes, symptomEntries, medicationSchedules, foodChallenges,
         labTests, attachments, labResults,
+        vitalEntries, standTests,
     )
 
     /** Tables that exist in the app's schema v1 – the only ones phone backups can import or replace. */

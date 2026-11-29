@@ -3,7 +3,7 @@ import { IconSparkles } from '@tabler/icons-react';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
-export type SoonFeature = 'overview' | 'reactions' | 'analysis' | 'challenges' | 'reports' | 'vitals';
+export type SoonFeature = 'overview' | 'reactions' | 'analysis' | 'challenges' | 'reports';
 
 const PHASE: Record<SoonFeature, string> = {
   overview: '2',
@@ -11,7 +11,6 @@ const PHASE: Record<SoonFeature, string> = {
   analysis: '2',
   challenges: '4',
   reports: '4',
-  vitals: '4',
 };
 
 const TITLE: Record<SoonFeature, string> = {
@@ -20,7 +19,6 @@ const TITLE: Record<SoonFeature, string> = {
   analysis: 'nav.analysis',
   challenges: 'nav.challenges',
   reports: 'nav.reports',
-  vitals: 'nav.vitals',
 };
 
 export function ComingSoonPage() {

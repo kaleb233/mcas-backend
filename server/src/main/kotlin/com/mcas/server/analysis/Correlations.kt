@@ -63,6 +63,9 @@ object Correlations {
             DailySeries("nightWakes", Array(days) { if (observed(it)) data.nightWakes[it].toDouble() else null }, outcome = false),
             DailySeries("bedtime", Array(days) { data.bedtimeMinutes(it) }, outcome = false),
             DailySeries("weight", Array(days) { data.logs[it]?.weightMorning }, outcome = false),
+            // An outcome, so "fluid on the day before → resting pulse" is tested as well.
+            DailySeries("restingHr", data.restingHr.copyOf(), outcome = true),
+            DailySeries("systolic", data.restingSystolic.copyOf(), outcome = false),
             DailySeries("urineSg", Array(days) { data.logs[it]?.urineSg }, outcome = false),
             DailySeries("urineVolume", Array(days) { data.logs[it]?.urineVolume?.toDouble() }, outcome = false),
             DailySeries(
@@ -80,7 +83,8 @@ object Correlations {
         } else {
             emptyList()
         }
-        return list.filter { series -> series.values.count { it != null } >= MIN_PAIRS }
+        // Counted after removing the trend: sparse series lose values there and would only add empty rows.
+        return list.filter { series -> Stats.detrend(series.values).count { it != null } >= MIN_PAIRS }
     }
 
     fun compute(series: List<DailySeries>): List<CorrelationResult> {

@@ -61,6 +61,14 @@ import type {
   TagInput,
   TimelineDto,
   UserDto,
+  StandTestDto,
+  StandTestEvaluationDto,
+  StandTestInput,
+  StandTestItemDto,
+  StandTestPrecheckDto,
+  VitalDto,
+  VitalInput,
+  VitalsReportDto,
 } from './types.gen';
 
 export const keys = {
@@ -88,6 +96,10 @@ export const keys = {
   labResults: (query: string) => ['labs', 'results', query] as const,
   attachments: (query: string) => ['attachments', query] as const,
   fileStats: ['files', 'stats'] as const,
+  vitalsReport: (from: string, to: string) => ['vitals', 'report', from, to] as const,
+  standTests: ['vitals', 'standTests'] as const,
+  standTest: (id: string) => ['vitals', 'standTests', 'evaluation', id] as const,
+  standTestPrecheck: ['vitals', 'standTests', 'precheck'] as const,
 };
 
 /** Parameters shared by all analyses; undefined values use the server defaults. */
@@ -218,10 +230,12 @@ function useInvalidateData() {
     void client.invalidateQueries({ queryKey: ['analysis'] });
     void client.invalidateQueries({ queryKey: keys.overview });
     void client.invalidateQueries({ queryKey: keys.challenges });
+    // Reactions decide which measurements are resting values; meals, drinks and intakes are stand test conditions.
+    void client.invalidateQueries({ queryKey: ['vitals'] });
   };
 }
 
-export type EntryKind = 'drink' | 'meal' | 'medication' | 'tag' | 'night' | 'symptom' | 'episode';
+export type EntryKind = 'drink' | 'meal' | 'medication' | 'tag' | 'night' | 'symptom' | 'episode' | 'vital';
 
 const entryPaths: Record<EntryKind, string> = {
   drink: '/drinks',
@@ -231,6 +245,7 @@ const entryPaths: Record<EntryKind, string> = {
   night: '/night-entries',
   symptom: '/symptom-entries',
   episode: '/episodes',
+  vital: '/vitals',
 };
 
 type EntryInputs = {
@@ -241,6 +256,7 @@ type EntryInputs = {
   night: NightEntryInput;
   symptom: SymptomEntryInput;
   episode: EpisodeInput;
+  vital: VitalInput;
 };
 
 type EntryDtos = {
@@ -251,6 +267,7 @@ type EntryDtos = {
   night: NightEntryDto;
   symptom: SymptomEntryDto;
   episode: EpisodeDto;
+  vital: VitalDto;
 };
 
 export function useSaveEntry<K extends EntryKind>(kind: K) {
@@ -560,4 +577,60 @@ export function useFileStats() {
 export function useCleanupFiles() {
   const invalidate = useInvalidateFiles();
   return useMutation({ mutationFn: () => api.post<FileCleanupDto>('/files/cleanup'), onSettled: invalidate });
+}
+
+// ---- Vital signs and stand tests -------------------------------------------------------------
+
+export function useVitalsReport(from: string, to: string) {
+  return useQuery({
+    queryKey: keys.vitalsReport(from, to),
+    queryFn: () => api.get<VitalsReportDto>(`/vitals/report?from=${from}&to=${to}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useStandTests() {
+  return useQuery({ queryKey: keys.standTests, queryFn: () => api.get<StandTestItemDto[]>('/stand-tests') });
+}
+
+export function useStandTestEvaluation(id: string) {
+  return useQuery({
+    queryKey: keys.standTest(id),
+    queryFn: () => api.get<StandTestEvaluationDto>(`/stand-tests/${encodeURIComponent(id)}/evaluation`),
+  });
+}
+
+export function useStandTestPrecheck(enabled = true) {
+  return useQuery({
+    queryKey: keys.standTestPrecheck,
+    queryFn: () => api.get<StandTestPrecheckDto>('/stand-tests/precheck'),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** Stand tests show up on the vitals page and in the journal. */
+function useInvalidateStandTests() {
+  const client = useQueryClient();
+  return () => {
+    void client.invalidateQueries({ queryKey: keys.standTests });
+    void client.invalidateQueries({ queryKey: ['day'] });
+  };
+}
+
+export function useSaveStandTest() {
+  const invalidate = useInvalidateStandTests();
+  return useMutation({
+    mutationFn: ({ id, input }: { id?: string; input: StandTestInput }) =>
+      id ? api.put<StandTestDto>(`/stand-tests/${id}`, input) : api.post<StandTestDto>('/stand-tests', input),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteStandTest() {
+  const invalidate = useInvalidateStandTests();
+  return useMutation({
+    mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/stand-tests/${id}?baseRev=${rev}`),
+    onSettled: invalidate,
+  });
 }

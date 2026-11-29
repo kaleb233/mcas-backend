@@ -81,6 +81,11 @@ class AnalysisData(
     val firstSymptomEntryDay: Int?,
     /** Recorded therapy phases (all of them, not only those overlapping the range). */
     val schedules: List<ScheduleObs>,
+    /** Position the resting values below come from: the one with the most measurement days. */
+    val vitalsPosition: String? = null,
+    /** Resting pulse and systolic blood pressure per day (medians outside reactions); never part of [observed]. */
+    val restingHr: Array<Double?> = arrayOfNulls(dayStart.size - 1),
+    val restingSystolic: Array<Double?> = arrayOfNulls(dayStart.size - 1),
 ) {
     val days: Int get() = dayStart.size - 1
 
@@ -135,6 +140,7 @@ class AnalysisData(
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
         events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules,
+        vitalsPosition, restingHr, restingSystolic,
     )
 
     companion object {
@@ -283,6 +289,16 @@ class AnalysisData(
                 else DayService.burden(inputs.symptomsByDate[from.plusDays(day.toLong()).toString()].orEmpty())
             }
 
+            val vitalDays = RestingVitals.daily(RestingVitals.load(conn, fromS, toS), RestingVitals.reactionWindows(inputs.events, inputs.episodes))
+            val vitalsPosition = RestingVitals.primaryPosition(vitalDays.values)
+            val restingHr = arrayOfNulls<Double>(days)
+            val restingSystolic = arrayOfNulls<Double>(days)
+            for ((date, positions) in vitalDays) {
+                val resting = positions.firstOrNull { it.position == vitalsPosition } ?: continue
+                restingHr[dayIndex(date)] = resting.heartRate
+                restingSystolic[dayIndex(date)] = resting.systolic
+            }
+
             return AnalysisData(
                 zone = zone,
                 from = from,
@@ -305,6 +321,9 @@ class AnalysisData(
                 burden = burden,
                 firstSymptomEntryDay = firstSymptomEntry,
                 schedules = schedules,
+                vitalsPosition = vitalsPosition,
+                restingHr = restingHr,
+                restingSystolic = restingSystolic,
             )
         }
     }

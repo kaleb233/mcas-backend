@@ -37,7 +37,11 @@ export function CorrelationsTab({ query }: { query: AnalysisQuery }) {
     );
   }
 
-  const name = (key: string) => t(`analysis.correlations.series.${key}`, { defaultValue: key });
+  const name = (key: string) => {
+    const label = t(`analysis.correlations.series.${key}`, { defaultValue: key });
+    // Resting values come from one body position; say which.
+    return (key === 'restingHr' || key === 'systolic') && data.vitalsPosition ? `${label} (${t(`vitals.positionsInline.${data.vitalsPosition}`)})` : label;
+  };
   const series = data.series;
   const lag0 = data.pairs.filter((pair) => pair.lag === 0);
   const byPair = new Map<string, CorrelationDto>();

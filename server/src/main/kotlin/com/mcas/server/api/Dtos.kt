@@ -463,6 +463,8 @@ data class DayDetailDto(
     val episodes: List<EpisodeDto>,
     val labResults: List<LabResultDto>,
     val attachments: List<AttachmentDto>,
+    val vitals: List<VitalDto>,
+    val standTests: List<StandTestItemDto>,
 )
 
 @Serializable
@@ -489,6 +491,8 @@ data class DaySummaryDto(
     /** Separate reactions that day after clustering (see analysis/Reactions.kt). */
     val reactionCount: Int,
     val maxEpisodeGrade: Int?,
+    /** Resting values per body position (medians outside reactions); only positions measured that day. */
+    val vitals: List<DayVitalsDto>,
 )
 
 @Serializable
@@ -513,6 +517,7 @@ data class TimelineDto(
     val dailyLogs: List<DailyLogDto>,
     /** Night entries whose wake time was shifted by +24 h (legacy app bug, see DayService). */
     val shiftedNightIds: List<String>,
+    val vitals: List<VitalDto>,
 )
 
 // ---- History, info, auth -----------------------------------------------------------------

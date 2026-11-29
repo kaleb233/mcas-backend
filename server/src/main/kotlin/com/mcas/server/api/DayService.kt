@@ -5,6 +5,8 @@ import com.mcas.server.analysis.NightNormalization
 import com.mcas.server.analysis.ReactionEvent
 import com.mcas.server.analysis.ReactionSource
 import com.mcas.server.analysis.Reactions
+import com.mcas.server.analysis.RestingVitals
+import com.mcas.server.analysis.StandTestEvaluator
 import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
@@ -43,6 +45,9 @@ class DayService(private val db: Database, private val store: RowStore, private 
             labResults = store.list(conn, Tables.labResults, where(), listOf(date), "COALESCE(timestamp, 0), rowid").map { it.toLabResultDto() },
             attachments = store.list(conn, Tables.attachments, where(), listOf(date), "COALESCE(timestamp, 0), rowid")
                 .map { it.toAttachmentDto(available = files.exists(it.data["sha256"] as String)) },
+            vitals = store.list(conn, Tables.vitalEntries, where(), listOf(date), "timestamp, rowid").map { it.toVitalDto() },
+            standTests = store.list(conn, Tables.standTests, where(), listOf(date), "startTime, rowid")
+                .map { StandTestEvaluator.item(it.toStandTestDto()) },
         )
     }
 
@@ -106,11 +111,12 @@ class DayService(private val db: Database, private val store: RowStore, private 
             val inputs = reactionInputs(conn, from, to)
             val reactionsByDate = Reactions.cluster(inputs.events, inputs.episodes).groupingBy { it.date }.eachCount()
             val maxGrade = inputs.episodes.groupBy { it.date }.mapValues { (_, list) -> list.maxOf { it.grade } }
+            val vitals = RestingVitals.daily(RestingVitals.load(conn, from, to), RestingVitals.reactionWindows(inputs.events, inputs.episodes))
 
             val dates = sortedSetOf<String>().apply {
                 addAll(logs.keys); addAll(fluidDay.keys); addAll(fluidNight.keys); addAll(mealCount.keys)
                 addAll(meds.keys); addAll(tags.keys); addAll(nightWakes.keys); addAll(inputs.symptomsByDate.keys)
-                addAll(inputs.episodes.map { it.date })
+                addAll(inputs.episodes.map { it.date }); addAll(vitals.keys)
             }
             dates.filter { it in from..to }.map { date ->
                 val timedReactions = reactionsByDate[date] ?: 0
@@ -128,6 +134,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
                     symptomBurden = burden(inputs.symptomsByDate[date].orEmpty()),
                     reactionCount = reactionCount,
                     maxEpisodeGrade = maxGrade[date],
+                    vitals = vitals[date].orEmpty(),
                 )
             }
         }
@@ -209,6 +216,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 dailyLogs = store.list(conn, Tables.dailyLogs, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromDate, toDate))
                     .map { it.toDailyLogDto() },
                 shiftedNightIds = nights.map { it.id }.filter { it in shifted },
+                vitals = store.list(conn, Tables.vitalEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp").map { it.toVitalDto() },
             )
         }
     }

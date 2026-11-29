@@ -66,17 +66,19 @@ class AnalysisService(
 
     private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate()
 
-    /** Data version for the cache. Challenges, lab values and files are no analysis input, so their edits do not count. */
-    internal fun version(conn: Connection): String {
-        val rev = conn.query(
-            "SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl NOT IN ('food_challenges', 'lab_tests', 'lab_results', 'attachments')",
-        ) { it.getLong(1) }.first()
+    /**
+     * Data version for the cache. Challenges, lab values, files and stand tests are no analysis input, so
+     * their edits do not count; vital signs only count for the correlations ([withVitals]).
+     */
+    internal fun version(conn: Connection, withVitals: Boolean = false): String {
+        val ignored = (if (withVitals) IGNORED_TABLES - "vital_entries" else IGNORED_TABLES).joinToString { "'$it'" }
+        val rev = conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl NOT IN ($ignored)") { it.getLong(1) }.first()
         return "$rev:${SettingsStore.get(conn, SettingsStore.SERVER_EPOCH)}"
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T : Any> cached(key: Any, compute: () -> T): T {
-        val fullKey = listOf(key, db.read(::version))
+    private fun <T : Any> cached(key: Any, withVitals: Boolean = false, compute: () -> T): T {
+        val fullKey = listOf(key, db.read { version(it, withVitals) })
         val now = clock()
         synchronized(cache) {
             cache[fullKey]?.takeIf { now - it.at < CACHE_MS }?.let { return it.value as T }
@@ -222,8 +224,9 @@ class AnalysisService(
         )
     }
 
-    fun correlations(params: AnalysisParams): CorrelationReportDto = cached("correlations" to params.copy(window = Window.H0_8)) {
-        val series = Correlations.series(load(params), params.sources, params.minSeverity)
+    fun correlations(params: AnalysisParams): CorrelationReportDto = cached("correlations" to params.copy(window = Window.H0_8), withVitals = true) {
+        val data = load(params)
+        val series = Correlations.series(data, params.sources, params.minSeverity)
         val pairs = Correlations.compute(series)
         CorrelationReportDto(
             from = params.from.toString(),
@@ -231,6 +234,7 @@ class AnalysisService(
             series = series.map { it.key },
             outcomes = series.filter { it.outcome }.map { it.key },
             pairs = pairs.map { CorrelationDto(it.x, it.y, it.lag, it.n, it.nEff, it.rho, it.low, it.high, it.robust) },
+            vitalsPosition = data.vitalsPosition.takeIf { series.any { it.key == "restingHr" || it.key == "systolic" } },
         )
     }
 
@@ -465,6 +469,9 @@ class AnalysisService(
             if (bounds.isEmpty()) return null
             return LocalDate.parse(bounds.minOf { it.first }) to LocalDate.parse(bounds.maxOf { it.second })
         }
+
+        /** Not analysed at all; vital_entries only by the correlations. */
+        private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "vital_entries")
 
         const val DEFAULT_DAYS = 730
         const val MAX_DAYS = 3660L

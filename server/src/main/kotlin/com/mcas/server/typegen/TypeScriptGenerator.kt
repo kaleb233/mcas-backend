@@ -49,6 +49,14 @@ import com.mcas.server.api.SymptomEntryInput
 import com.mcas.server.api.EpisodeInput
 import com.mcas.server.api.EpisodeSummaryDto
 import com.mcas.server.api.TimelineDto
+import com.mcas.server.api.StandTestDto
+import com.mcas.server.api.StandTestEvaluationDto
+import com.mcas.server.api.StandTestInput
+import com.mcas.server.api.StandTestItemDto
+import com.mcas.server.api.StandTestPrecheckDto
+import com.mcas.server.api.VitalDto
+import com.mcas.server.api.VitalInput
+import com.mcas.server.api.VitalsReportDto
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
@@ -72,6 +80,8 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     ChallengeEvaluationDto.serializer(), ChallengePrecheckDto.serializer(),
     LabTestInput.serializer(), LabResultDto.serializer(), LabResultInput.serializer(), LabResultBatchInput.serializer(),
     LabReportDto.serializer(), AttachmentInput.serializer(), FileStatsDto.serializer(), FileCleanupDto.serializer(),
+    VitalDto.serializer(), VitalInput.serializer(), VitalsReportDto.serializer(), StandTestDto.serializer(), StandTestInput.serializer(),
+    StandTestItemDto.serializer(), StandTestEvaluationDto.serializer(), StandTestPrecheckDto.serializer(),
 )
 
 /** Emits TypeScript interfaces that match the JSON produced by kotlinx.serialization. */

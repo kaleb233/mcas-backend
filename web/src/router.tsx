@@ -12,9 +12,10 @@ import { JournalPage } from './features/journal/JournalPage';
 import { SettingsPage, type SettingsTab } from './features/settings/SettingsPage';
 import { TablePage } from './features/table/TablePage';
 
-const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode'];
+const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode', 'vital'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['reports', 'vitals'];
+const SOON: SoonFeature[] = ['reports'];
+const VITALS_TABS: VitalsTab[] = ['measurements', 'stand-tests'];
 const LAB_TABS: LabsTab[] = ['results', 'files'];
 const MEDICATION_TABS: MedicationsTab[] = ['phases', 'catalog'];
 const ANALYSIS_TABS: AnalysisTab[] = ['triggers', 'days', 'correlations'];
@@ -117,6 +118,50 @@ const labsRoute = createRoute({
   }),
   component: lazyRouteComponent(() => import('./features/labs/LabsPage'), 'LabsPage'),
 });
+export type VitalsTab = 'measurements' | 'stand-tests';
+
+export interface VitalsSearch {
+  tab?: VitalsTab;
+}
+
+const vitalsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/vitals',
+  validateSearch: (search: Record<string, unknown>): VitalsSearch => ({
+    tab: VITALS_TABS.includes(search.tab as VitalsTab) ? (search.tab as VitalsTab) : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/vitals/VitalsPage'), 'VitalsPage'),
+});
+
+export interface StandTestNewSearch {
+  mode?: 'guided' | 'manual';
+  /** Fill the manual form from the unsaved guided test in this browser. */
+  fromDraft?: boolean;
+}
+
+const standTestNewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/vitals/stand-tests/new',
+  validateSearch: (search: Record<string, unknown>): StandTestNewSearch => ({
+    mode: search.mode === 'guided' || search.mode === 'manual' ? search.mode : undefined,
+    fromDraft: search.fromDraft === true || search.fromDraft === 'true' ? true : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/vitals/StandTestNewPage'), 'StandTestNewPage'),
+});
+
+export interface StandTestSearch {
+  edit?: boolean;
+}
+
+const standTestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/vitals/stand-tests/$testId',
+  validateSearch: (search: Record<string, unknown>): StandTestSearch => ({
+    edit: search.edit === true || search.edit === 'true' ? true : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/vitals/StandTestDetailPage'), 'StandTestDetailPage'),
+});
+
 const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/overview', component: OverviewPage });
 
 export type AnalysisTab = 'triggers' | 'days' | 'correlations';
@@ -174,6 +219,9 @@ const routeTree = rootRoute.addChildren([
     challengesRoute,
     challengeRoute,
     labsRoute,
+    vitalsRoute,
+    standTestNewRoute,
+    standTestRoute,
     settingsRoute,
     soonRoute,
   ]),

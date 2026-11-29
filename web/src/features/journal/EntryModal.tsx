@@ -26,12 +26,14 @@ import type {
   MedicationEntryDto,
   NightEntryDto,
   SymptomEntryDto,
+  VitalDto,
 } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
 import { formatDateShort, nightTimestamp, shiftDate, timeOf, timestampAt } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { defaultTime, FormActions, useSubmit } from './formParts';
 import { EpisodeForm, SymptomForm } from './SymptomForms';
+import { VitalForm } from './VitalForm';
 
 export type EditTarget =
   | { kind: 'drink'; entry?: DrinkDto }
@@ -40,7 +42,8 @@ export type EditTarget =
   | { kind: 'tag'; entry?: DayTagDto }
   | { kind: 'night'; entry?: NightEntryDto }
   | { kind: 'symptom'; entry?: SymptomEntryDto }
-  | { kind: 'episode'; entry?: EpisodeDto };
+  | { kind: 'episode'; entry?: EpisodeDto }
+  | { kind: 'vital'; entry?: VitalDto };
 
 export interface FormProps<E> {
   date: string;
@@ -57,6 +60,7 @@ const TITLE_KEYS: Record<EntryKind, string> = {
   night: 'journal.night',
   symptom: 'journal.symptom',
   episode: 'journal.episode',
+  vital: 'journal.vital',
 };
 
 export function EntryModal({ date, target: requested, onClose }: { date: string; target: EditTarget | null; onClose: () => void }) {
@@ -91,6 +95,7 @@ export function EntryModal({ date, target: requested, onClose }: { date: string;
           {target.kind === 'night' && <NightForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
           {target.kind === 'symptom' && <SymptomForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
           {target.kind === 'episode' && <EpisodeForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+          {target.kind === 'vital' && <VitalForm date={date} entry={target.entry} onDone={onClose} />}
         </div>
       )}
     </Modal>

@@ -127,10 +127,7 @@ object LabReport {
 
     // ---- Tryptase rule -----------------------------------------------------------------------
 
-    /** Start and end of a symptomatic stretch: an episode (open = 6 h) or a symptom/live tag (+ its duration). */
-    data class Window(val start: Long, val end: Long)
-
-    data class ReactionWindows(val windows: List<Window>, val untimedSymptomDates: Set<String>)
+    data class ReactionWindows(val windows: List<ReactionWindow>, val untimedSymptomDates: Set<String>)
 
     data class EpisodeStart(val start: Long)
 
@@ -254,7 +251,7 @@ object LabReport {
             val near = untimedNear || windows.windows.any { it.start < dayEnd && it.end + 24 * HOUR > dayStart }
             return near to null
         }
-        if (windows.windows.any { time in it.start..it.end }) return true to 0.0
+        if (windows.windows.any { it.contains(time) }) return true to 0.0
         val since = windows.windows.filter { it.end < time && time - it.end < 24 * HOUR }.minOfOrNull { time - it.end }
         if (since != null) return true to ((since.toDouble() / HOUR) * 10).roundToInt() / 10.0
         return untimedNear to null
@@ -272,8 +269,6 @@ object LabReport {
     private fun reactionWindows(conn: Connection, date: String): ReactionWindows {
         val day = LocalDate.parse(date)
         val inputs = DayService.reactionInputs(conn, day.minusDays(3).toString(), day.toString(), minSeverity = 2)
-        val windows = inputs.episodes.map { Window(it.start, it.end ?: (it.start + Reactions.OPEN_EPISODE_MS)) } +
-            inputs.events.map { Window(it.time, it.time + (it.durationMin ?: 0) * MINUTE) }
-        return ReactionWindows(windows, inputs.untimedSymptomDates)
+        return ReactionWindows(Reactions.windows(inputs.events, inputs.episodes), inputs.untimedSymptomDates)
     }
 }

@@ -240,6 +240,21 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth) {
         crud(s.entries, "/lab-results", Tables.labResults, s.labs::createResult, s.labs::updateResult)
         get("/labs/report") { call.respond(withContext(Dispatchers.IO) { s.labs.report() }) }
 
+        crud(s.entries, "/vitals", Tables.vitalEntries, s.vitals::create, s.vitals::update)
+        get("/vitals/report") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.vitals.report(q["from"], q["to"]) })
+        }
+        get("/stand-tests") {
+            val q = call.request.queryParameters
+            call.respond(withContext(Dispatchers.IO) { s.standTests.list(q["from"], q["to"]) })
+        }
+        get("/stand-tests/precheck") { call.respond(withContext(Dispatchers.IO) { s.standTests.precheck() }) }
+        crud(s.entries, "/stand-tests", Tables.standTests, s.standTests::create, s.standTests::update)
+        get("/stand-tests/{id}/evaluation") {
+            call.respond(withContext(Dispatchers.IO) { s.standTests.evaluation(call.parameters["id"]!!) })
+        }
+
         get("/attachments") {
             val q = call.request.queryParameters
             call.respond(withContext(Dispatchers.IO) { s.attachments.list(q["episodeId"], q["challengeId"], q["date"]) })

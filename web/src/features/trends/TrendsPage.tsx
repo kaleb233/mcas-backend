@@ -1,5 +1,5 @@
 import { Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Title, useComputedColorScheme } from '@mantine/core';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog, useChallenges, useDays, useSchedules } from '../../api/hooks';
 import { EChart, type ChartOption } from '../../components/EChart';
@@ -9,6 +9,7 @@ import { plannedEnd } from '../../lib/challenges';
 import { energyColor } from '../../lib/colors';
 import { dateRange, formatDateShort, shiftDate, today } from '../../lib/dates';
 import { average, movingAverage, round } from '../../lib/stats';
+import { POSITIONS, primaryPosition, restingOf, type Position } from '../../lib/vitals';
 
 type Range = '30' | '90' | '180' | '365';
 
@@ -23,7 +24,9 @@ export function TrendsPage() {
   const schedules = useSchedules();
   const challenges = useChallenges();
   const [showBands, setShowBands] = useState(true);
+  const [chosenPosition, setChosenPosition] = useState<Position | null>(null);
   const locale = currentLocale();
+  const vitalsPosition: Position = chosenPosition ?? primaryPosition(days.data ?? []) ?? 'SITTING';
 
   // Phase changes as lines and challenges as bands: long parallel phases as bands would cover everything.
   const marks = useMemo<Marks>(() => {
@@ -81,8 +84,12 @@ export function TrendsPage() {
       burden: dates.map((date) => byDate.get(date)?.symptomBurden ?? 0),
       reactions: dates.map((date) => byDate.get(date)?.reactionCount ?? 0),
       wakes: pick((d) => d.nightWakeCount || null),
+      pulse: pick((d) => restingOf(d, vitalsPosition)?.heartRate ?? null),
+      systolic: pick((d) => restingOf(d, vitalsPosition)?.systolic ?? null),
+      diastolic: pick((d) => restingOf(d, vitalsPosition)?.diastolic ?? null),
+      hasVitals: (days.data ?? []).some((d) => d.vitals.some((v) => v.count > 0)),
     };
-  }, [days.data, catalog.data, from, to, locale]);
+  }, [days.data, catalog.data, from, to, locale, vitalsPosition]);
 
   const base = (extra: Partial<ChartOption> = {}): ChartOption => ({
     grid: { left: 44, right: 16, top: 30, bottom: 30 },
@@ -153,6 +160,32 @@ export function TrendsPage() {
     series: [{ name: t('trends.nightWakes'), type: 'bar', data: series.wakes, itemStyle: { color: dark ? '#aacbe3' : '#426278' }, barMaxWidth: 10 }],
   });
 
+  const pulseOption = base({
+    yAxis: { type: 'value', scale: true, name: '/min', nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: t('vitals.restingPulse'), type: 'line', data: series.pulse, connectNulls: true, symbolSize: 5, itemStyle: { color: '#d6336c' }, lineStyle: { color: '#d6336c' } },
+      { name: t('trends.movingAverage'), type: 'line', data: movingAverage(series.pulse).map((v) => round(v, 1)), smooth: true, symbol: 'none', lineStyle: { width: 2.5, color: avgColor }, itemStyle: { color: avgColor }, connectNulls: true },
+    ],
+  });
+
+  // Systolic and diastolic share the unit, so one axis.
+  const bpOption = base({
+    yAxis: { type: 'value', scale: true, name: 'mmHg', nameTextStyle: { fontSize: 10 } },
+    series: [
+      { name: t('vitals.systolic'), type: 'line', data: series.systolic, connectNulls: true, symbolSize: 5, itemStyle: { color: '#1c7ed6' } },
+      { name: t('vitals.diastolic'), type: 'line', data: series.diastolic, connectNulls: true, symbolSize: 5, itemStyle: { color: '#15aabf' } },
+    ],
+  });
+
+  const positionSwitch = (
+    <SegmentedControl
+      size="xs"
+      value={vitalsPosition}
+      onChange={(value) => setChosenPosition(value as Position)}
+      data={POSITIONS.map((value) => ({ value, label: t(`vitals.positions.${value}`) }))}
+    />
+  );
+
   const weights = series.weightMorning.filter((v): v is number => v !== null);
   const kpis = [
     { label: t('trends.avgEnergy'), value: round(average(series.energy), 1)?.toLocaleString(locale) ?? '–' },
@@ -207,6 +240,12 @@ export function TrendsPage() {
           <ChartCard title={t('trends.weight')} option={weightOption} marks={showBands ? marks : null} />
           <ChartCard title={`${t('trends.urine')} · ${t('trends.sg')}`} option={urineSgOption} marks={showBands ? marks : null} />
           <ChartCard title={`${t('trends.urine')} · ${t('trends.volume')}`} option={urineVolumeOption} marks={showBands ? marks : null} />
+          {series.hasVitals && (
+            <>
+              <ChartCard title={t('vitals.restingPulse')} option={pulseOption} marks={showBands ? marks : null} right={positionSwitch} />
+              <ChartCard title={t('trends.bloodPressure')} option={bpOption} marks={showBands ? marks : null} right={positionSwitch} />
+            </>
+          )}
         </SimpleGrid>
       </Stack>
     </>
@@ -241,12 +280,13 @@ function withMarks(option: ChartOption, marks: Marks): ChartOption {
   return { ...option, series: [first, ...series.slice(1)] };
 }
 
-function ChartCard({ title, option, marks }: { title: string; option: ChartOption; marks: Marks | null }) {
+function ChartCard({ title, option, marks, right }: { title: string; option: ChartOption; marks: Marks | null; right?: ReactNode }) {
   const shown = useMemo(() => (marks && (marks.lines.length > 0 || marks.areas.length > 0) ? withMarks(option, marks) : option), [option, marks]);
   return (
     <Paper className="mcas-card" p="md">
       <Group justify="space-between" mb="xs">
         <Title order={5}>{title}</Title>
+        {right}
       </Group>
       <EChart option={shown} height={240} />
     </Paper>

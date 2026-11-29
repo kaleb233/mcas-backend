@@ -30,6 +30,7 @@ import { currentLocale } from '../../i18n';
 import { formatSg, SG_STEPS, TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { dateRange, formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { formatValue, primaryPosition, restingOf } from '../../lib/vitals';
 
 type Range = '30' | '90' | '365' | 'all';
 
@@ -67,7 +68,9 @@ export function TablePage() {
       .map((date) => ({ date, summary: byDate.get(date) }));
   }, [days.data, from, range, todayIso]);
 
-  const columns = useColumns(catalog.data);
+  // Resting-value columns only when the range has any: most days stay without measurements.
+  const vitalsPosition = primaryPosition(days.data ?? []);
+  const columns = useColumns(catalog.data, vitalsPosition);
   const table = useReactTable({
     data: rows,
     columns,
@@ -213,7 +216,7 @@ export function TablePage() {
   );
 }
 
-function useColumns(catalog?: CatalogDto): ColumnDef<Row>[] {
+function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | null): ColumnDef<Row>[] {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const locale = currentLocale();
@@ -222,6 +225,28 @@ function useColumns(catalog?: CatalogDto): ColumnDef<Row>[] {
     const meds = new Map(catalog?.medications.map((m) => [m.id, m]) ?? []);
     const tags = new Map(catalog?.tags.map((tag) => [tag.id, tag]) ?? []);
     const log = (row: Row) => row.summary?.dailyLog ?? null;
+    const vitalColumns = (position: string): ColumnDef<Row>[] => [
+      {
+        id: 'pulse',
+        header: `${t('table.pulse')} (${t(`vitals.positionsInline.${position}`)})`,
+        size: 110,
+        cell: ({ row }) => {
+          const resting = restingOf(row.original.summary, position);
+          return resting?.heartRate != null ? formatValue(resting.heartRate, locale) : '';
+        },
+      },
+      {
+        id: 'bloodPressure',
+        header: `${t('table.bloodPressure')} (${t(`vitals.positionsInline.${position}`)})`,
+        size: 120,
+        cell: ({ row }) => {
+          const resting = restingOf(row.original.summary, position);
+          return resting?.systolic != null && resting.diastolic != null
+            ? `${formatValue(resting.systolic, locale)}/${formatValue(resting.diastolic, locale)}`
+            : '';
+        },
+      },
+    ];
     const editable = (field: EditableField, header: string, size = 110): ColumnDef<Row> => ({
       id: field,
       header,
@@ -257,6 +282,7 @@ function useColumns(catalog?: CatalogDto): ColumnDef<Row>[] {
         size: 90,
         cell: ({ row }) => timeOf(log(row.original)?.sleepStartTime),
       },
+      ...(vitalsPosition ? vitalColumns(vitalsPosition) : []),
       { id: 'fluidDay', header: t('table.fluidDay'), size: 90, cell: ({ row }) => row.original.summary?.fluidDayMl || '' },
       { id: 'fluidNight', header: t('table.fluidNight'), size: 90, cell: ({ row }) => row.original.summary?.fluidNightMl || '' },
       {
@@ -333,7 +359,7 @@ function useColumns(catalog?: CatalogDto): ColumnDef<Row>[] {
       },
       editable('comment', t('common.comment'), 280),
     ];
-  }, [catalog, locale, navigate, t]);
+  }, [catalog, locale, navigate, t, vitalsPosition]);
 }
 
 function EditableCell({ date, field, log }: { date: string; field: EditableField; log: DailyLogDto | null }) {

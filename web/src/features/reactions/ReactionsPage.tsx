@@ -12,7 +12,7 @@ import {
   Tooltip,
   UnstyledButton,
 } from '@mantine/core';
-import { IconAlertTriangle, IconCup, IconEdit, IconPill, IconPlus, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCup, IconEdit, IconHeartbeat, IconPill, IconPlus, IconTag, IconToolsKitchen2, IconZzz } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog, useEpisodes, useSaveEntry, useTimeline } from '../../api/hooks';
@@ -23,6 +23,7 @@ import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { ORGAN_COLORS, symptomName } from '../../lib/symptoms';
+import { formatVitals } from '../../lib/vitals';
 import { EntryModal, type EditTarget } from '../journal/EntryModal';
 import { GradeBadge, LabChecklist } from '../journal/SymptomForms';
 import { ReactionLabsCard } from '../labs/LinkedCards';
@@ -370,6 +371,13 @@ function History({
           )}
         </Text>
       ),
+    })),
+    ...timeline.vitals.map((vital) => ({
+      key: `v-${vital.id}`,
+      time: vital.timestamp,
+      icon: <IconHeartbeat size={16} />,
+      color: 'pink',
+      content: <Text size="sm">{`${formatVitals(vital, t, currentLocale())} (${t(`vitals.positionsInline.${vital.position}`)})`}</Text>,
     })),
     ...timeline.drinks
       .filter((drink) => drink.comment)
