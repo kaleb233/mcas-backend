@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   AppShell,
-  Badge,
   Burger,
   Center,
   Group,
@@ -50,13 +49,12 @@ import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, isApiError } from '../api/client';
 import { useInfo, useMe, type EntryKind } from '../api/hooks';
-import type { SoonFeature } from './ComingSoon';
+import { clearJob } from '../lib/reports';
 
 interface NavItem {
   label: string;
   icon: ReactNode;
   to: string;
-  soon?: SoonFeature;
 }
 
 export function AppLayout() {
@@ -101,7 +99,7 @@ export function AppLayout() {
         { label: t('nav.trends'), icon: <IconChartLine size={18} />, to: '/trends' },
         { label: t('nav.analysis'), icon: <IconMicroscope size={18} />, to: '/analysis' },
         { label: t('nav.challenges'), icon: <IconFlask2 size={18} />, to: '/challenges' },
-        { label: t('nav.reports'), icon: <IconFileText size={18} />, to: '/soon/reports', soon: 'reports' },
+        { label: t('nav.reports'), icon: <IconFileText size={18} />, to: '/reports' },
       ],
     },
     {
@@ -141,6 +139,8 @@ export function AppLayout() {
 
   const logout = async () => {
     await api.post('/auth/logout');
+    // Questions for the appointment are personal: they must not stay in the browser.
+    clearJob();
     client.clear();
     void navigate({ to: '/login' });
   };
@@ -224,14 +224,7 @@ export function AppLayout() {
                     label={item.label}
                     leftSection={item.icon}
                     active={isActive(item.to)}
-                    style={{ borderRadius: 'var(--mantine-radius-md)', opacity: item.soon ? 0.75 : 1 }}
-                    rightSection={
-                      item.soon ? (
-                        <Badge size="xs" variant="light" color="gray">
-                          {t('nav.soon')}
-                        </Badge>
-                      ) : undefined
-                    }
+                    style={{ borderRadius: 'var(--mantine-radius-md)' }}
                     onClick={(event) => {
                       event.preventDefault();
                       go(item.to);
