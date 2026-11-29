@@ -109,7 +109,7 @@ export function AppLayout() {
       items: [
         { label: t('nav.foods'), icon: <IconApple size={18} />, to: '/foods' },
         { label: t('nav.medications'), icon: <IconPill size={18} />, to: '/medications' },
-        { label: t('nav.labs'), icon: <IconStethoscope size={18} />, to: '/soon/labs', soon: 'labs' },
+        { label: t('nav.labs'), icon: <IconStethoscope size={18} />, to: '/labs' },
         { label: t('nav.vitals'), icon: <IconActivityHeartbeat size={18} />, to: '/soon/vitals', soon: 'vitals' },
       ],
     },

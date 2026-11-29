@@ -14,7 +14,8 @@ import { TablePage } from './features/table/TablePage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'account', 'appearance', 'about'];
-const SOON: SoonFeature[] = ['reports', 'labs', 'vitals'];
+const SOON: SoonFeature[] = ['reports', 'vitals'];
+const LAB_TABS: LabsTab[] = ['results', 'files'];
 const MEDICATION_TABS: MedicationsTab[] = ['phases', 'catalog'];
 const ANALYSIS_TABS: AnalysisTab[] = ['triggers', 'days', 'correlations'];
 
@@ -85,7 +86,37 @@ const challengesRoute = createRoute({
 });
 
 const challengeRoute = createRoute({ getParentRoute: () => appRoute, path: '/challenges/$challengeId', component: ChallengeDetailPage });
-const reactionsRoute = createRoute({ getParentRoute: () => appRoute, path: '/reactions', component: ReactionsPage });
+export interface ReactionsSearch {
+  /** Opens this reaction. */
+  episode?: string;
+}
+
+const reactionsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/reactions',
+  validateSearch: (search: Record<string, unknown>): ReactionsSearch => ({
+    episode: typeof search.episode === 'string' && /^[\w-]+$/.test(search.episode) ? search.episode : undefined,
+  }),
+  component: ReactionsPage,
+});
+
+export type LabsTab = 'results' | 'files';
+
+export interface LabsSearch {
+  tab?: LabsTab;
+  /** Selected lab test. */
+  test?: string;
+}
+
+const labsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/labs',
+  validateSearch: (search: Record<string, unknown>): LabsSearch => ({
+    tab: LAB_TABS.includes(search.tab as LabsTab) ? (search.tab as LabsTab) : undefined,
+    test: typeof search.test === 'string' && /^[\w-]+$/.test(search.test) ? search.test : undefined,
+  }),
+  component: lazyRouteComponent(() => import('./features/labs/LabsPage'), 'LabsPage'),
+});
 const overviewRoute = createRoute({ getParentRoute: () => appRoute, path: '/overview', component: OverviewPage });
 
 export type AnalysisTab = 'triggers' | 'days' | 'correlations';
@@ -142,6 +173,7 @@ const routeTree = rootRoute.addChildren([
     analysisRoute,
     challengesRoute,
     challengeRoute,
+    labsRoute,
     settingsRoute,
     soonRoute,
   ]),

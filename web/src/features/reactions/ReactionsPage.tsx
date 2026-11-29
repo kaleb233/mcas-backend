@@ -25,6 +25,9 @@ import { notifyError } from '../../lib/notify';
 import { ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { EntryModal, type EditTarget } from '../journal/EntryModal';
 import { GradeBadge, LabChecklist } from '../journal/SymptomForms';
+import { ReactionLabsCard } from '../labs/LinkedCards';
+import type { ReactionsSearch } from '../../router';
+import { useSearch } from '@tanstack/react-router';
 
 const HOUR = 60 * 60 * 1000;
 type Range = '90' | '365' | 'all';
@@ -36,7 +39,8 @@ export function ReactionsPage() {
   const from = range === 'all' ? '2000-01-01' : shiftDate(to, -Number(range));
   const episodes = useEpisodes(from, to);
   const catalog = useCatalog();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const search = useSearch({ strict: false }) as ReactionsSearch;
+  const [selectedId, setSelectedId] = useState<string | null>(search.episode ?? null);
   const [editing, setEditing] = useState<{ date: string; target: EditTarget } | null>(null);
 
   const list = episodes.data ?? [];
@@ -205,6 +209,8 @@ function EpisodeDetail({ item, catalog, onEdit }: { item: EpisodeSummaryDto; cat
         </Group>
         {episode.grade >= 3 && <LabChecklist />}
       </Paper>
+
+      <ReactionLabsCard episode={episode} />
 
       <Paper className="mcas-card" p="lg">
         <Group justify="space-between" mb="xs">
