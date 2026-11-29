@@ -14,7 +14,7 @@ WORKDIR /src
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle ./gradle
 COPY server/build.gradle.kts server/
-RUN ./gradlew --no-daemon -q :server:dependencies > /dev/null
+RUN ./gradlew --no-daemon -q :server:resolveDependencies
 COPY server/src server/src
 RUN ./gradlew --no-daemon :server:installDist -x test
 

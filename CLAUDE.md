@@ -163,6 +163,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 
 - npm braucht: `NO_PROXY=localhost no_proxy=localhost npm --noproxy=localhost install` (globale npmrc nimmt die Registry vom Proxy aus).
 - Kein Docker-Daemon → Image-Build/Smoke-Test nur in CI.
+- Ein kalter Gradle-Download (leerer `GRADLE_USER_HOME`) scheitert über den Proxy der Cloud-Session oft mit 404/429;
+  mit dem vorhandenen Cache und `--offline` prüfen. Neue Abhängigkeits-Konfigurationen in `:server:resolveDependencies`
+  aufnehmen, sonst lädt der Docker-Build sie bei jeder Quelländerung neu.
 - E2E lokal: `./gradlew :server:installDist && cd web && npm run build && npx playwright test`
   (Screenshots mit `SCREENSHOT_DIR=<pfad>`).
 

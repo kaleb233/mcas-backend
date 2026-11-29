@@ -208,6 +208,9 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 - **Dockerfile:**
   - Mehrstufig: Web-Build (Node) und Server-Build (Gradle) laufen auf der Build-Plattform, damit arm64 nicht unter
     QEMU kompiliert wird; das Laufzeit-Image ist `eclipse-temurin:21-jre`.
+  - Eine eigene Schicht lädt vorab alle JARs (`:server:resolveDependencies`, nur Build-Dateien kopiert). Sie bleibt im
+    CI-Cache, solange sich die Build-Dateien nicht ändern; sonst würde jeder Build alles von Maven Central holen, das
+    bei vielen Downloads mit 429 antwortet. `gradle.properties` lässt Gradle 429 außerdem länger wiederholen.
   - Das Entrypoint-Skript setzt den Besitz von `/data` auf `PUID`/`PGID` und startet den Server ohne Root.
   - `HEALTHCHECK` auf `/healthz`.
 - **CI** (`.github/workflows/ci.yml`):
