@@ -20,8 +20,11 @@ import java.time.temporal.ChronoUnit
 import com.mcas.core.api.DayDetailDto
 import com.mcas.core.api.DayMedicationDto
 import com.mcas.core.api.DaySummaryDto
+import com.mcas.core.api.EpisodeDto
 import com.mcas.core.api.EpisodeSummaryDto
 import com.mcas.core.api.TimelineDto
+import com.mcas.server.analysis.Safety
+import com.mcas.core.Rules
 
 /** What the reaction logic needs for a date range, loaded in one go. */
 data class ReactionInputs(
@@ -148,9 +151,18 @@ class DayService(private val db: Database, private val store: RowStore, private 
     /** Reactions with what belongs to them, newest first. */
     fun episodes(from: String, to: String): List<EpisodeSummaryDto> = db.read { conn ->
         val episodes = store.list(conn, Tables.episodes, "deleted = 0 AND date BETWEEN ? AND ?", listOf(from, to), "startTime DESC")
-        episodes.map { stored ->
-            val episode = stored.toEpisodeDto()
-            val end = (episode.endTime ?: (episode.startTime + Reactions.OPEN_EPISODE_MS)) + Reactions.EPISODE_TAIL_MS
+            .map { it.toEpisodeDto() }
+        if (episodes.isEmpty()) return@read emptyList()
+        fun reach(episode: EpisodeDto) = (episode.endTime ?: (episode.startTime + Reactions.OPEN_EPISODE_MS)) + Reactions.EPISODE_TAIL_MS
+        // The doctor flag as the analysis sees it: loaded from a day before the range to a day after the longest
+        // reaction, so symptoms around its edges count.
+        val until = maxOf(LocalDate.parse(to), Instant.ofEpochMilli(episodes.maxOf(::reach)).atZone(zone).toLocalDate())
+        val inputs = reactionInputs(conn, LocalDate.parse(from).minusDays(1).toString(), until.plusDays(1).toString())
+        val critical = Reactions.cluster(inputs.events, inputs.episodes)
+            .mapNotNull { reaction -> reaction.episodeId?.let { it to Safety.critical(reaction) } }
+            .toMap()
+        episodes.map { episode ->
+            val end = reach(episode)
             val symptoms = conn.query(
                 """
                 SELECT id, symptomDefId FROM symptom_entries
@@ -168,6 +180,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 symptomEntryIds = symptoms.map { it.first },
                 symptomDefIds = symptoms.map { it.second }.distinct(),
                 medicationEntryIds = medications,
+                critical = critical[episode.id] ?: Rules.discussWithDoctor(episode.grade, emptyList()),
             )
         }
     }

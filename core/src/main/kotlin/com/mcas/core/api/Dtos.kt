@@ -555,6 +555,11 @@ data class EpisodeSummaryDto(
     val symptomEntryIds: List<String>,
     val symptomDefIds: List<String>,
     val medicationEntryIds: List<String>,
+    /**
+     * "Discuss with a doctor" (ADR 0008, [com.mcas.core.Rules.discussWithDoctor]) for the reaction as the analysis
+     * clusters it. Servers before [API_REVISION] 2 do not send it.
+     */
+    val critical: Boolean = false,
 )
 
 @Serializable
@@ -597,6 +602,8 @@ data class InfoDto(
     val maxFileBytes: Long,
     /** Level of the client API ([API_VERSION]); clients check it before they pair. */
     val apiVersion: Int,
+    /** Additions within the level ([API_REVISION]); servers before it report nothing, read as 1. */
+    val apiRevision: Int = 1,
 )
 
 @Serializable

@@ -10,6 +10,7 @@ export interface InfoDto {
   serverTime: number;
   maxFileBytes: number;
   apiVersion: number;
+  apiRevision?: number;
 }
 
 export interface UserDto {
@@ -558,6 +559,7 @@ export interface EpisodeSummaryDto {
   symptomEntryIds: string[];
   symptomDefIds: string[];
   medicationEntryIds: string[];
+  critical?: boolean;
 }
 
 export interface TimelineDto {
