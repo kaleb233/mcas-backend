@@ -19,6 +19,13 @@ object Rules {
     /** Airway and circulation: any such symptom makes a reaction critical (ADR 0008). */
     val CRITICAL_ORGANS = setOf("RESPIRATORY", "CARDIO")
 
+    /**
+     * ADR 0008: a reaction of grade 3 or more, or one involving airways or circulation, is to be discussed with a
+     * doctor – whatever else was chosen.
+     */
+    fun discussWithDoctor(grade: Int?, organSystems: Collection<String>): Boolean =
+        (grade ?: 0) >= 3 || organSystems.any { it in CRITICAL_ORGANS }
+
     /** Body positions of a vital sign measurement, in the tie-break order of the primary position. */
     val VITAL_POSITIONS = listOf("SITTING", "SUPINE", "STANDING")
 

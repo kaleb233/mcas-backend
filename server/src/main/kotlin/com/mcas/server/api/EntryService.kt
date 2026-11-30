@@ -37,6 +37,8 @@ import com.mcas.core.api.SymptomDefDto
 import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
+import com.mcas.core.api.Protocol
+import com.mcas.core.api.Protocol.DailyLogFields as DailyLog
 
 /**
  * Web writes. Updates and deletes carry the rev the client last saw (`baseRev`);
@@ -112,16 +114,20 @@ class EntryService(private val db: Database, private val store: RowStore) {
     // ---- Daily log -----------------------------------------------------------------------
 
     private val dailyLogFields: Map<String, (JsonPrimitive) -> Any?> = mapOf(
-        "weightMorningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", Rules.WEIGHT_KG) },
-        "weightEveningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", Rules.WEIGHT_KG) },
-        "energyLevel" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", Rules.ENERGY) },
-        "sleepStartTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("sleepStartTime"), "sleepStartTime") },
-        "firstDrinkTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("firstDrinkTime"), "firstDrinkTime") },
-        "urinVolumeMl" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", Rules.URINE_VOLUME_ML) },
-        "urinSG" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
-        "comment" to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
-        "symptomFree" to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
+        DailyLog.WEIGHT_MORNING_KG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", Rules.WEIGHT_KG) },
+        DailyLog.WEIGHT_EVENING_KG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", Rules.WEIGHT_KG) },
+        DailyLog.ENERGY_LEVEL to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", Rules.ENERGY) },
+        DailyLog.SLEEP_START_TIME to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("sleepStartTime"), "sleepStartTime") },
+        DailyLog.FIRST_DRINK_TIME to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("firstDrinkTime"), "firstDrinkTime") },
+        DailyLog.URIN_VOLUME_ML to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", Rules.URINE_VOLUME_ML) },
+        DailyLog.URIN_SG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
+        DailyLog.COMMENT to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
+        DailyLog.SYMPTOM_FREE to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
     )
+
+    init {
+        check(dailyLogFields.keys == DailyLog.ALL) { "check-in fields differ from core's Protocol.DailyLogFields" }
+    }
 
     /** Sets only the given fields of the day's check-in (JSON null clears a field). */
     fun patchDailyLog(dateRaw: String, patch: JsonObject): DailyLogDto {
@@ -476,7 +482,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
 
     /**
      * Checks a delete. In merge mode a row that is already deleted needs nothing more (false), and a delete wins
-     * over changes made since [baseRev] (reported as [WriteContext.DELETED_AFTER_CHANGE]).
+     * over changes made since [baseRev] (reported as [Protocol.DELETED_AFTER_CHANGE]).
      */
     internal fun startDelete(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Boolean {
         val context = WriteContext.current
@@ -487,7 +493,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         val current = store.get(conn, spec, id) ?: notFound("${spec.name}/$id")
         if (current.deleted) return false
         if (baseRev == null) badRequest(ErrorCodes.BASE_REV_REQUIRED, "baseRev is required")
-        if (current.rev != baseRev) context.conflicts += WriteContext.DELETED_AFTER_CHANGE
+        if (current.rev != baseRev) context.conflicts += Protocol.DELETED_AFTER_CHANGE
         return true
     }
 

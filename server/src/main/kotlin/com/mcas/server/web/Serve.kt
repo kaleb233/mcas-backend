@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import com.mcas.core.api.Protocol
 
 /** What a handler sees: the decoded body, path and query parameters, and the raw call for headers and files. */
 class ApiCall<I>(val call: ApplicationCall, val input: I) {
@@ -40,7 +41,7 @@ class ApiCall<I>(val call: ApplicationCall, val input: I) {
         val context = writeContext()
         val result = withContext(Dispatchers.IO) { WriteContext.within(context, block) }
         if (context.conflicts.isNotEmpty()) {
-            call.response.header(WriteContext.CONFLICTS_HEADER, context.conflicts.distinct().joinToString(","))
+            call.response.header(Protocol.CONFLICTS_HEADER, context.conflicts.distinct().joinToString(","))
         }
         return result
     }
@@ -50,9 +51,9 @@ class ApiCall<I>(val call: ApplicationCall, val input: I) {
         val deviceId = call.attributes.getOrNull(CallerKey)?.deviceId
         return WriteContext(
             source = deviceId?.let { "device:$it" } ?: EntryService.SOURCE,
-            merge = headers[WriteContext.MERGE_HEADER] == "fields",
-            clientEditedAt = headers[WriteContext.EDITED_AT_HEADER]?.toLongOrNull(),
-            clientTime = headers[WriteContext.CLIENT_TIME_HEADER]?.toLongOrNull(),
+            merge = headers[Protocol.MERGE_HEADER] == Protocol.MERGE_FIELDS,
+            clientEditedAt = headers[Protocol.EDITED_AT_HEADER]?.toLongOrNull(),
+            clientTime = headers[Protocol.CLIENT_TIME_HEADER]?.toLongOrNull(),
         )
     }
 }
