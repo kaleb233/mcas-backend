@@ -3,6 +3,7 @@ package com.mcas.server.analysis
 import java.time.Instant
 import kotlin.math.max
 import kotlin.math.min
+import com.mcas.core.Rules
 
 /** Time after an exposure in which a reaction onset counts for it. */
 enum class Window(val key: String, private val fromHours: Long, private val toHours: Long) {
@@ -549,7 +550,7 @@ class TriggerEngine(
             var index = safety.first(time + window.fromMs, time + window.toMs)
             while (index >= 0 && index < safety.onsets.size && safety.onsets[index] <= time + window.toMs) {
                 val reaction = safetyReactions[safety.reactionIndex[index]]
-                if ((reaction.grade ?: 0) >= 3 || reaction.organSystems.any { it in CRITICAL_ORGANS }) return@any true
+                if (Rules.discussWithDoctor(reaction.grade, reaction.organSystems)) return@any true
                 index++
             }
             false

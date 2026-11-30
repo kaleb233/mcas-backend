@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+import com.mcas.core.api.API_REVISION
 
 fun Route.publicRoutes(s: Services) {
     get("/healthz") {
@@ -300,6 +301,7 @@ private fun info(s: Services) = InfoDto(
     serverTime = System.currentTimeMillis(),
     maxFileBytes = s.config.maxFileBytes,
     apiVersion = API_VERSION,
+    apiRevision = API_REVISION,
 )
 
 /** The address the app should use: MCAS_BASE_URL if set, otherwise the one this request came in on. */

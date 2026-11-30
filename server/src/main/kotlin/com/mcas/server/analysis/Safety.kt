@@ -11,6 +11,7 @@ import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import com.mcas.core.Rules
 
 /**
  * When re-testing a food needs a doctor first (ADR 0008): after an exposure to it came a reaction of
@@ -37,7 +38,7 @@ object Safety {
 
     fun critical(event: ReactionEvent) = event.organSystem in CRITICAL_ORGANS
 
-    fun critical(reaction: Reaction) = (reaction.grade ?: 0) >= 3 || reaction.organSystems.any { it in CRITICAL_ORGANS }
+    fun critical(reaction: Reaction) = Rules.discussWithDoctor(reaction.grade, reaction.organSystems)
 
     fun reasons(conn: Connection, foodId: String, zone: ZoneId): List<Reason> {
         fun dateOf(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()

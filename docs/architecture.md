@@ -36,7 +36,7 @@ Anfragen zur Laufzeit.
 
 | Modul | Inhalt |
 |---|---|
-| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`), erlaubte Werte und Grenzen (`Rules`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Reines Kotlin/JVM mit Java-17-APIs, nur kotlinx.serialization |
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Reines Kotlin/JVM mit Java-17-APIs, nur kotlinx.serialization |
 | `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
 | `web/` | React-Web-App |
 
@@ -96,7 +96,8 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
   Wiederherstellen nur eingefügt, wenn die ID fehlt.
 - **Löschen durch den Nutzer** (`EntryService.delete`): optionale Verweise lebender Zeilen auf die gelöschte Zeile
   werden auf `null` gesetzt (Symptome, Laborwerte und Dateien einer Reaktion, Dateien eines Austests, Laborwerte eines
-  Befunds); Kataloge sind nur löschbar, solange sie unbenutzt sind. Der Import tombstonet ohne dieses Lösen.
+  Befunds); Kataloge sind nur löschbar, solange sie unbenutzt sind – ein Verdacht in einer Reaktion zählt als
+  Verwendung. Der Import tombstonet ohne dieses Lösen.
 
 ### Import und Export
 
@@ -115,7 +116,7 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 |---|---|
 | `detail(date)` | alle Einträge eines Tages, auch Laborwerte und Dateien |
 | `summaries(from, to)` | eine Zeile pro Tag mit Daten (Kalender, Tabelle, Trends): Trinkmenge Tag/Nacht, Mahlzeiten, Medikamente, Tags, Symptomlast, Reaktionen, höchster Grad |
-| `episodes(from, to)` | Reaktionen mit zugehörigen Symptomen und Medikamenten |
+| `episodes(from, to)` | Reaktionen mit zugehörigen Symptomen und Medikamenten; `critical` = Arzt-Hinweis des Reaktions-Clusters (`Safety.critical`) |
 | `timeline(fromTs, toTs)` | alle Ereignisse eines Zeitfensters (max. 15 Tage), z. B. für die Vorgeschichte einer Reaktion; korrigiert Aufwachzeiten mit dem alten Datumsfehler |
 
 `reactionInputs()` ist die gemeinsame Quelle der Reaktions-Ereignisse für Tagesübersicht und Analyse.

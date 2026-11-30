@@ -41,7 +41,8 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 - **Server:** Kotlin 2.4, Ktor 3.6 (Netty), JVM 21, kotlinx.serialization, Gradle 9.9 (Kotlin DSL + Version Catalog);
   QR-Codes mit `io.nayuki:qrcodegen`
 - **Kern (`core`):** reines Kotlin/JVM, `-Xjdk-release=17` (Android-tauglich), nur kotlinx.serialization – kein Ktor,
-  kein JDBC, keine Java-APIs, die Android fehlen (z. B. `HexFormat`); geteilt mit der Android-App
+  kein JDBC, keine Java-APIs, die Android fehlen (z. B. `HexFormat`, `URLEncoder.encode(s, Charset)` erst ab API 33 –
+  den Charset-Namen nehmen); geteilt mit der Android-App
 - **DB:** SQLite (xerial sqlite-jdbc) über **schlanke JDBC-Schicht + Tabellen-Registry** (bewusst kein Exposed: Import/Merge/Sync laufen generisch über Tabellen-Metadaten), Flyway-SQL-Migrationen
 - **Auth:** Argon2id (password4j), Session-Cookie `mcas_session` (HttpOnly, SameSite=Strict) oder Geräte-Token
   (`Authorization: Bearer mcas_…`), CSRF-Header `X-Requested-With: mcas` Pflicht bei schreibenden `/api`-Aufrufen
@@ -56,9 +57,12 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 ├── api/                  alle DTOs (Dtos, VitalDtos, AnalysisDtos, ReportDtos, ProfileDtos, DeviceDtos, Errors mit
 │                         ErrorCodes), Endpoint<I, O> + Endpoints (jede Operation: Methode, Pfad, Parameter, Body,
-│                         Antwort, Access PUBLIC/USER/SESSION/DEVICE), API_VERSION
+│                         Antwort, Access PUBLIC/USER/SESSION/DEVICE), API_VERSION + API_REVISION (ADR 0020),
+│                         Protocol (Header, Token-Präfix, Ereignisse, Tagesprotokoll-Felder), McasJson
 ├── Ids.kt, SeedCatalog.kt UUIDv5 (Tagesprotokoll, Seeds, Profil), Client-ID-Prüfung; Symptom- und Labortest-Seeds
-├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben (Server prüft, Clients spiegeln)
+├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben (Server prüft, Clients spiegeln),
+│                         discussWithDoctor (Grad ≥ 3, Atemwege, Kreislauf)
+├── PairingLink.kt, NightTime.kt  Kopplungs-Link mcas://pair (erzeugen, lesen, Code normalisieren); Nacht-Regel
 └── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
 server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
@@ -114,7 +118,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Labortest-Seeds genauso mit `"labtest:<seedKey>"` und `labTests.<seedKey>`; `Seeds.ensure` läuft beim Start und
   nach jedem Wiederherstellen.
 - **Nie hart löschen** – immer `RowStore.tombstone`. Kataloge: archivieren (`isActive=false`); Löschen nur wenn unbenutzt
-  (`usageCount` je Katalog pflegen, sonst ist ein benutzter Eintrag löschbar). `EntryService.delete` setzt optionale
+  (`usageCount` je Katalog pflegen – auch die Verdachtslisten der Reaktionen –, sonst ist ein benutzter Eintrag
+  löschbar; beim Ändern einer Reaktion prüft der Server nur neu hinzugekommene Verdachts-IDs). `EntryService.delete` setzt optionale
   Verweise lebender Zeilen auf die gelöschte Zeile auf `null` (generisch über `TableSpec.fks`); der Import nicht.
 - **Jeder Schreibzugriff über `RowStore.put`** innerhalb `db.write { }` → schreibt `change_log` (dessen Key = neue `rev`).
 - `daily_logs`: ID ist **immer** `Ids.dailyLogId(date)` (UUIDv5, Namespace `9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34` – jeder Client muss denselben nutzen).
@@ -158,6 +163,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - **API-Vertrag** ([ADR 0016](docs/adr/0016-mobile-client.md)): DTOs und Endpunkt-Beschreibungen nur in `core`; jede Route
   über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
+- **Versionen** ([ADR 0020](docs/adr/0020-api-revisions.md)): `API_VERSION` nur bei Bruch erhöhen, `API_REVISION` bei jeder
+  Ergänzung, die ein Client merken kann (mit Zeile im Kommentar). Neue Eingabefelder optional, fehlend = gespeicherten
+  Wert behalten; neue Prüfregeln lehnen nichts ab, was vorher galt. Header, Token-Präfix, Ereignisnamen und
+  JSON-Einstellungen nur aus `core` (`Protocol`, `McasJson`), nie als eigene Konstanten.
 - **Geräte** ([ADR 0017](docs/adr/0017-device-pairing.md)): `devices`/`pairing_codes` wie `users`/`sessions` außerhalb der
   Tabellen-Registry (kein `change_log`, kein CSV); Code 10 min/einmalig, Token bis zum Widerruf, nur SHA-256 gespeichert;
   `Access.SESSION` sperrt Geräte (403 `device_forbidden`; auch Gesamtexport – enthält den Passwort-Hash); nur
@@ -185,6 +194,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Ereignisse: Symptom-Einträge ab Schwere 2 (`timestamp` = Beginn, nicht Erfassung), Episoden-Beginn und SYMPTOM-Tags,
   die live erfasst wurden (|timestamp − createdAt| ≤ 2 min, gelten als „Zeit ungefähr“). Nachgetragene SYMPTOM-Tags
   zählen nur auf Tagesebene.
+- `EpisodeSummaryDto.critical` = `Safety.critical` des Clusters der Episode (`Rules.discussWithDoctor`); Clients zeigen
+  den Arzt-Hinweis, wenn `critical` oder ihre eigene Rechnung zutrifft (ältere Server senden das Feld nicht).
 - Cluster (`Reactions.cluster`): Episoden schlucken Ereignisse von 1 h vor Beginn bis 2 h nach Ende (offen = 6 h);
   sonst gehört ein Ereignis zur laufenden Reaktion, wenn es ≤ 2 h nach dem vorherigen kommt, max. 6 h ab Beginn.
 - Symptomlast eines Tages = Σ über Organsysteme der Max-Schwere. Ein SYMPTOM-Tag zählt als Schwere 2 im Organsystem
@@ -279,7 +290,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - [x] Phase 4d – Arztbericht & Notfallausweis (#10)
 - [x] Phase 3a – Server-Grundlagen für Clients: `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes,
   Live-Aktualisierung (#12)
-- [ ] **Phase 3b – App-Gerüst, CI, Design-System** im Repo `mcas-app-android` (kaleb233/mcas-app-android#1; wartet auf
-  die Freigabe des Designs per Screenshots, ADR 0019); danach 3c Client-Modus, 3d Standalone, 3e Sync – `docs/roadmap.md`
+- [x] Phase 3b – App-Gerüst, CI, Design-System im Repo `mcas-app-android` (kaleb233/mcas-app-android#1, Design
+  freigegeben)
+- [ ] **Phase 3c – Client-Modus v1:** 3c-0 Server-Vorbereitung (Protokoll in `core`, API-Revision, Verdacht als
+  Verwendung, `critical`), dann 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge im App-Repo; danach
+  3d Standalone, 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

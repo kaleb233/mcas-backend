@@ -3,8 +3,8 @@ package com.mcas.server.api
 /**
  * How the current request writes (ADR 0018): who writes – the source recorded in `change_log`, `updatedBy` and
  * `origin` – and whether a stale `baseRev` is merged field by field (clients sending `X-Mcas-Merge: fields`) instead
- * of failing with 409. The route sets it around the blocking service call; services called directly (tests, the
- * importer) write as the web app without merging.
+ * of failing with 409. The header names live in `core` (`Protocol`). The route sets the context around the blocking
+ * service call; services called directly (tests, the importer) write as the web app without merging.
  */
 class WriteContext(
     val source: String = EntryService.SOURCE,
@@ -24,14 +24,6 @@ class WriteContext(
     }
 
     companion object {
-        const val MERGE_HEADER = "X-Mcas-Merge"
-        const val EDITED_AT_HEADER = "X-Mcas-Edited-At"
-        const val CLIENT_TIME_HEADER = "X-Mcas-Client-Time"
-        const val CONFLICTS_HEADER = "X-Mcas-Conflicts"
-
-        /** Reported instead of field names when a delete won over changes made since the client's `baseRev`. */
-        const val DELETED_AFTER_CHANGE = "deleted-after-change"
-
         private val local = ThreadLocal<WriteContext?>()
 
         val current: WriteContext get() = local.get() ?: WriteContext()

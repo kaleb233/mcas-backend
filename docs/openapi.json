@@ -7710,6 +7710,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "critical": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -8194,6 +8197,10 @@
             "format": "int64"
           },
           "apiVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "apiRevision": {
             "type": "integer",
             "format": "int32"
           }

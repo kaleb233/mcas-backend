@@ -17,6 +17,8 @@ import io.ktor.http.HttpStatusCode
 import java.security.SecureRandom
 import java.sql.Connection
 import java.util.concurrent.ConcurrentHashMap
+import com.mcas.core.api.Protocol
+import com.mcas.core.PairingLink
 
 /**
  * Paired devices (ADR 0017): the web app shows a one-time code as QR code, the app exchanges it for a device token.
@@ -27,7 +29,7 @@ class DeviceService(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
-        const val TOKEN_PREFIX = "mcas_"
+        const val TOKEN_PREFIX = Protocol.TOKEN_PREFIX
         const val CODE_TTL_MS = 10 * 60_000L
         const val CODE_LENGTH = 8
         private const val TOUCH_INTERVAL_MS = 5 * 60_000L
@@ -35,15 +37,8 @@ class DeviceService(
         /** Crockford Base32: no I, L, O or U, so a typed code cannot be misread. */
         private const val CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-        /** Upper case without separators; I and L read as 1, O as 0 (Crockford). */
-        fun normalizeCode(raw: String): String =
-            raw.uppercase().filterNot { it == '-' || it.isWhitespace() }.map {
-                when (it) {
-                    'I', 'L' -> '1'
-                    'O' -> '0'
-                    else -> it
-                }
-            }.joinToString("")
+        /** Upper case without separators; I and L read as 1, O as 0 (Crockford), as the app reads it too. */
+        fun normalizeCode(raw: String): String = PairingLink.normalizeCode(raw)
 
         fun formatCode(code: String) = code.chunked(4).joinToString("-")
     }

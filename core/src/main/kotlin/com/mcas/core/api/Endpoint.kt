@@ -5,6 +5,12 @@ import kotlinx.serialization.KSerializer
 /** Level of the client API; raised when a change would break clients written against an older level. */
 const val API_VERSION = 1
 
+/**
+ * Additions within [API_VERSION] (ADR 0020): raised with every new endpoint or field, so a client can tell what an
+ * older server lacks. 1 = phase 3a; 2 = protocol constants, `critical` on reactions, suspects count as use.
+ */
+const val API_REVISION = 2
+
 enum class Method { GET, POST, PUT, PATCH, DELETE }
 
 /** Who may call an endpoint. */

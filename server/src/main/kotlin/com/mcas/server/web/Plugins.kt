@@ -20,9 +20,10 @@ import io.ktor.server.routing.RoutingResolveContext
 import io.ktor.util.AttributeKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.mcas.core.api.Protocol
 
-const val CSRF_HEADER = "X-Requested-With"
-const val CSRF_VALUE = "mcas"
+const val CSRF_HEADER = Protocol.CSRF_HEADER
+const val CSRF_VALUE = Protocol.CSRF_VALUE
 
 private const val CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
@@ -95,7 +96,7 @@ private val RequireSession = createRouteScopedPlugin("RequireSession", ::Require
         val bearer = call.request.headers[HttpHeaders.Authorization]
             ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
             ?.substring(7)?.trim()
-            ?.takeIf { it.startsWith(DeviceService.TOKEN_PREFIX) }
+            ?.takeIf { it.startsWith(Protocol.TOKEN_PREFIX) }
         if (bearer != null) {
             val device = withContext(Dispatchers.IO) { devices.authenticate(bearer) }
                 ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")

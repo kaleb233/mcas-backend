@@ -363,6 +363,8 @@ class ImportService(
             ),
             Triple(Tables.medicationDefs, "SELECT DISTINCT medicationDefId FROM medication_schedules WHERE deleted = 0", true),
             Triple(Tables.foodItems, "SELECT DISTINCT foodItemId FROM food_challenges WHERE deleted = 0", true),
+            Triple(Tables.foodItems, "SELECT DISTINCT j.value FROM episodes e, json_each(e.suspectedFoodIds) j WHERE e.deleted = 0", true),
+            Triple(Tables.tags, "SELECT DISTINCT j.value FROM episodes e, json_each(e.suspectedTagIds) j WHERE e.deleted = 0", true),
         )
         for ((parent, sql, _) in refs) {
             for (parentId in conn.query(sql) { it.getString(1) }) {

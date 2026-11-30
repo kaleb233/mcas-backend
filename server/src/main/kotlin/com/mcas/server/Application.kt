@@ -53,19 +53,15 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import java.nio.file.Files
+import com.mcas.core.api.McasJson
 
-@OptIn(ExperimentalSerializationApi::class)
-val AppJson = Json {
-    encodeDefaults = true
-    explicitNulls = true
-    ignoreUnknownKeys = true
-}
+/** The API's JSON, shared with the clients (core). */
+val AppJson: Json = McasJson
 
 /** Wires all services; one instance per running server (tests create their own). */
 class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMillis) {

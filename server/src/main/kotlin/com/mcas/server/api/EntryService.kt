@@ -37,6 +37,8 @@ import com.mcas.core.api.SymptomDefDto
 import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
+import com.mcas.core.api.Protocol
+import com.mcas.core.api.Protocol.DailyLogFields as DailyLog
 
 /**
  * Web writes. Updates and deletes carry the rev the client last saw (`baseRev`);
@@ -112,16 +114,20 @@ class EntryService(private val db: Database, private val store: RowStore) {
     // ---- Daily log -----------------------------------------------------------------------
 
     private val dailyLogFields: Map<String, (JsonPrimitive) -> Any?> = mapOf(
-        "weightMorningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", Rules.WEIGHT_KG) },
-        "weightEveningKg" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", Rules.WEIGHT_KG) },
-        "energyLevel" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", Rules.ENERGY) },
-        "sleepStartTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("sleepStartTime"), "sleepStartTime") },
-        "firstDrinkTime" to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("firstDrinkTime"), "firstDrinkTime") },
-        "urinVolumeMl" to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", Rules.URINE_VOLUME_ML) },
-        "urinSG" to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
-        "comment" to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
-        "symptomFree" to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
+        DailyLog.WEIGHT_MORNING_KG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightMorningKg"), "weightMorningKg", Rules.WEIGHT_KG) },
+        DailyLog.WEIGHT_EVENING_KG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("weightEveningKg"), "weightEveningKg", Rules.WEIGHT_KG) },
+        DailyLog.ENERGY_LEVEL to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("energyLevel"), "energyLevel", Rules.ENERGY) },
+        DailyLog.SLEEP_START_TIME to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("sleepStartTime"), "sleepStartTime") },
+        DailyLog.FIRST_DRINK_TIME to { v: JsonPrimitive -> Validation.timestamp(v.longOrNull ?: badType("firstDrinkTime"), "firstDrinkTime") },
+        DailyLog.URIN_VOLUME_ML to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("urinVolumeMl"), "urinVolumeMl", Rules.URINE_VOLUME_ML) },
+        DailyLog.URIN_SG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
+        DailyLog.COMMENT to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
+        DailyLog.SYMPTOM_FREE to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
     )
+
+    init {
+        check(dailyLogFields.keys == DailyLog.ALL) { "check-in fields differ from core's Protocol.DailyLogFields" }
+    }
 
     /** Sets only the given fields of the day's check-in (JSON null clears a field). */
     fun patchDailyLog(dateRaw: String, patch: JsonObject): DailyLogDto {
@@ -413,7 +419,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         }
         val all = target + prepare?.invoke(conn, current).orEmpty()
         if (context.merge && sameContent(spec, all, targetFoods, current)) return@write map(current)
-        checkReferences(conn, spec, all, targetFoods)
+        checkReferences(conn, spec, all, targetFoods, previous = current.data)
         val now = store.now()
         val updatedAt = maxOf(now, current.updatedAt + 1)
         val data = Values.complete(spec, all + mapOf("updatedAt" to updatedAt), current.data, now)
@@ -476,7 +482,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
 
     /**
      * Checks a delete. In merge mode a row that is already deleted needs nothing more (false), and a delete wins
-     * over changes made since [baseRev] (reported as [WriteContext.DELETED_AFTER_CHANGE]).
+     * over changes made since [baseRev] (reported as [Protocol.DELETED_AFTER_CHANGE]).
      */
     internal fun startDelete(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Boolean {
         val context = WriteContext.current
@@ -487,11 +493,12 @@ class EntryService(private val db: Database, private val store: RowStore) {
         val current = store.get(conn, spec, id) ?: notFound("${spec.name}/$id")
         if (current.deleted) return false
         if (baseRev == null) badRequest(ErrorCodes.BASE_REV_REQUIRED, "baseRev is required")
-        if (current.rev != baseRev) context.conflicts += WriteContext.DELETED_AFTER_CHANGE
+        if (current.rev != baseRev) context.conflicts += Protocol.DELETED_AFTER_CHANGE
         return true
     }
 
-    private fun checkReferences(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?) {
+    /** References must point to live rows; of the suspect lists only ids not already in [previous] are checked. */
+    private fun checkReferences(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?, previous: Row? = null) {
         for (fk in spec.fks) {
             val ref = values[fk.column] as? String ?: continue
             val alive = conn.queryOne("SELECT 1 FROM ${fk.refTable} WHERE id = ? AND deleted = 0", ref) { true } == true
@@ -505,7 +512,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
         for ((column, table) in listRefs) {
             @Suppress("UNCHECKED_CAST")
             val ids = values[column] as? List<String> ?: continue
-            for (ref in ids) {
+            val known = (previous?.get(column) as? List<*>)?.map { it.toString() }?.toSet().orEmpty()
+            for (ref in ids.filterNot { it in known }) {
                 val alive = conn.queryOne("SELECT 1 FROM $table WHERE id = ? AND deleted = 0", ref) { true } == true
                 if (!alive) badRequest("validation", "$column: $ref does not exist")
             }
@@ -515,13 +523,16 @@ class EntryService(private val db: Database, private val store: RowStore) {
     private fun usageCount(conn: Connection, spec: TableSpec, id: String): Long {
         val sql = when (spec) {
             Tables.containers -> "SELECT COUNT(*) FROM drink_entries WHERE deleted = 0 AND containerId = ?"
-            Tables.tags -> "SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?"
+            Tables.tags ->
+                "SELECT (SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?1) + " +
+                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedTagIds) WHERE value = ?1))"
             Tables.medicationDefs ->
                 "SELECT (SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM medication_schedules WHERE deleted = 0 AND medicationDefId = ?1)"
             Tables.foodItems ->
                 "SELECT (SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId " +
-                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1)"
+                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1) + " +
+                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = ?1))"
             Tables.symptomDefs ->
                 "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"

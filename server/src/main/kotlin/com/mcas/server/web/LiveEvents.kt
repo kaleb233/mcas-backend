@@ -16,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import com.mcas.core.api.Protocol
 
 private const val BUNDLE_MS = 300L
 
@@ -45,11 +46,11 @@ suspend fun ApiCall<Unit>.liveEvents(s: Services) {
             }
             try {
                 val rev = s.db.read { conn -> conn.queryOne("SELECT COALESCE(MAX(rev), 0) FROM change_log") { it.getLong(1) } } ?: 0L
-                if (!send("ready", AppJson.encodeToString(ReadyEventDto.serializer(), ReadyEventDto(rev)))) return@coroutineScope
+                if (!send(Protocol.Events.READY, AppJson.encodeToString(ReadyEventDto.serializer(), ReadyEventDto(rev)))) return@coroutineScope
                 while (true) {
                     val first = withTimeoutOrNull(s.changes.pingIntervalMs) { events.receive() }
                     if (first == null) {
-                        if (!send("ping", "{}")) break
+                        if (!send(Protocol.Events.PING, "{}")) break
                         continue
                     }
                     var reset = first is ChangeBus.Event.Reset
@@ -72,9 +73,9 @@ suspend fun ApiCall<Unit>.liveEvents(s: Services) {
                         add(next ?: break)
                     }
                     val sent = if (reset) {
-                        send("reset", "{}")
+                        send(Protocol.Events.RESET, "{}")
                     } else {
-                        send("change", AppJson.encodeToString(ChangeEventDto.serializer(), ChangeEventDto(maxRev, tables.toList(), sources.toList())))
+                        send(Protocol.Events.CHANGE, AppJson.encodeToString(ChangeEventDto.serializer(), ChangeEventDto(maxRev, tables.toList(), sources.toList())))
                     }
                     if (!sent) break
                 }
