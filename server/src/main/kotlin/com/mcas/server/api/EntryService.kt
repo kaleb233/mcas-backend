@@ -419,7 +419,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         }
         val all = target + prepare?.invoke(conn, current).orEmpty()
         if (context.merge && sameContent(spec, all, targetFoods, current)) return@write map(current)
-        checkReferences(conn, spec, all, targetFoods)
+        checkReferences(conn, spec, all, targetFoods, previous = current.data)
         val now = store.now()
         val updatedAt = maxOf(now, current.updatedAt + 1)
         val data = Values.complete(spec, all + mapOf("updatedAt" to updatedAt), current.data, now)
@@ -497,7 +497,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
         return true
     }
 
-    private fun checkReferences(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?) {
+    /** References must point to live rows; of the suspect lists only ids not already in [previous] are checked. */
+    private fun checkReferences(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?, previous: Row? = null) {
         for (fk in spec.fks) {
             val ref = values[fk.column] as? String ?: continue
             val alive = conn.queryOne("SELECT 1 FROM ${fk.refTable} WHERE id = ? AND deleted = 0", ref) { true } == true
@@ -511,7 +512,8 @@ class EntryService(private val db: Database, private val store: RowStore) {
         for ((column, table) in listRefs) {
             @Suppress("UNCHECKED_CAST")
             val ids = values[column] as? List<String> ?: continue
-            for (ref in ids) {
+            val known = (previous?.get(column) as? List<*>)?.map { it.toString() }?.toSet().orEmpty()
+            for (ref in ids.filterNot { it in known }) {
                 val alive = conn.queryOne("SELECT 1 FROM $table WHERE id = ? AND deleted = 0", ref) { true } == true
                 if (!alive) badRequest("validation", "$column: $ref does not exist")
             }
@@ -521,13 +523,16 @@ class EntryService(private val db: Database, private val store: RowStore) {
     private fun usageCount(conn: Connection, spec: TableSpec, id: String): Long {
         val sql = when (spec) {
             Tables.containers -> "SELECT COUNT(*) FROM drink_entries WHERE deleted = 0 AND containerId = ?"
-            Tables.tags -> "SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?"
+            Tables.tags ->
+                "SELECT (SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?1) + " +
+                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedTagIds) WHERE value = ?1))"
             Tables.medicationDefs ->
                 "SELECT (SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM medication_schedules WHERE deleted = 0 AND medicationDefId = ?1)"
             Tables.foodItems ->
                 "SELECT (SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId " +
-                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1)"
+                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1) + " +
+                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = ?1))"
             Tables.symptomDefs ->
                 "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
                     "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"
