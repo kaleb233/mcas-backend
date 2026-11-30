@@ -69,9 +69,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 4d | Arztbericht & Notfallausweis | ✓ [#10](https://github.com/kaleb233/mcas-backend/pull/10) |
 | 3a | Server-Grundlagen für Clients: `core`, OpenAPI, Geräte, wiederholungsfeste Writes, Live-Aktualisierung | ✓ [#12](https://github.com/kaleb233/mcas-backend/pull/12) |
 | 3b | App: Gerüst, CI, Design-System (Freigabe per Screenshots) | ✓ [kaleb233/mcas-app-android#1](https://github.com/kaleb233/mcas-app-android/pull/1) |
-| 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ dieser Stand |
-| **3c** | **App: Client-Modus v1** – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | **nächster Schritt** |
-| 3d ff. | Standalone, Sync, weitere Funktionen in der App | Skizze |
+| 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
+| 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
+| **3d** | **App: Standalone** – lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline | **nächster Schritt** (Plan nach dem Handy-Test) |
+| 3e ff. | Sync, weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -180,7 +181,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 |---|---|---|
 | 3a ✓ | `mcas-backend` | `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung, Doku |
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
-| 3c | beide | 3c-0 Server-Vorbereitung ✓, 3c-1 und 3c-2 Client-Modus v1 → Test durch den Nutzer |
+| 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d | `mcas-app-android` (+ `core`) | Standalone: lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline |
 | 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
 | 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
@@ -258,20 +259,26 @@ App-Repo.
   EOF
   ```
 
-### Nächster Schritt: Phase 3c – Client-Modus v1
+### Nächster Schritt: Phase 3d – Standalone
+
+Wird nach dem Test des Client-Modus auf dem Handy geplant (Plan → Freigabe → Umsetzung). Skizze aus der Übersicht oben:
+eigene Datenbank auf dem Handy hinter derselben Schnittstelle `McasApi` (`LocalApi`), Sicherung als Datei,
+Notfallausweis offline. Rückmeldungen aus dem Handy-Test fließen vorher ein.
+
+### Erledigt: Phase 3c – Client-Modus v1 ([#13](https://github.com/kaleb233/mcas-backend/pull/13), [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3))
 
 Die App koppelt sich mit dem Server und erfasst und zeigt alles über die REST-API. Sie speichert nur Einstellungen und
 den Token, keine Tagebuch-Daten und keine Warteschlange. HTTP und HTTPS sind erlaubt.
 
 **Entschieden (30.11.2026):**
-- drei PRs: 3c-0 Server-Vorbereitung (dieser Stand), dann im App-Repo **3c-1 Verbinden und Erfassen** und **3c-2
+- drei PRs: 3c-0 Server-Vorbereitung, dann im App-Repo **3c-1 Verbinden und Erfassen** und **3c-2
   Ansehen und Kataloge**, je mit Test durch den Nutzer;
 - „Zertifikat nicht prüfen“ nimmt **jedes** Zertifikat der gekoppelten Adresse an, die App warnt;
 - Notfallausweis nur online;
 - **kein eingebauter QR-Scanner** (Abweichung von der Skizze): Koppeln von Hand oder über die Kamera-App, die den Link
   `mcas://pair` öffnet.
 
-**3c-0 – Server-Vorbereitung (dieser Stand):**
+**3c-0 – Server-Vorbereitung:**
 - Gemeinsame Protokoll-Regeln in `core` ([ADR 0020](adr/0020-api-revisions.md)): `Protocol` (Header, Token-Präfix,
   Ereignisnamen, Feldnamen des Tagesprotokoll-PATCH), `McasJson`, `PairingLink`, `NightTime` (Nacht-Regel aus
   `web/src/lib/dates.ts`) und `Rules.discussWithDoctor`. Der Server liest sie von dort.
@@ -306,11 +313,21 @@ den Token, keine Tagebuch-Daten und keine Warteschlange. HTTP und HTTPS sind erl
   (`installDist`, ohne Docker), dazu ein CI-Job gegen das Image `latest` (Abweichung: die Skizze nannte nur das
   Image). ViewModel-Tests mit Fakes, Screenshot-Matrix aller neuen Ansichten, zusätzlich mit 200 % Schrift.
 
-**3c-2 – Ansehen und Kataloge:** Verlauf als Monatskalender aus `GET /api/days`, Reaktionen (Liste, Detail,
-Vorgeschichte 24/48/72 h, Verdacht an- und abwählen, Notfall-Labor ab Grad 3, Arzt-Hinweis), Kataloge (Lebensmittel,
-Medikamente, Tags, Behälter, Symptome: anlegen, ändern, archivieren, zweistufig löschen, `in_use` → „archivieren?“;
-Verträglichkeit setzt nur der Mensch), Notfallausweis aus Profil, laufenden Therapiephasen und Hilfsstoffen, nie
-gekürzt.
+**3c-2 – Ansehen und Kataloge** (`mcas-app-android`):
+- Verlauf als Monatskalender aus `GET /api/days`, geladen ab dem Vortag (eine Reaktion über Mitternacht zählt nur am
+  Tag ihres Beginns); „Tag öffnen“ springt nach „Heute“.
+- Reaktionen: Liste (90 Tage, 1 Jahr, alles) und Detail mit Symptomen samt Schwere, Medikamenten während der Reaktion,
+  Arzt-Hinweis (`critical` des Servers oder die `core`-Regel), Notfall-Labor ab Grad 3, 112 bei Grad 4 und der
+  Vorgeschichte (24/48/72 h bis 2 h nach dem Ende), in der die Person Lebensmittel und Tags als Verdacht an- und
+  abwählt – sicher gespeichert mit `baseRev`, Merge-Modus und Bearbeitungszeit. Symptom-Tags sind nie Verdacht.
+- Kataloge (Lebensmittel, Medikamente, Tags, Behälter, Symptome): anlegen, ändern, archivieren, zweistufig löschen,
+  `in_use` → „Archivieren“; die Verträglichkeit setzt nur der Mensch.
+- Notfallausweis nur online aus Profil, laufenden Therapiephasen und Hilfsstoffen, nie gekürzt; Telefonnummern öffnen
+  die Telefon-App.
+- Fehler aus 3c-1 behoben: „Erneut senden“ nach einem Löschen ohne Antwort schickte die Änderung statt des Löschens.
+- Abweichungen fürs Handy: Vorgeschichte startet mit 24 statt 72 h; die Liste zeigt Symptome ohne Schwere und keine
+  Medikamente (die Liste der API nennt nur deren Art bzw. IDs, beides steht im Detail); der Ausweis erscheint in der
+  Sprache der App (im Web zweisprachig für den Druck).
 
 ### Verbindlich (Server und Client)
 

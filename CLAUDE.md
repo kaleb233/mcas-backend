@@ -292,8 +292,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Live-Aktualisierung (#12)
 - [x] Phase 3b – App-Gerüst, CI, Design-System im Repo `mcas-app-android` (kaleb233/mcas-app-android#1, Design
   freigegeben)
-- [ ] **Phase 3c – Client-Modus v1:** 3c-0 Server-Vorbereitung (Protokoll in `core`, API-Revision, Verdacht als
-  Verwendung, `critical`), dann 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge im App-Repo; danach
-  3d Standalone, 3e Sync – `docs/roadmap.md`
+- [x] Phase 3c – Client-Modus v1: 3c-0 Server-Vorbereitung (#13), 3c-1 Verbinden und Erfassen
+  (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
+- [ ] **Phase 3d – Standalone** (Plan nach dem Handy-Test des Client-Modus), danach 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
