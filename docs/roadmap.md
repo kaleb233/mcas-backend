@@ -67,9 +67,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 4b | Labor, Dokumente & Fotos | ✓ [#8](https://github.com/kaleb233/mcas-backend/pull/8) |
 | 4c | Vitals & Stehtest (POTS) | ✓ [#9](https://github.com/kaleb233/mcas-backend/pull/9) |
 | 4d | Arztbericht & Notfallausweis | ✓ [#10](https://github.com/kaleb233/mcas-backend/pull/10) |
-| 3a | Server-Grundlagen für Clients: `core`, OpenAPI, Geräte, wiederholungsfeste Writes, Live-Aktualisierung | ✓ dieser Stand |
-| **3b** | **App: Gerüst, CI, Design-System** (Freigabe per Screenshots) | **nächster Schritt** |
-| 3c | App: Client-Modus v1 (Erfassen, Tag, Verlauf, Reaktionen, Kataloge, Notfallausweis) | geplant |
+| 3a | Server-Grundlagen für Clients: `core`, OpenAPI, Geräte, wiederholungsfeste Writes, Live-Aktualisierung | ✓ [#12](https://github.com/kaleb233/mcas-backend/pull/12) |
+| 3b | App: Gerüst, CI, Design-System (Freigabe per Screenshots) | ✓ [kaleb233/mcas-app-android#1](https://github.com/kaleb233/mcas-app-android/pull/1) |
+| 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ dieser Stand |
+| **3c** | **App: Client-Modus v1** – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | **nächster Schritt** |
 | 3d ff. | Standalone, Sync, weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -178,8 +179,8 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | Teilphase | Repo | Inhalt |
 |---|---|---|
 | 3a ✓ | `mcas-backend` | `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung, Doku |
-| 3b | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
-| 3c | `mcas-app-android` | Client-Modus v1 → Test durch den Nutzer |
+| 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
+| 3c | beide | 3c-0 Server-Vorbereitung ✓, 3c-1 und 3c-2 Client-Modus v1 → Test durch den Nutzer |
 | 3d | `mcas-app-android` (+ `core`) | Standalone: lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline |
 | 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
 | 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
@@ -217,9 +218,9 @@ PR zeigt sie.
   - Therapiephasen und Austeste mergen nie (Regeln über mehrere Zeilen); dort bleibt 409 `stale`.
   - `MergeAndCsvTest` heißt jetzt `CsvTest`; die Merge-Tests liegen in `core`.
 
-### Nächster Schritt: Phase 3b – App: Gerüst, CI, Design-System
+### Erledigt: Phase 3b – App: Gerüst, CI, Design-System (kaleb233/mcas-app-android#1)
 
-Umgesetzt in kaleb233/mcas-app-android#1; wartet auf die Design-Freigabe. Gestaltung und Abweichungen: `docs/design.md` im
+Mit dem Merge hat der Nutzer das Design freigegeben (ADR 0019). Gestaltung und Abweichungen: `docs/design.md` im
 App-Repo.
 
 - Gradle-Projekt (AGP 9.5, Kotlin 2.4.21, Gradle 9.9.3), Module `:app` und `:designsystem`, Submodul `backend/` mit
@@ -257,11 +258,59 @@ App-Repo.
   EOF
   ```
 
-### Danach: Phase 3c – Client-Modus v1
+### Nächster Schritt: Phase 3c – Client-Modus v1
 
-Koppeln (QR, Deep Link `mcas://pair`, manuell), Verbindung (HTTP/HTTPS, „Zertifikat nicht prüfen“), alle acht
-Tagebuch-Eintragsarten mit Bearbeiten und Löschen, Check-in, Verlauf, Reaktionen mit „mit Ärztin/Arzt besprechen“,
-Kataloge, Notfallausweis (online), Einstellungen, Live-Aktualisierung; Integrations-Test gegen das Server-Image.
+Die App koppelt sich mit dem Server und erfasst und zeigt alles über die REST-API. Sie speichert nur Einstellungen und
+den Token, keine Tagebuch-Daten und keine Warteschlange. HTTP und HTTPS sind erlaubt.
+
+**Entschieden (30.11.2026):**
+- drei PRs: 3c-0 Server-Vorbereitung (dieser Stand), dann im App-Repo **3c-1 Verbinden und Erfassen** und **3c-2
+  Ansehen und Kataloge**, je mit Test durch den Nutzer;
+- „Zertifikat nicht prüfen“ nimmt **jedes** Zertifikat der gekoppelten Adresse an, die App warnt;
+- Notfallausweis nur online;
+- **kein eingebauter QR-Scanner** (Abweichung von der Skizze): Koppeln von Hand oder über die Kamera-App, die den Link
+  `mcas://pair` öffnet.
+
+**3c-0 – Server-Vorbereitung (dieser Stand):**
+- Gemeinsame Protokoll-Regeln in `core` ([ADR 0020](adr/0020-api-revisions.md)): `Protocol` (Header, Token-Präfix,
+  Ereignisnamen, Feldnamen des Tagesprotokoll-PATCH), `McasJson`, `PairingLink`, `NightTime` (Nacht-Regel aus
+  `web/src/lib/dates.ts`) und `Rules.discussWithDoctor`. Der Server liest sie von dort.
+- `InfoDto.apiRevision` (2): die App erkennt, ob der Server neu genug ist. Regel für künftige Änderungen: neue
+  Eingabefelder sind optional, ein fehlendes Feld lässt den gespeicherten Wert unverändert.
+- **Fehler behoben:** Ein Lebensmittel oder Tag, das nur als Verdacht in einer Reaktion stand, ließ sich löschen;
+  danach scheiterte jedes Speichern dieser Reaktion mit 400, auch im Web. Verdachtslisten zählen jetzt als Verwendung
+  (409 `in_use`, der Import holt solche Einträge archiviert zurück). Beim Ändern einer Reaktion prüft der Server nur
+  Verdachts-IDs, die nach dem Merge neu dazukommen; schon verwaiste IDs blockieren nichts.
+- `EpisodeSummaryDto.critical`: „mit Ärztin/Arzt besprechen“ je Reaktion nach der Cluster-Regel des Servers. Die App
+  zeigt den Hinweis, wenn `critical` oder ihre eigene Rechnung mit der `core`-Regel zutrifft.
+
+**3c-1 – Verbinden und Erfassen** (`mcas-app-android`):
+- Neues JVM-Modul `:client`: `McasApi` ruft die Endpunkte typsicher über ihre Beschreibung in `core` auf (Serializer
+  der Beschreibung, keine Reflexion), `RemoteApi` mit Ktor/OkHttp, ein HTTP-Client je gekoppelter Adresse, ein
+  eigener Client ohne Token zum Koppeln, keine automatischen Weiterleitungen.
+- Fehler unterschieden: offline, Name nicht auflösbar, Zertifikat nicht vertrauenswürdig oder passt nicht zum Namen,
+  HTTP vom System blockiert, Proxy-Fehlerseite, Fehlercode des Servers. Nur `device_revoked`/`unauthorized` als JSON
+  des Servers führen zu „Kopplung ungültig – neu koppeln?“; der Token wird nie still gelöscht.
+- Live-Ereignisse mit eigenem Timeout (der Server sendet alle 25 s `ping`), Wiederverbinden mit Backoff, nur im
+  Vordergrund.
+- Kopplung als ein mit dem Android-Keystore verschlüsselter Block (Adresse als zusätzliche Authentifizierung) außerhalb
+  der Sicherung; Deep Link wird einmal verbraucht, danach immer eine Bestätigungsseite.
+- Sicheres Speichern nach [ADR 0018](adr/0018-client-writes.md): Client-ID und `createdAt` beim Öffnen des Blatts,
+  bei unklarem Ausgang zuerst dieselben Daten noch einmal senden, Mehrzeilen-Speichern je Zeile verfolgt, Ändern mit
+  `baseRev`, Merge-Modus und Bearbeitungszeit, Konflikte als Hinweis.
+- Ansichten: Koppeln (von Hand, per Link), Heute mit Check-in (alle Felder, je Feld ein PATCH), Kennzahlen und
+  Zeitleiste, Erfassen/Bearbeiten/Löschen aller acht Arten wie im Web, Mehr (Verbindung, Gerät trennen, Darstellung,
+  Sprache, Info). Abweichungen fürs Handy: Nacht mit „letzte Nacht / diese Nacht“, Reaktionsende mit Datum,
+  unveränderte Uhrzeit behält ihre Sekunden, 12/24 h nach Handy-Einstellung.
+- Tests: `:client` mit MockEngine/MockWebServer und **Integrations-Tests gegen den echten Server** aus dem Submodul
+  (`installDist`, ohne Docker), dazu ein CI-Job gegen das Image `latest` (Abweichung: die Skizze nannte nur das
+  Image). ViewModel-Tests mit Fakes, Screenshot-Matrix aller neuen Ansichten, zusätzlich mit 200 % Schrift.
+
+**3c-2 – Ansehen und Kataloge:** Verlauf als Monatskalender aus `GET /api/days`, Reaktionen (Liste, Detail,
+Vorgeschichte 24/48/72 h, Verdacht an- und abwählen, Notfall-Labor ab Grad 3, Arzt-Hinweis), Kataloge (Lebensmittel,
+Medikamente, Tags, Behälter, Symptome: anlegen, ändern, archivieren, zweistufig löschen, `in_use` → „archivieren?“;
+Verträglichkeit setzt nur der Mensch), Notfallausweis aus Profil, laufenden Therapiephasen und Hilfsstoffen, nie
+gekürzt.
 
 ### Verbindlich (Server und Client)
 

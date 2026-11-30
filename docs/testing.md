@@ -23,6 +23,7 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 |---|---|
 | `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20 – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
 | `ThreeWayMergeTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen) |
+| `SharedRulesTest` | Regeln, die Server und App gleich anwenden: Kopplungs-Link (Hin und zurück, Code-Normalisierung wie der Server, andere Versionen und Adressen ohne http(s) abgelehnt), Nacht-Regel (23:15 gleicher Tag, 00:30 und 11:59 nächster Tag, 12:00 gleicher Tag), „mit Ärztin/Arzt besprechen“ (Grad 3/4, Atemwege, Kreislauf, sonst nicht) |
 
 ## Server (JUnit 5 + Ktor `testApplication`)
 
@@ -48,6 +49,7 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `DevicesTest` | Kopplungscode: Format, QR-Link, 10 Minuten (TestClock), einmalig, neuer Code entwertet alte, Tippfehler O/0 und I/L/1, Rate-Limit; nur Hashes in der Datenbank; Geräte-Token auf Tagebuch-Endpunkten, 403 auf Admin-Endpunkten, CSRF weiter Pflicht, Session ist kein Gerät; Trennen sofort wirksam (`device_revoked`), selbst trennen; „zuletzt aktiv“ höchstens alle 5 Minuten; Wiederherstellen behält die aktuelle Geräteliste |
 | `ClientWritesTest` | Client-ID bleibt, Wiederholen ohne Duplikat und neue `rev`, `id_conflict`, `deleted`, ungültige ID; `createdAt` zurückdatiert ja, mehr als 5 Minuten voraus nein; Merge einseitig, beidseitig (neuere Änderung gewinnt, korrigierte Handy-Uhr, Header), Web weiter strikt; `foodIds` und Verdachtslisten als Menge, Stehtest-Werte als Ganzes; ungültiges Merge-Ergebnis abgelehnt; Phasen mergen nie; Löschen idempotent, gewinnt, endgültig; unveränderte Writes ohne `rev` (auch PATCH); Profil-Merge; Upload, Befund und Dosiswechsel wiederholbar; Quelle `device:<id>`; SYMPTOM-Tag mit Client-`createdAt` live; Nacht einen Tag später nicht verschoben |
 | `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; `/api/info` nennt `apiVersion` |
+| `ReactionRulesTest` | Lebensmittel und Tags, die nur als Verdacht einer Reaktion vorkommen, sind nicht löschbar (409 `in_use`), nach dem Entfernen des Verdachts schon; schon verwaiste Verdachts-IDs blockieren das Speichern nicht, neu hinzugefügte gelöschte schon (400); der Import holt ein gelöschtes, verdächtigtes Lebensmittel archiviert zurück; `critical` je Reaktion nach dem Cluster (Grad 1 + Flush nein, Grad 1 + Atemnot ja, Grad 3 ja); `/api/info` nennt `apiRevision` |
 
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
 eingeloggtem Client) bereit. Die `TestClock` startet bei `1_796_000_000_000` ms (30.11.2026), also nach den
