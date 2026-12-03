@@ -13,14 +13,14 @@ import com.mcas.server.db.Stored
 import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.queryOne
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import com.mcas.core.api.CatalogDto
 import com.mcas.core.api.ChangeLogDto
 import com.mcas.core.api.ContainerInput
@@ -97,7 +97,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
      * lab values and files of a deleted reaction, files of a deleted challenge, lab values of a deleted
      * report). Only for deletions by the user – the importer tombstones phone rows without this.
      */
-    internal fun detachChildren(conn: Connection, parent: TableSpec, id: String) {
+    internal fun detachChildren(conn: Sql, parent: TableSpec, id: String) {
         for (child in Tables.all) {
             for (fk in child.fks) {
                 if (fk.refTable != parent.name || child.colByName[fk.column]?.nullable != true) continue
@@ -338,7 +338,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         spec: TableSpec,
         values: Row,
         foodIds: List<String>? = null,
-        prepare: ((Connection, Stored?) -> Row)? = null,
+        prepare: ((Sql, Stored?) -> Row)? = null,
         id: String? = null,
         createdAt: Long? = null,
         map: (Stored) -> T,
@@ -350,7 +350,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
 
     /** Inserts a new row inside the caller's write transaction (for writes that create several rows at once). */
     internal fun insert(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         values: Row,
         foodIds: List<String>? = null,
@@ -368,7 +368,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     }
 
     /** A client id that already exists: the same content is a repeated request, other content a conflict. */
-    private fun existingCreate(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?, id: String?): Stored? {
+    private fun existingCreate(conn: Sql, spec: TableSpec, values: Row, foodIds: List<String>?, id: String?): Stored? {
         if (id == null) return null
         if (!CoreIds.isValid(id)) badRequest(ErrorCodes.VALIDATION, "id must be a lowercase UUID")
         val existing = store.get(conn, spec, id) ?: return null
@@ -397,7 +397,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         baseRev: Long?,
         values: Row,
         foodIds: List<String>? = null,
-        prepare: ((Connection, Stored?) -> Row)? = null,
+        prepare: ((Sql, Stored?) -> Row)? = null,
         map: (Stored) -> T,
     ): T = db.write { conn ->
         val context = WriteContext.current
@@ -472,7 +472,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         }
     }
 
-    internal fun requireCurrent(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Stored {
+    internal fun requireCurrent(conn: Sql, spec: TableSpec, id: String, baseRev: Long?): Stored {
         val current = store.get(conn, spec, id)
         if (current == null || current.deleted) notFound("${spec.name}/$id")
         if (baseRev == null) badRequest("base_rev_required", "baseRev is required")
@@ -484,7 +484,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
      * Checks a delete. In merge mode a row that is already deleted needs nothing more (false), and a delete wins
      * over changes made since [baseRev] (reported as [Protocol.DELETED_AFTER_CHANGE]).
      */
-    internal fun startDelete(conn: Connection, spec: TableSpec, id: String, baseRev: Long?): Boolean {
+    internal fun startDelete(conn: Sql, spec: TableSpec, id: String, baseRev: Long?): Boolean {
         val context = WriteContext.current
         if (!context.merge) {
             requireCurrent(conn, spec, id, baseRev)
@@ -498,7 +498,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
     }
 
     /** References must point to live rows; of the suspect lists only ids not already in [previous] are checked. */
-    private fun checkReferences(conn: Connection, spec: TableSpec, values: Row, foodIds: List<String>?, previous: Row? = null) {
+    private fun checkReferences(conn: Sql, spec: TableSpec, values: Row, foodIds: List<String>?, previous: Row? = null) {
         for (fk in spec.fks) {
             val ref = values[fk.column] as? String ?: continue
             val alive = conn.queryOne("SELECT 1 FROM ${fk.refTable} WHERE id = ? AND deleted = 0", ref) { true } == true
@@ -520,7 +520,7 @@ class EntryService(private val db: Database, private val store: RowStore) {
         }
     }
 
-    private fun usageCount(conn: Connection, spec: TableSpec, id: String): Long {
+    private fun usageCount(conn: Sql, spec: TableSpec, id: String): Long {
         val sql = when (spec) {
             Tables.containers -> "SELECT COUNT(*) FROM drink_entries WHERE deleted = 0 AND containerId = ?"
             Tables.tags ->

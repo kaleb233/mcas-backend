@@ -1,6 +1,7 @@
 package com.mcas.server.importexport
 
 import com.mcas.server.api.ApiException
+import com.mcas.core.store.string
 import com.mcas.core.api.ImportConflictDto
 import com.mcas.core.api.ImportReportDto
 import com.mcas.core.api.TableImportStatsDto
@@ -15,9 +16,9 @@ import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
 import com.mcas.server.db.ValueException
 import com.mcas.server.db.Values
-import com.mcas.server.db.exec
-import com.mcas.server.db.query
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.exec
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
 import com.mcas.core.merge.ThreeWayMerge
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
@@ -25,7 +26,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Path
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.util.Locale
 
 enum class ImportMode { MERGE, REPLACE, ADD }
@@ -68,7 +69,7 @@ class ImportService(
         }
     }
 
-    private fun checkNotOlder(conn: Connection, source: ImportSource, mode: ImportMode, force: Boolean) {
+    private fun checkNotOlder(conn: Sql, source: ImportSource, mode: ImportMode, force: Boolean) {
         if (mode != ImportMode.MERGE || force) return
         val last = SettingsStore.get(conn, SettingsStore.LAST_IMPORT_BACKUP_TIME)?.toLongOrNull() ?: return
         var olderRows = 0
@@ -94,7 +95,7 @@ class ImportService(
         }
     }
 
-    private fun apply(conn: Connection, source: ImportSource, mode: ImportMode): ImportReportDto {
+    private fun apply(conn: Sql, source: ImportSource, mode: ImportMode): ImportReportDto {
         val warnings = source.warnings.toMutableList()
         val conflicts = mutableListOf<ImportConflictDto>()
         val statsByTable = LinkedHashMap<String, Stats>()
@@ -162,7 +163,7 @@ class ImportService(
      * as deleted on the phone, and the next phone backup must not look older. Catalog rows are matched
      * by name, so a converted file reuses foods, tags, containers and medications that already exist.
      */
-    private fun add(conn: Connection, source: ImportSource): ImportReportDto {
+    private fun add(conn: Sql, source: ImportSource): ImportReportDto {
         val warnings = source.warnings.toMutableList()
         val statsByTable = LinkedHashMap<String, Stats>()
         val remapped = HashMap<String, MutableMap<String, String>>()
@@ -241,7 +242,7 @@ class ImportService(
         return if (spec === Tables.containers) "$name|${row["volumeMl"]}" else name
     }
 
-    private fun liveByName(conn: Connection, spec: TableSpec): MutableMap<String, String> {
+    private fun liveByName(conn: Sql, spec: TableSpec): MutableMap<String, String> {
         val rows = conn.query("SELECT * FROM ${spec.name} WHERE deleted = 0 ORDER BY createdAt") { rs ->
             val volume = if (spec === Tables.containers) rs.getLong("volumeMl") else null
             mapOf("id" to rs.getString("id"), "name" to rs.getString("name"), "volumeMl" to volume)
@@ -252,7 +253,7 @@ class ImportService(
     }
 
     private fun applyRow(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         incoming: Row,
         foods: List<String>?,
@@ -318,14 +319,14 @@ class ImportService(
     }
 
     private fun handleMissingRows(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         seen: Set<String>,
         mode: ImportMode,
         stats: Stats,
         conflicts: MutableList<ImportConflictDto>,
     ) {
-        val baseIds = conn.query("SELECT rowId FROM import_base WHERE tbl = ?", spec.name) { it.getString(1) }.toSet()
+        val baseIds = conn.query("SELECT rowId FROM import_base WHERE tbl = ?", spec.name) { it.string(1) }.toSet()
         if (mode == ImportMode.REPLACE) {
             for (id in store.ids(conn, spec, includeDeleted = false) - seen) {
                 store.tombstone(conn, spec, id, SOURCE)
@@ -351,7 +352,7 @@ class ImportService(
     }
 
     /** A child that stays alive keeps its catalog parent: tombstoned parents come back archived. */
-    private fun resurrectReferencedParents(conn: Connection, warnings: MutableList<String>) {
+    private fun resurrectReferencedParents(conn: Sql, warnings: MutableList<String>) {
         val refs = listOf(
             Triple(Tables.containers, "SELECT DISTINCT containerId FROM drink_entries WHERE deleted = 0 AND containerId IS NOT NULL", true),
             Triple(Tables.tags, "SELECT DISTINCT tagId FROM day_tags WHERE deleted = 0", true),
@@ -367,7 +368,7 @@ class ImportService(
             Triple(Tables.tags, "SELECT DISTINCT j.value FROM episodes e, json_each(e.suspectedTagIds) j WHERE e.deleted = 0", true),
         )
         for ((parent, sql, _) in refs) {
-            for (parentId in conn.query(sql) { it.getString(1) }) {
+            for (parentId in conn.query(sql) { it.string(1) }) {
                 val stored = store.get(conn, parent, parentId) ?: continue
                 if (!stored.deleted) continue
                 val data = LinkedHashMap(stored.data)
@@ -380,7 +381,7 @@ class ImportService(
     }
 
     private fun checkReferences(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         row: Row,
         incomingIds: Map<String, Set<String>>,
@@ -403,7 +404,7 @@ class ImportService(
         return out
     }
 
-    private fun foodExists(conn: Connection, foodId: String, incomingIds: Map<String, Set<String>>): Boolean =
+    private fun foodExists(conn: Sql, foodId: String, incomingIds: Map<String, Set<String>>): Boolean =
         foodId in incomingIds[Tables.foodItems.name].orEmpty() ||
             conn.queryOne("SELECT 1 FROM food_items WHERE id = ?", foodId) { true } == true
 
@@ -426,12 +427,12 @@ class ImportService(
     private fun differs(spec: TableSpec, a: Row, b: Row): Boolean =
         spec.colNames.any { !Values.same(a[it], b[it]) }
 
-    private fun loadBase(conn: Connection, table: String, id: String): Row? =
+    private fun loadBase(conn: Sql, table: String, id: String): Row? =
         conn.queryOne("SELECT snapshot FROM import_base WHERE tbl = ? AND rowId = ?", table, id) {
-            Values.jsonToRow(Json.parseToJsonElement(it.getString(1)).jsonObject)
+            Values.jsonToRow(Json.parseToJsonElement(it.string(1)).jsonObject)
         }
 
-    private fun saveBase(conn: Connection, table: String, id: String, row: Row, foods: List<String>?) {
+    private fun saveBase(conn: Sql, table: String, id: String, row: Row, foods: List<String>?) {
         val snapshot = LinkedHashMap(row)
         if (foods != null) snapshot[Tables.FOOD_IDS] = foods
         conn.exec(
@@ -443,7 +444,7 @@ class ImportService(
         )
     }
 
-    private fun deleteBase(conn: Connection, table: String, id: String) {
+    private fun deleteBase(conn: Sql, table: String, id: String) {
         conn.exec("DELETE FROM import_base WHERE tbl = ? AND rowId = ?", table, id)
     }
 

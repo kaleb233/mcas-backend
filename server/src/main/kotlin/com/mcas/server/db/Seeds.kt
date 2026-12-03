@@ -1,9 +1,10 @@
 package com.mcas.server.db
 
+import com.mcas.core.store.queryOne
 import com.mcas.core.Ids
 import com.mcas.core.Rules
 import com.mcas.core.SeedCatalog
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.util.UUID
 
 /**
@@ -23,7 +24,7 @@ object Seeds {
     fun labTestId(key: String): String = Ids.labTestId(key)
 
     /** Inserts missing seeds; returns how many were added. */
-    fun ensure(conn: Connection, store: RowStore): Int {
+    fun ensure(conn: Sql, store: RowStore): Int {
         var added = 0
         for (seed in symptoms) {
             val values = mapOf(
@@ -42,7 +43,7 @@ object Seeds {
     }
 
     /** A seed whose id exists – even as a tombstone – is never inserted again. */
-    private fun insertIfMissing(conn: Connection, store: RowStore, spec: TableSpec, id: String, values: Row): Boolean {
+    private fun insertIfMissing(conn: Sql, store: RowStore, spec: TableSpec, id: String, values: Row): Boolean {
         val exists = conn.queryOne("SELECT 1 FROM ${spec.name} WHERE id = ?", id) { true } == true
         if (exists) return false
         val data = Values.complete(spec, values + mapOf("id" to id, "createdAt" to 0L, "updatedAt" to 0L), null, 0L)

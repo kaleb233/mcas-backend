@@ -21,8 +21,8 @@ import com.mcas.core.api.OverviewDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.TriggerDetailDto
 import com.mcas.core.api.TriggerReportDto
-import com.mcas.server.db.exec
-import com.mcas.server.db.query
+import com.mcas.core.store.exec
+import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body
 import io.ktor.client.request.get

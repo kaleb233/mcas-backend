@@ -1,6 +1,7 @@
 package com.mcas.server.analysis
 
 import com.mcas.core.api.AdherenceDayDto
+import com.mcas.core.store.string
 import com.mcas.core.api.AdherenceDto
 import com.mcas.core.api.AdherenceWeekDto
 import com.mcas.core.api.AnalysisBlockDto
@@ -30,8 +31,8 @@ import com.mcas.server.api.badRequest
 import com.mcas.server.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.query
-import java.sql.Connection
+import com.mcas.core.store.query
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,7 +71,7 @@ class AnalysisService(
      * Data version for the cache. Challenges, lab values, files and stand tests are no analysis input, so
      * their edits do not count; vital signs only count for the correlations ([withVitals]).
      */
-    internal fun version(conn: Connection, withVitals: Boolean = false): String {
+    internal fun version(conn: Sql, withVitals: Boolean = false): String {
         val ignored = (if (withVitals) IGNORED_TABLES - "vital_entries" else IGNORED_TABLES).joinToString { "'$it'" }
         val rev = conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log WHERE tbl NOT IN ($ignored)") { it.getLong(1) }.first()
         return "$rev:${SettingsStore.get(conn, SettingsStore.SERVER_EPOCH)}"
@@ -249,7 +250,7 @@ class AnalysisService(
                 JOIN meal_entries m ON m.id = x.mealEntryId
                 WHERE m.deleted = 0 GROUP BY x.foodItemId
                 """.trimIndent(),
-            ) { Triple(it.getString(1), it.getInt(2), it.getString(3)) }
+            ) { Triple(it.string(1), it.getInt(2), it.getString(3)) }
         }
         return FoodStatsDto(
             from = params.from.toString(),
@@ -294,7 +295,7 @@ class AnalysisService(
             val effects = engine.effects()
             val phases = conn.query(
                 "SELECT id, medicationDefId, startDate, endDate, timesPerDay FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
-            ) { rs -> PhaseRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5).takeUnless { rs.wasNull() }) }
+            ) { rs -> PhaseRow(rs.string(1), rs.string(2), rs.string(3), rs.getString(4), rs.getInt(5).takeUnless { rs.wasNull() }) }
             val logged = phases.minOfOrNull { it.start }?.let { first ->
                 conn.query("SELECT DISTINCT date FROM medication_entries WHERE deleted = 0 AND date >= ?", first) { LocalDate.parse(it.getString(1)) }.toSet()
             }.orEmpty()
@@ -462,10 +463,11 @@ class AnalysisService(
 
     companion object {
         /** First and last date with any entry. */
-        fun dataBounds(conn: Connection): Pair<LocalDate, LocalDate>? {
+        fun dataBounds(conn: Sql): Pair<LocalDate, LocalDate>? {
             val tables = listOf("meal_entries", "daily_logs", "day_tags", "drink_entries", "symptom_entries", "episodes")
             val sql = tables.joinToString(" UNION ALL ") { "SELECT MIN(date), MAX(date) FROM $it WHERE deleted = 0" }
-            val bounds = conn.query(sql) { it.getString(1) to it.getString(2) }.filter { it.first != null && it.second != null }
+            val bounds = conn.query(sql) { it.getString(1) to it.getString(2) }
+                .mapNotNull { (first, last) -> if (first != null && last != null) first to last else null }
             if (bounds.isEmpty()) return null
             return LocalDate.parse(bounds.minOf { it.first }) to LocalDate.parse(bounds.maxOf { it.second })
         }

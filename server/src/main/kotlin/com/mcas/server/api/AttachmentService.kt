@@ -1,12 +1,15 @@
 package com.mcas.server.api
 
+import com.mcas.server.db.sql
+import com.mcas.core.store.string
+import com.mcas.core.store.Sql
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.Database
 import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Stored
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import com.mcas.server.files.Exif
 import com.mcas.server.files.FileStore
 import com.mcas.server.files.FileTypes
@@ -180,10 +183,10 @@ class AttachmentService(
         }
     }
 
-    private fun liveShas(conn: java.sql.Connection): Set<String> =
-        conn.query("SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0") { it.getString(1) }.filter(FileStore::isValid).toSet()
+    private fun liveShas(conn: Sql): Set<String> =
+        conn.query("SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0") { it.string(1) }.filter(FileStore::isValid).toSet()
 
-    private fun usedByLiveAttachment(conn: java.sql.Connection, sha: String): Boolean =
+    private fun usedByLiveAttachment(conn: Sql, sha: String): Boolean =
         conn.query("SELECT 1 FROM attachments WHERE deleted = 0 AND sha256 = ? LIMIT 1", sha) { true }.isNotEmpty()
 
     /** Hashes the kept backups still refer to; backups from before 4b have no attachments table. */
@@ -192,10 +195,12 @@ class AttachmentService(
         for (backup in backups.list()) {
             val file = runCatching { backups.resolve(backup.name) }.getOrNull() ?: continue
             runCatching {
-                DriverManager.getConnection("jdbc:sqlite:file:${file.toAbsolutePath()}?mode=ro").use { conn ->
+                DriverManager.getConnection("jdbc:sqlite:file:${file.toAbsolutePath()}?mode=ro").use { raw ->
+                    val conn = raw.sql
                     val hasTable = conn.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'attachments'") { true }.isNotEmpty()
                     if (hasTable) {
                         conn.query("SELECT sha256 FROM attachments WHERE deleted = 0") { it.getString(1) }
+                            .filterNotNull()
                             .filter(FileStore::isValid)
                             .forEach(result::add)
                     }

@@ -1,5 +1,6 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.store.string
 import com.mcas.server.api.DayService
 import com.mcas.core.api.LabPointDto
 import com.mcas.core.api.LabReportDto
@@ -14,9 +15,9 @@ import com.mcas.server.api.toLabTestDto
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Seeds
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import java.math.BigDecimal
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -43,7 +44,7 @@ object LabReport {
     private val FACTOR = BigDecimal("1.2")
     private val OFFSET = BigDecimal(2)
 
-    fun build(conn: Connection, store: RowStore, zone: ZoneId): LabReportDto {
+    fun build(conn: Sql, store: RowStore, zone: ZoneId): LabReportDto {
         val tests = store.list(conn, Tables.labTests, "deleted = 0").map { it.toLabTestDto() }
         val results = store.list(conn, Tables.labResults, "deleted = 0", orderBy = "date, COALESCE(timestamp, 0), rowid")
             .map { it.toLabResultDto() }
@@ -258,16 +259,16 @@ object LabReport {
         return untimedNear to null
     }
 
-    private fun episodeStarts(conn: Connection, ids: Set<String>): Map<String, EpisodeStart> {
+    private fun episodeStarts(conn: Sql, ids: Set<String>): Map<String, EpisodeStart> {
         if (ids.isEmpty()) return emptyMap()
         val placeholders = ids.joinToString(",") { "?" }
         return conn.query("SELECT id, startTime FROM episodes WHERE deleted = 0 AND id IN ($placeholders)", *ids.toTypedArray()) {
-            it.getString(1) to EpisodeStart(it.getLong(2))
+            it.string(1) to EpisodeStart(it.getLong(2))
         }.toMap()
     }
 
     /** Reactions that could overlap the day of a baseline draw or the 24 h before it. */
-    private fun reactionWindows(conn: Connection, date: String): ReactionWindows {
+    private fun reactionWindows(conn: Sql, date: String): ReactionWindows {
         val day = LocalDate.parse(date)
         val inputs = DayService.reactionInputs(conn, day.minusDays(3).toString(), day.toString(), minSeverity = 2)
         return ReactionWindows(Reactions.windows(inputs.events, inputs.episodes), inputs.untimedSymptomDates)

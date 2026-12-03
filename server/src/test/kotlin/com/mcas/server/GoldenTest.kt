@@ -1,6 +1,7 @@
 package com.mcas.server
 
 import com.mcas.core.Ids
+import com.mcas.core.store.string
 import com.mcas.core.api.ContainerInput
 import com.mcas.core.api.DayTagInput
 import com.mcas.core.api.DrinkInput
@@ -22,8 +23,8 @@ import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
 import com.mcas.core.api.VitalInput
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
-import com.mcas.server.db.toMap
+import com.mcas.core.store.query
+import com.mcas.core.store.toMap
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -370,7 +371,7 @@ class GoldenTest {
                 put("op", rs.getString(4))
                 put("source", rs.getString(5))
                 put("at", rs.getLong(6))
-                put("snapshot", Json.parseToJsonElement(rs.getString(7)))
+                put("snapshot", Json.parseToJsonElement(rs.string(7)))
             }
         }.forEach { out.append(it.toString()).append('\n') }
         for (spec in Tables.all.sortedBy { it.name }) {

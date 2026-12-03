@@ -10,12 +10,12 @@ import com.mcas.server.db.RowStore
 import com.mcas.server.db.Stored
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.queryOne
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,7 +34,7 @@ import com.mcas.core.api.ProfileMedicationDto
 class ProfileService(private val db: Database, private val store: RowStore, private val zone: ZoneId) {
     fun get(): ProfileDto = db.read { conn -> read(conn) }
 
-    internal fun read(conn: Connection): ProfileDto =
+    internal fun read(conn: Sql): ProfileDto =
         store.get(conn, Tables.profile, ID)?.takeUnless { it.deleted }?.toProfileDto() ?: EMPTY
 
     fun put(input: ProfileInput): ProfileDto {

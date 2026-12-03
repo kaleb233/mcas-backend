@@ -1,6 +1,7 @@
 package com.mcas.server.api
 
 import com.mcas.server.analysis.Adherence
+import com.mcas.core.store.string
 import com.mcas.server.analysis.AnalysisData
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.Category
@@ -15,8 +16,8 @@ import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Seeds
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
-import java.sql.Connection
+import com.mcas.core.store.query
+import com.mcas.core.store.Sql
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -107,7 +108,7 @@ class ReportService(
         }
     }
 
-    private fun summary(conn: Connection, data: AnalysisData, inputs: ReactionInputs, fromS: String, toS: String): ReportSummaryDto {
+    private fun summary(conn: Sql, data: AnalysisData, inputs: ReactionInputs, fromS: String, toS: String): ReportSummaryDto {
         val reactions = data.reactions(ReactionSource.entries.toSet(), 2)
         val perDay = reactionsPerDay(data)
         val vitals = RestingVitals.daily(RestingVitals.load(conn, fromS, toS), RestingVitals.reactionWindows(inputs.events, inputs.episodes))
@@ -161,7 +162,7 @@ class ReportService(
     }
 
     /** Symptom entries of any severity plus SYMPTOM tags, by symptom; unlinked tags by their own name. */
-    private fun symptoms(conn: Connection, fromS: String, toS: String): List<ReportSymptomDto> {
+    private fun symptoms(conn: Sql, fromS: String, toS: String): List<ReportSymptomDto> {
         class Acc(val organ: String, val defId: String?, val tagId: String?) {
             val days = HashSet<String>()
             var entries = 0
@@ -180,7 +181,7 @@ class ReportService(
             WHERE e.deleted = 0 AND e.date BETWEEN ? AND ?
             """.trimIndent(),
             fromS, toS,
-        ) { rs -> add(rs.getString(2), rs.getString(4), rs.getString(2), null, rs.getString(1), rs.getInt(3)) }
+        ) { rs -> add(rs.string(2), rs.string(4), rs.getString(2), null, rs.string(1), rs.getInt(3)) }
         conn.query(
             """
             SELECT t.date, g.id, g.symptomDefId, COALESCE(d.organSystem, 'OTHER') FROM day_tags t
@@ -190,8 +191,8 @@ class ReportService(
             fromS, toS,
         ) { rs ->
             val defId = rs.getString(3)
-            if (defId != null) add(defId, rs.getString(4), defId, null, rs.getString(1), 2)
-            else add("tag:${rs.getString(2)}", "OTHER", null, rs.getString(2), rs.getString(1), 2)
+            if (defId != null) add(defId, rs.string(4), defId, null, rs.string(1), 2)
+            else add("tag:${rs.getString(2)}", "OTHER", null, rs.getString(2), rs.string(1), 2)
         }
         val order = Seeds.ORGAN_SYSTEMS
         return acc.values
@@ -200,7 +201,7 @@ class ReportService(
     }
 
     /** All intakes from a day before to a day after the period (reactions at the edges need their windows). */
-    private fun intakes(conn: Connection, from: LocalDate, to: LocalDate): List<Intake> = conn.query(
+    private fun intakes(conn: Sql, from: LocalDate, to: LocalDate): List<Intake> = conn.query(
         """
         SELECT e.medicationDefId, e.date, e.timestamp, e.dose, d.asNeeded, d.kind FROM medication_entries e
         JOIN medication_defs d ON d.id = e.medicationDefId
@@ -209,8 +210,8 @@ class ReportService(
         from.minusDays(1).toString(), to.plusDays(1).toString(),
     ) { rs ->
         Intake(
-            medicationDefId = rs.getString(1),
-            date = rs.getString(2),
+            medicationDefId = rs.string(1),
+            date = rs.string(2),
             time = rs.getLong(3),
             dose = rs.getDouble(4).takeUnless { rs.wasNull() },
             acute = rs.getInt(5) != 0 || rs.getString(6) == "EMERGENCY",
@@ -218,7 +219,7 @@ class ReportService(
     }
 
     /** Episodes in the period and critical reactions without one, oldest first. */
-    private fun reactions(conn: Connection, inputs: ReactionInputs, intakes: List<Intake>, fromS: String, toS: String): List<ReportReactionDto> {
+    private fun reactions(conn: Sql, inputs: ReactionInputs, intakes: List<Intake>, fromS: String, toS: String): List<ReportReactionDto> {
         val episodes = store.list(conn, Tables.episodes, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromS, toS)).map { it.toEpisodeDto() }
             .associateBy { it.id }
         val symptomDefs = conn.query("SELECT id, symptomDefId FROM symptom_entries WHERE deleted = 0 AND date BETWEEN ? AND ?", fromS, toS) {
@@ -227,7 +228,7 @@ class ReportService(
         val tryptase = conn.query(
             "SELECT episodeId, id FROM lab_results WHERE deleted = 0 AND labTestId = ? AND context = 'ACUTE' AND episodeId IS NOT NULL ORDER BY date",
             Seeds.labTestId(Seeds.TRYPTASE),
-        ) { it.getString(1) to it.getString(2) }.groupBy({ it.first }, { it.second })
+        ) { it.string(1) to it.string(2) }.groupBy({ it.first }, { it.second })
         val photos = conn.query(
             "SELECT episodeId, COUNT(*) FROM attachments WHERE deleted = 0 AND kind = 'PHOTO' AND episodeId IS NOT NULL GROUP BY episodeId",
         ) { it.getString(1) to it.getInt(2) }.toMap()
@@ -260,7 +261,7 @@ class ReportService(
             }
     }
 
-    private fun medicationUse(conn: Connection, intakes: List<Intake>, days: Int): List<ReportMedicationUseDto> {
+    private fun medicationUse(conn: Sql, intakes: List<Intake>, days: Int): List<ReportMedicationUseDto> {
         val asNeeded = conn.query("SELECT id, asNeeded FROM medication_defs WHERE deleted = 0") { it.getString(1) to (it.getInt(2) != 0) }.toMap()
         return intakes.groupBy { it.medicationDefId }.map { (id, list) ->
             val rescue = asNeeded[id] == true
@@ -275,7 +276,7 @@ class ReportService(
     }
 
     /** Phases overlapping the period, with the adherence inside the period (only logged days count). */
-    private fun phases(conn: Connection, intakes: List<Intake>, from: LocalDate, to: LocalDate, today: LocalDate): List<ReportPhaseDto> {
+    private fun phases(conn: Sql, intakes: List<Intake>, from: LocalDate, to: LocalDate, today: LocalDate): List<ReportPhaseDto> {
         val fromS = from.toString()
         val toS = to.toString()
         val inPeriod = intakes.filter { it.date in fromS..toS }
@@ -300,10 +301,10 @@ class ReportService(
         }
     }
 
-    private fun foods(conn: Connection): ReportFoodsDto {
+    private fun foods(conn: Sql): ReportFoodsDto {
         val byTolerance = conn.query(
             "SELECT id, tolerance FROM food_items WHERE deleted = 0 AND tolerance IN ('SAFE', 'DOSE_DEPENDENT', 'AVOID') ORDER BY name COLLATE NOCASE",
-        ) { it.getString(2) to it.getString(1) }.groupBy({ it.first }, { it.second })
+        ) { it.string(2) to it.string(1) }.groupBy({ it.first }, { it.second })
         return ReportFoodsDto(byTolerance["SAFE"].orEmpty(), byTolerance["DOSE_DEPENDENT"].orEmpty(), byTolerance["AVOID"].orEmpty())
     }
 

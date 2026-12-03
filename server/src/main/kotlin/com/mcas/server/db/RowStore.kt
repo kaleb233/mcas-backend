@@ -1,9 +1,15 @@
 package com.mcas.server.db
 
+import com.mcas.core.store.query
+import com.mcas.core.store.string
+import com.mcas.core.store.queryOne
+import com.mcas.core.store.exec
+import com.mcas.core.store.toMap
+import com.mcas.core.store.lastInsertRowId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import java.sql.Connection
+import com.mcas.core.store.Sql
 
 /** A mirror-table row plus its server metadata. */
 data class Stored(
@@ -40,15 +46,15 @@ class RowStore(
 
     fun now(): Long = clock()
 
-    fun get(conn: Connection, spec: TableSpec, id: String): Stored? =
+    fun get(conn: Sql, spec: TableSpec, id: String): Stored? =
         conn.queryOne("SELECT * FROM ${spec.name} WHERE id = ?", id) { toStored(spec, it.toMap()) }
             ?.let { withFoods(conn, spec, listOf(it)).first() }
 
-    fun dailyLogByDate(conn: Connection, date: String): Stored? =
+    fun dailyLogByDate(conn: Sql, date: String): Stored? =
         conn.queryOne("SELECT * FROM daily_logs WHERE date = ?", date) { toStored(Tables.dailyLogs, it.toMap()) }
 
     fun list(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         where: String = "1 = 1",
         args: List<Any?> = emptyList(),
@@ -60,17 +66,17 @@ class RowStore(
         return withFoods(conn, spec, rows)
     }
 
-    fun ids(conn: Connection, spec: TableSpec, includeDeleted: Boolean): Set<String> =
+    fun ids(conn: Sql, spec: TableSpec, includeDeleted: Boolean): Set<String> =
         conn.query(
             "SELECT id FROM ${spec.name}" + if (includeDeleted) "" else " WHERE deleted = 0",
-        ) { it.getString(1) }.toSet()
+        ) { it.string(1) }.toSet()
 
     /**
      * Inserts or updates a row with the complete column set [data] (see [Values.complete]).
      * Returns the new rev.
      */
     fun put(
-        conn: Connection,
+        conn: Sql,
         spec: TableSpec,
         data: Row,
         source: String,
@@ -115,7 +121,7 @@ class RowStore(
     }
 
     /** Marks a row deleted (keeps it as tombstone). Returns the new rev. */
-    fun tombstone(conn: Connection, spec: TableSpec, id: String, source: String, at: Long = now()): Long {
+    fun tombstone(conn: Sql, spec: TableSpec, id: String, source: String, at: Long = now()): Long {
         val current = get(conn, spec, id) ?: throw ValueException("${spec.name}/$id not found")
         val data = LinkedHashMap(current.data)
         data["updatedAt"] = maxOf(at, current.updatedAt)
@@ -123,17 +129,17 @@ class RowStore(
     }
 
     /** The row exactly as written at [rev] (its change_log snapshot), or null if [rev] is not a change of this row. */
-    fun snapshotAt(conn: Connection, table: String, rowId: String, rev: Long): Row? =
+    fun snapshotAt(conn: Sql, table: String, rowId: String, rev: Long): Row? =
         conn.queryOne("SELECT snapshot FROM change_log WHERE rev = ? AND tbl = ? AND rowId = ?", rev, table, rowId) {
-            Values.jsonToRow(Json.parseToJsonElement(it.getString(1)).jsonObject)
+            Values.jsonToRow(Json.parseToJsonElement(it.string(1)).jsonObject)
         }
 
-    fun mealFoodIds(conn: Connection, mealId: String): List<String> =
+    fun mealFoodIds(conn: Sql, mealId: String): List<String> =
         conn.query("SELECT foodItemId FROM ${Tables.MEAL_FOODS} WHERE mealEntryId = ? ORDER BY foodItemId", mealId) {
-            it.getString(1)
+            it.string(1)
         }
 
-    fun mealFoodIds(conn: Connection, mealIds: Collection<String>): Map<String, List<String>> {
+    fun mealFoodIds(conn: Sql, mealIds: Collection<String>): Map<String, List<String>> {
         if (mealIds.isEmpty()) return emptyMap()
         val out = HashMap<String, MutableList<String>>()
         mealIds.chunked(500).forEach { chunk ->
@@ -141,28 +147,28 @@ class RowStore(
             conn.query(
                 "SELECT mealEntryId, foodItemId FROM ${Tables.MEAL_FOODS} WHERE mealEntryId IN ($placeholders) ORDER BY foodItemId",
                 *chunk.toTypedArray(),
-            ) { out.getOrPut(it.getString(1)) { mutableListOf() }.add(it.getString(2)) }
+            ) { out.getOrPut(it.string(1)) { mutableListOf() }.add(it.string(2)) }
         }
         return out
     }
 
-    fun history(conn: Connection, table: String, rowId: String, limit: Int = 100): List<ChangeLogEntry> =
+    fun history(conn: Sql, table: String, rowId: String, limit: Int = 100): List<ChangeLogEntry> =
         conn.query(
             "SELECT rev, tbl, rowId, op, snapshot, source, at FROM change_log WHERE tbl = ? AND rowId = ? ORDER BY rev DESC LIMIT ?",
             table, rowId, limit,
         ) {
             ChangeLogEntry(
                 rev = it.getLong(1),
-                table = it.getString(2),
-                rowId = it.getString(3),
-                op = it.getString(4),
-                snapshot = Json.parseToJsonElement(it.getString(5)).jsonObject,
-                source = it.getString(6),
+                table = it.string(2),
+                rowId = it.string(3),
+                op = it.string(4),
+                snapshot = Json.parseToJsonElement(it.string(5)).jsonObject,
+                source = it.string(6),
                 at = it.getLong(7),
             )
         }
 
-    private fun appendLog(conn: Connection, table: String, rowId: String, op: String, snapshot: Row, source: String): Long {
+    private fun appendLog(conn: Sql, table: String, rowId: String, op: String, snapshot: Row, source: String): Long {
         conn.exec(
             "INSERT INTO change_log (tbl, rowId, op, snapshot, source, at) VALUES (?, ?, ?, ?, ?, ?)",
             table, rowId, op, Values.rowToJson(snapshot).toString(), source, now(),
@@ -170,7 +176,7 @@ class RowStore(
         return conn.lastInsertRowId()
     }
 
-    private fun withFoods(conn: Connection, spec: TableSpec, rows: List<Stored>): List<Stored> {
+    private fun withFoods(conn: Sql, spec: TableSpec, rows: List<Stored>): List<Stored> {
         if (spec !== Tables.mealEntries || rows.isEmpty()) return rows
         val foods = mealFoodIds(conn, rows.map { it.id })
         return rows.map { it.copy(foodIds = foods[it.id].orEmpty()) }

@@ -1,5 +1,6 @@
 package com.mcas.server.web
 
+import com.mcas.core.store.query
 import com.mcas.core.api.API_VERSION
 import com.mcas.core.api.Crud
 import com.mcas.core.api.Endpoints
@@ -51,7 +52,7 @@ import com.mcas.core.api.API_REVISION
 
 fun Route.publicRoutes(s: Services) {
     get("/healthz") {
-        withContext(Dispatchers.IO) { s.db.read { it.createStatement().use { st -> st.execute("SELECT 1") } } }
+        withContext(Dispatchers.IO) { s.db.read { it.query("SELECT 1") { row -> row.getLong(1) } } }
         call.respondText("ok")
     }
 

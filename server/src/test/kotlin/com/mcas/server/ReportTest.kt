@@ -17,7 +17,7 @@ import com.mcas.core.api.SymptomEntryInput
 import com.mcas.server.api.UploadParams
 import com.mcas.core.api.VitalInput
 import com.mcas.server.db.Seeds
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body
 import io.ktor.client.request.get

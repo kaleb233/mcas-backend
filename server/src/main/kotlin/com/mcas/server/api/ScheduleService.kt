@@ -1,6 +1,7 @@
 package com.mcas.server.api
 
 import com.mcas.core.api.ErrorCodes
+import com.mcas.core.store.string
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.Regimens
 import com.mcas.server.analysis.Stats
@@ -10,8 +11,8 @@ import com.mcas.server.db.Row
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
-import com.mcas.server.db.query
-import java.sql.Connection
+import com.mcas.core.store.query
+import com.mcas.core.store.Sql
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -117,7 +118,7 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
         val phases = store.list(conn, Tables.medicationSchedules, "deleted = 0").groupBy { it.data["medicationDefId"] as String }
         val intakes = HashMap<String, MutableList<Pair<LocalDate, Double?>>>()
         conn.query("SELECT medicationDefId, date, dose FROM medication_entries WHERE deleted = 0 ORDER BY date") { rs ->
-            val medication = rs.getString(1)
+            val medication = rs.string(1)
             if (medication in regular) {
                 val dose = rs.getDouble(3).takeUnless { rs.wasNull() }
                 intakes.getOrPut(medication) { mutableListOf() } += LocalDate.parse(rs.getString(2)) to dose
@@ -169,7 +170,7 @@ class ScheduleService(private val db: Database, private val store: RowStore, pri
     }
 
     /** Phases of one medication must not overlap: adherence and before/after need one plan per day. */
-    private fun checkOverlap(conn: Connection, values: Row, exceptId: String?) {
+    private fun checkOverlap(conn: Sql, values: Row, exceptId: String?) {
         val start = values["startDate"] as String
         val end = values["endDate"] as String? ?: OPEN_END
         val others = store.list(

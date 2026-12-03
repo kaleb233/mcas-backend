@@ -1,13 +1,14 @@
 package com.mcas.server.importexport
 
+import com.mcas.server.db.sql
 import com.mcas.server.api.ApiException
 import com.mcas.server.db.Row
 import com.mcas.server.db.TableSpec
 import com.mcas.server.db.Tables
 import com.mcas.server.db.ValueException
 import com.mcas.server.db.Values
-import com.mcas.server.db.query
-import com.mcas.server.db.toMap
+import com.mcas.core.store.query
+import com.mcas.core.store.toMap
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -49,7 +50,8 @@ object ImportSources {
 
     fun readAppDb(file: Path): ImportSource {
         val warnings = mutableListOf<String>()
-        DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { conn ->
+        DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { raw ->
+            val conn = raw.sql
             val tables = conn.query("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(1) }.toSet()
             if ("flyway_schema_history" in tables) {
                 invalid("this is a server backup; restore it under Settings → Backups instead")
@@ -66,6 +68,7 @@ object ImportSources {
             }
             val foods = if (Tables.MEAL_FOODS in tables) {
                 conn.query("SELECT mealEntryId, foodItemId FROM ${Tables.MEAL_FOODS}") { it.getString(1) to it.getString(2) }
+                    .mapNotNull { (meal, food) -> if (meal != null && food != null) meal to food else null }
                     .groupBy({ it.first }, { it.second })
             } else {
                 emptyMap()

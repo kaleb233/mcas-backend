@@ -1,6 +1,7 @@
 package com.mcas.server.api
 
 import com.mcas.server.analysis.EpisodeSpan
+import com.mcas.core.store.string
 import com.mcas.server.analysis.NightNormalization
 import com.mcas.server.analysis.ReactionEvent
 import com.mcas.server.analysis.ReactionSource
@@ -10,9 +11,9 @@ import com.mcas.server.analysis.StandTestEvaluator
 import com.mcas.server.db.Database
 import com.mcas.server.db.RowStore
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import com.mcas.server.files.FileStore
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -77,21 +78,21 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 from, to,
             ) { rs ->
                 val target = if (rs.getInt(2) != 0) fluidNight else fluidDay
-                target.merge(rs.getString(1), rs.getInt(3), Int::plus)
+                target.merge(rs.string(1), rs.getInt(3), Int::plus)
             }
             val nightWakes = HashMap<String, Int>()
             conn.query(
                 "SELECT date, COUNT(*), COALESCE(SUM(drinkVolumeMl), 0) FROM night_entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date",
                 from, to,
             ) { rs ->
-                nightWakes[rs.getString(1)] = rs.getInt(2)
-                fluidNight.merge(rs.getString(1), rs.getInt(3), Int::plus)
+                nightWakes[rs.string(1)] = rs.getInt(2)
+                fluidNight.merge(rs.string(1), rs.getInt(3), Int::plus)
             }
             val mealCount = HashMap<String, Int>()
             conn.query(
                 "SELECT date, COUNT(*) FROM meal_entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date",
                 from, to,
-            ) { rs -> mealCount[rs.getString(1)] = rs.getInt(2) }
+            ) { rs -> mealCount[rs.string(1)] = rs.getInt(2) }
             val foods = HashMap<String, LinkedHashSet<String>>()
             conn.query(
                 """
@@ -101,20 +102,20 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 ORDER BY m.timestamp
                 """.trimIndent(),
                 from, to,
-            ) { rs -> foods.getOrPut(rs.getString(1)) { LinkedHashSet() }.add(rs.getString(2)) }
+            ) { rs -> foods.getOrPut(rs.string(1)) { LinkedHashSet() }.add(rs.string(2)) }
             val meds = HashMap<String, MutableList<DayMedicationDto>>()
             conn.query(
                 "SELECT date, medicationDefId, dose FROM medication_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
                 from, to,
             ) { rs ->
                 val dose = rs.getDouble(3).takeUnless { rs.wasNull() }
-                meds.getOrPut(rs.getString(1)) { mutableListOf() }.add(DayMedicationDto(rs.getString(2), dose))
+                meds.getOrPut(rs.string(1)) { mutableListOf() }.add(DayMedicationDto(rs.string(2), dose))
             }
             val tags = HashMap<String, LinkedHashSet<String>>()
             conn.query(
                 "SELECT date, tagId FROM day_tags WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY COALESCE(timestamp, 0)",
                 from, to,
-            ) { rs -> tags.getOrPut(rs.getString(1)) { LinkedHashSet() }.add(rs.getString(2)) }
+            ) { rs -> tags.getOrPut(rs.string(1)) { LinkedHashSet() }.add(rs.string(2)) }
 
             val inputs = reactionInputs(conn, from, to)
             val reactionsByDate = Reactions.cluster(inputs.events, inputs.episodes).groupingBy { it.date }.eachCount()
@@ -170,11 +171,11 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 ORDER BY timestamp
                 """.trimIndent(),
                 episode.id, episode.startTime - Reactions.EPISODE_LEAD_MS, end,
-            ) { it.getString(1) to it.getString(2) }
+            ) { it.string(1) to it.string(2) }
             val medications = conn.query(
                 "SELECT id FROM medication_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",
                 episode.startTime - 30 * 60 * 1000, end,
-            ) { it.getString(1) }
+            ) { it.string(1) }
             EpisodeSummaryDto(
                 episode = episode,
                 symptomEntryIds = symptoms.map { it.first },
@@ -250,7 +251,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
          * are timed events at the logging time, flagged approximate; back-dated or untimed tags only
          * count at day level.
          */
-        fun reactionInputs(conn: Connection, from: String, to: String, minSeverity: Int = 2): ReactionInputs {
+        fun reactionInputs(conn: Sql, from: String, to: String, minSeverity: Int = 2): ReactionInputs {
             val events = mutableListOf<ReactionEvent>()
             val symptomsByDate = HashMap<String, MutableList<Pair<String, Int>>>()
             val untimed = HashSet<String>()
@@ -263,9 +264,9 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 """.trimIndent(),
                 from, to,
             ) { rs ->
-                val date = rs.getString(2)
+                val date = rs.string(2)
                 val severity = rs.getInt(4)
-                val organ = rs.getString(7)
+                val organ = rs.string(7)
                 symptomsByDate.getOrPut(date) { mutableListOf() } += organ to severity
                 if (severity >= minSeverity) {
                     events += ReactionEvent(
@@ -274,7 +275,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
                         source = ReactionSource.SYMPTOM,
                         severity = severity,
                         organSystem = organ,
-                        refId = rs.getString(1),
+                        refId = rs.string(1),
                         episodeId = rs.getString(6),
                         approximate = rs.getInt(5) != 0,
                         durationMin = rs.getInt(8).takeUnless { rs.wasNull() },
@@ -292,13 +293,13 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 """.trimIndent(),
                 from, to,
             ) { rs ->
-                val date = rs.getString(2)
-                val organ = rs.getString(5)
+                val date = rs.string(2)
+                val organ = rs.string(5)
                 symptomsByDate.getOrPut(date) { mutableListOf() } += organ to 2
                 val timestamp = rs.getLong(3).takeUnless { rs.wasNull() }
                 val createdAt = rs.getLong(4)
                 if (timestamp != null && kotlin.math.abs(timestamp - createdAt) <= 2 * 60 * 1000) {
-                    events += ReactionEvent(timestamp, date, ReactionSource.TAG, 2, organ, rs.getString(1), approximate = true)
+                    events += ReactionEvent(timestamp, date, ReactionSource.TAG, 2, organ, rs.string(1), approximate = true)
                 } else {
                     untimed += date
                 }
@@ -309,8 +310,8 @@ class DayService(private val db: Database, private val store: RowStore, private 
                 from, to,
             ) { rs ->
                 EpisodeSpan(
-                    id = rs.getString(1),
-                    date = rs.getString(2),
+                    id = rs.string(1),
+                    date = rs.string(2),
                     start = rs.getLong(3),
                     end = rs.getLong(4).takeUnless { rs.wasNull() },
                     grade = rs.getInt(5),

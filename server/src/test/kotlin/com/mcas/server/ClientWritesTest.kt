@@ -18,7 +18,7 @@ import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.StandTestDto
 import com.mcas.core.api.TagDto
 import com.mcas.core.api.TimelineDto
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

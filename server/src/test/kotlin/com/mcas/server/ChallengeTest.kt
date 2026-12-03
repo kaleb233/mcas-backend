@@ -1,6 +1,7 @@
 package com.mcas.server
 
 import com.mcas.server.analysis.Reactions
+import com.mcas.core.store.string
 import com.mcas.core.api.ApplyVerdictInput
 import com.mcas.core.api.ChallengeDto
 import com.mcas.core.api.ChallengeEvaluationDto
@@ -19,7 +20,7 @@ import com.mcas.core.api.OverviewDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.server.db.Seeds
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -329,7 +330,7 @@ class ChallengeTest {
                 WHERE x.foodItemId = ? AND m.origin = 'import' ORDER BY m.timestamp DESC LIMIT 1
                 """.trimIndent(),
                 world.foods.getValue("Birne"),
-            ) { Triple(it.getString(1), it.getLong(2), it.getString(3)) }.single()
+            ) { Triple(it.string(1), it.getLong(2), it.string(3)) }.single()
         }
         val linked = services.challenges.create(
             ChallengeInput(world.foods.getValue("Birne"), fixtureMeal.third, "DONE", 72, listOf(step(0, "1", fixtureMeal.first, fixtureMeal.second, "NONE")), "UNCLEAR"),

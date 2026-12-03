@@ -1,12 +1,13 @@
 package com.mcas.server
 
+import com.mcas.core.store.string
 import com.mcas.core.api.DeviceDto
 import com.mcas.core.api.ErrorDto
 import com.mcas.core.api.PairResultDto
 import com.mcas.core.api.PairingCodeDto
 import com.mcas.core.api.UserDto
 import com.mcas.server.auth.DeviceService
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -85,7 +86,7 @@ class DevicesTest {
             val third = client.post("/api/devices/pairing").body<PairingCodeDto>()
             val token = app.pair(third.code).body<PairResultDto>().token
             val stored = services.db.read { conn ->
-                conn.query("SELECT tokenHash FROM devices") { it.getString(1) } + conn.query("SELECT codeHash FROM pairing_codes") { it.getString(1) }
+                conn.query("SELECT tokenHash FROM devices") { it.string(1) } + conn.query("SELECT codeHash FROM pairing_codes") { it.string(1) }
             }
             assertTrue(stored.none { it.contains(token) || it.contains(third.code.replace("-", "")) })
             assertTrue(stored.all { it.matches(Regex("^[0-9a-f]{64}$")) })

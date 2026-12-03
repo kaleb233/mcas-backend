@@ -1,12 +1,14 @@
 package com.mcas.server.backup
 
+import com.mcas.server.db.sql
+import com.mcas.core.store.Sql
 import com.mcas.server.api.ApiException
 import com.mcas.core.api.BackupDto
 import com.mcas.server.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import io.ktor.http.HttpStatusCode
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
@@ -31,9 +33,9 @@ class BackupService(
     private val zone: ZoneId,
     private val clock: () -> Long = System::currentTimeMillis,
     /** Runs in the first write after a restore, e.g. to add seeds an older backup does not have yet. */
-    private val afterRestore: (java.sql.Connection) -> Unit = {},
+    private val afterRestore: (Sql) -> Unit = {},
     /** Captures state that must survive a restore (paired devices) and returns how to put it back. */
-    private val preserve: (java.sql.Connection) -> (java.sql.Connection) -> Unit = { {} },
+    private val preserve: (Sql) -> (Sql) -> Unit = { {} },
     /** After a restore has completed (live updates tell clients to reload). */
     private val restored: () -> Unit = {},
 ) {
@@ -108,8 +110,8 @@ class BackupService(
         if (!header.contentEquals("SQLite format 3\u0000".toByteArray(Charsets.US_ASCII))) {
             throw ApiException(HttpStatusCode.BadRequest, "invalid_backup", "not a SQLite database")
         }
-        val tables = DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { conn ->
-            conn.query("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(1) }.toSet()
+        val tables = DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { raw ->
+            raw.sql.query("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(1) }.toSet()
         }
         val required = setOf("flyway_schema_history", "change_log", "users", "daily_logs")
         if (!tables.containsAll(required)) {

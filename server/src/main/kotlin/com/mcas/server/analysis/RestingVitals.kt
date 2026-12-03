@@ -1,8 +1,9 @@
 package com.mcas.server.analysis
 
 import com.mcas.core.api.DayVitalsDto
-import com.mcas.server.db.query
-import java.sql.Connection
+import com.mcas.core.store.string
+import com.mcas.core.store.query
+import com.mcas.core.store.Sql
 
 data class VitalObs(
     val id: String,
@@ -27,7 +28,7 @@ object RestingVitals {
     /** A symptom without a duration counts as lasting one hour for "during a reaction". */
     const val UNDATED_EVENT_MS = Reactions.HOUR
 
-    fun load(conn: Connection, from: String, to: String): List<VitalObs> = conn.query(
+    fun load(conn: Sql, from: String, to: String): List<VitalObs> = conn.query(
         """
         SELECT id, date, timestamp, position, heartRate, systolic, diastolic, spo2
         FROM vital_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp, rowid
@@ -35,7 +36,7 @@ object RestingVitals {
         from, to,
     ) { rs ->
         fun int(i: Int) = rs.getInt(i).takeUnless { rs.wasNull() }
-        VitalObs(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4), int(5), int(6), int(7), int(8))
+        VitalObs(rs.string(1), rs.string(2), rs.getLong(3), rs.string(4), int(5), int(6), int(7), int(8))
     }
 
     /** Reaction stretches as for every reaction: symptoms from severity 2, live SYMPTOM tags and episodes. */

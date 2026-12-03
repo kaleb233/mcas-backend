@@ -1,12 +1,13 @@
 package com.mcas.server.auth
 
 import com.mcas.server.api.ApiException
+import com.mcas.core.store.string
 import com.mcas.core.api.UserDto
 import com.mcas.server.api.badRequest
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
-import com.mcas.server.db.exec
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.exec
+import com.mcas.core.store.queryOne
 import com.password4j.Argon2Function
 import com.password4j.Password
 import com.password4j.types.Argon2
@@ -59,7 +60,7 @@ class AuthService(
         limiter.check(clientKey)
         val row = db.read { conn ->
             conn.queryOne("SELECT id, username, passwordHash FROM users WHERE username = ?", username.trim()) {
-                Triple(it.getString(1), it.getString(2), it.getString(3))
+                Triple(it.string(1), it.string(2), it.string(3))
             }
         }
         val ok = if (row == null) {
@@ -87,7 +88,7 @@ class AuthService(
                 WHERE s.tokenHash = ? AND s.expiresAt > ?
                 """.trimIndent(),
                 tokenHash, now,
-            ) { UserDto(it.getString(1), it.getString(2)) }
+            ) { UserDto(it.string(1), it.string(2)) }
         } ?: return null
         val last = lastTouch[tokenHash] ?: 0L
         if (now - last > TOUCH_INTERVAL_MS) {

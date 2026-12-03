@@ -4,7 +4,7 @@ import com.mcas.server.db.Ids
 import com.mcas.server.db.SettingsStore
 import com.mcas.server.db.Tables
 import com.mcas.server.db.Values
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit

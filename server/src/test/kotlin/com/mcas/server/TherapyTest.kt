@@ -1,6 +1,7 @@
 package com.mcas.server
 
 import com.mcas.server.analysis.AnalysisData
+import com.mcas.core.store.string
 import com.mcas.server.analysis.BeforeAfter
 import com.mcas.server.analysis.Blocks
 import com.mcas.server.analysis.ChangeKind
@@ -16,7 +17,7 @@ import com.mcas.core.api.ScheduleSuggestionDto
 import com.mcas.core.api.TherapyChangeDto
 import com.mcas.core.api.TherapyReportDto
 import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
@@ -113,7 +114,7 @@ class TherapyTest {
         services.db.write { conn ->
             val two = conn.query(
                 "SELECT id FROM medication_entries WHERE medicationDefId = ? AND date = '2026-10-01' ORDER BY timestamp LIMIT 2", cromo,
-            ) { it.getString(1) }
+            ) { it.string(1) }
             two.forEach { services.store.tombstone(conn, Tables.medicationEntries, it, "test") }
         }
         val adherence = services.analysis.therapy().adherence.single { it.scheduleId == phase.id }
@@ -195,7 +196,7 @@ class TherapyTest {
                 SELECT t.id FROM day_tags t JOIN tags g ON g.id = t.tagId
                 WHERE g.category = 'SYMPTOM' AND t.date >= '2026-09-22' AND t.deleted = 0
                 """.trimIndent(),
-            ) { it.getString(1) }
+            ) { it.string(1) }
             tags.filter { Math.floorMod(it.hashCode(), 5) != 0 }.forEach { services.store.tombstone(conn, Tables.dayTags, it, "test") }
         }
         val phase = services.schedules.create(ScheduleInput(meds.getValue("Cromoglicinsaeure"), "2026-09-22", null, 200.0, 4, 0))
@@ -221,7 +222,7 @@ class TherapyTest {
                 WHERE x.foodItemId = ? AND m.date BETWEEN '2026-11-01' AND '2026-11-15' ORDER BY m.timestamp
                 """.trimIndent(),
                 birne,
-            ) { it.getString(1) to it.getString(2) }.first()
+            ) { it.string(1) to it.string(2) }.first()
         }
         services.challenges.create(ChallengeInput(birne, mealDate, "DONE", 72, listOf(ChallengeStepDto(0, "1 Stück", mealId)), "TOLERATED"))
 
