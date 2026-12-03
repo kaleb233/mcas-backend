@@ -1,5 +1,6 @@
 package com.mcas.server.api
 
+import com.mcas.core.Rules.Profile as Limits
 import com.mcas.core.merge.ThreeWayMerge
 import com.mcas.server.AppJson
 import com.mcas.server.db.Database
@@ -76,65 +77,65 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
         fun pastDate(value: String?, field: String): String? {
             val text = Validation.text(value, field, 10) ?: return null
             val date = Validation.date(text, field)
-            if (LocalDate.parse(date).isAfter(today) || date < "1900-01-01") badRequest("validation", "$field must not be in the future")
+            if (LocalDate.parse(date).isAfter(today) || date < Limits.EARLIEST_DATE) badRequest("validation", "$field must not be in the future")
             return date
         }
         fun <T> list(items: List<T>, field: String, max: Int, clean: (T) -> T): List<T> {
             if (items.size > max) badRequest("validation", "at most $max $field")
             return items.map(clean)
         }
-        val diagnoses = list(input.diagnoses, "diagnoses", MAX_ITEMS) {
+        val diagnoses = list(input.diagnoses, "diagnoses", Limits.MAX_DIAGNOSES) {
             ProfileDiagnosisDto(
-                text = Validation.text(it.text, "diagnoses.text", 200, required = true)!!,
-                status = Validation.oneOf(it.status, "diagnoses.status", DIAGNOSIS_STATUSES)!!,
-                since = Validation.text(it.since, "diagnoses.since", 30),
+                text = Validation.text(it.text, "diagnoses.text", Limits.DIAGNOSIS_MAX, required = true)!!,
+                status = Validation.oneOf(it.status, "diagnoses.status", Limits.DIAGNOSIS_STATUSES)!!,
+                since = Validation.text(it.since, "diagnoses.since", Limits.SINCE_MAX),
             )
         }
-        val intolerances = list(input.intolerances, "intolerances", MAX_INTOLERANCES) {
+        val intolerances = list(input.intolerances, "intolerances", Limits.MAX_INTOLERANCES) {
             ProfileIntoleranceDto(
-                substance = Validation.text(it.substance, "intolerances.substance", 100, required = true)!!,
-                kind = Validation.oneOf(it.kind, "intolerances.kind", INTOLERANCE_KINDS)!!,
-                reaction = Validation.text(it.reaction, "intolerances.reaction", 200),
+                substance = Validation.text(it.substance, "intolerances.substance", Limits.SUBSTANCE_MAX, required = true)!!,
+                kind = Validation.oneOf(it.kind, "intolerances.kind", Limits.INTOLERANCE_KINDS)!!,
+                reaction = Validation.text(it.reaction, "intolerances.reaction", Limits.REACTION_MAX),
                 severe = it.severe,
             )
         }
-        val meds = list(input.emergencyMeds, "emergency medications", MAX_MEDS) {
+        val meds = list(input.emergencyMeds, "emergency medications", Limits.MAX_EMERGENCY_MEDS) {
             ProfileMedicationDto(
                 medicationDefId = it.medicationDefId?.takeIf { id -> id.isNotBlank() },
-                name = Validation.text(it.name, "emergencyMeds.name", 100, required = true)!!,
-                dose = Validation.text(it.dose, "emergencyMeds.dose", 100),
-                instructions = Validation.text(it.instructions, "emergencyMeds.instructions", 500),
+                name = Validation.text(it.name, "emergencyMeds.name", Limits.MEDICATION_MAX, required = true)!!,
+                dose = Validation.text(it.dose, "emergencyMeds.dose", Limits.DOSE_MAX),
+                instructions = Validation.text(it.instructions, "emergencyMeds.instructions", Limits.INSTRUCTIONS_MAX),
             )
         }
-        val contacts = list(input.contacts, "contacts", MAX_PEOPLE) {
+        val contacts = list(input.contacts, "contacts", Limits.MAX_CONTACTS) {
             ProfileContactDto(
-                name = Validation.text(it.name, "contacts.name", 100, required = true)!!,
-                relation = Validation.text(it.relation, "contacts.relation", 50),
-                phone = Validation.text(it.phone, "contacts.phone", 40, required = true)!!,
+                name = Validation.text(it.name, "contacts.name", Limits.PERSON_MAX, required = true)!!,
+                relation = Validation.text(it.relation, "contacts.relation", Limits.RELATION_MAX),
+                phone = Validation.text(it.phone, "contacts.phone", Limits.PHONE_MAX, required = true)!!,
             )
         }
-        val doctors = list(input.doctors, "doctors", MAX_PEOPLE) {
+        val doctors = list(input.doctors, "doctors", Limits.MAX_DOCTORS) {
             ProfileDoctorDto(
-                name = Validation.text(it.name, "doctors.name", 100, required = true)!!,
-                specialty = Validation.text(it.specialty, "doctors.specialty", 100),
-                phone = Validation.text(it.phone, "doctors.phone", 40),
-                address = Validation.text(it.address, "doctors.address", 200),
+                name = Validation.text(it.name, "doctors.name", Limits.PERSON_MAX, required = true)!!,
+                specialty = Validation.text(it.specialty, "doctors.specialty", Limits.SPECIALTY_MAX),
+                phone = Validation.text(it.phone, "doctors.phone", Limits.PHONE_MAX),
+                address = Validation.text(it.address, "doctors.address", Limits.ADDRESS_MAX),
             )
         }
         return mapOf(
-            "name" to Validation.text(input.name, "name", 100),
+            "name" to Validation.text(input.name, "name", Limits.NAME_MAX),
             "birthDate" to pastDate(input.birthDate, "birthDate"),
-            "bloodType" to Validation.oneOf(Validation.text(input.bloodType, "bloodType", 3), "bloodType", BLOOD_TYPES, nullable = true),
+            "bloodType" to Validation.oneOf(Validation.text(input.bloodType, "bloodType", 3), "bloodType", Limits.BLOOD_TYPES, nullable = true),
             "diagnoses" to encode(ProfileDiagnosisDto.serializer(), diagnoses),
             "intolerances" to encode(ProfileIntoleranceDto.serializer(), intolerances),
             "emergencyMeds" to encode(ProfileMedicationDto.serializer(), meds),
             "contacts" to encode(ProfileContactDto.serializer(), contacts),
             "doctors" to encode(ProfileDoctorDto.serializer(), doctors),
-            "emergencyPlan" to Validation.text(input.emergencyPlan, "emergencyPlan", 4000),
-            "emergencyPlanAuthor" to Validation.text(input.emergencyPlanAuthor, "emergencyPlanAuthor", 100),
+            "emergencyPlan" to Validation.text(input.emergencyPlan, "emergencyPlan", Limits.PLAN_MAX),
+            "emergencyPlanAuthor" to Validation.text(input.emergencyPlanAuthor, "emergencyPlanAuthor", Limits.PLAN_AUTHOR_MAX),
             "emergencyPlanDate" to pastDate(input.emergencyPlanDate, "emergencyPlanDate"),
-            "anesthesiaNotes" to Validation.text(input.anesthesiaNotes, "anesthesiaNotes", 2000),
-            "notes" to Validation.text(input.notes, "notes", 2000),
+            "anesthesiaNotes" to Validation.text(input.anesthesiaNotes, "anesthesiaNotes", Limits.ANESTHESIA_MAX),
+            "notes" to Validation.text(input.notes, "notes", Limits.NOTES_MAX),
         )
     }
 
@@ -144,13 +145,6 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
     companion object {
         /** Fixed, so every client writes the same row. */
         val ID: String = com.mcas.core.Ids.PROFILE_ID
-        val DIAGNOSIS_STATUSES = setOf("CONFIRMED", "SUSPECTED")
-        val INTOLERANCE_KINDS = setOf("DRUG", "EXCIPIENT", "FOOD", "OTHER")
-        val BLOOD_TYPES = setOf("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-")
-        private const val MAX_ITEMS = 20
-        private const val MAX_INTOLERANCES = 50
-        private const val MAX_MEDS = 10
-        private const val MAX_PEOPLE = 10
 
         /** The stored values of a profile nobody has filled in yet: the merge base for `baseRev` 0. */
         private val EMPTY_VALUES: Row = mapOf(

@@ -2,8 +2,8 @@ package com.mcas.core
 
 /**
  * Allowed values and limits of the journal inputs. The server validates with them and clients mirror them, so a
- * form never accepts what the server rejects. Rules of the other modules (labs, challenges, profile, stand test)
- * move here when a client needs them.
+ * form never accepts what the server rejects. Rules of the other modules (labs, challenges, stand test) move here
+ * when a client needs them.
  */
 object Rules {
     val FOOD_CATEGORIES = setOf("MEAT", "FISH", "DAIRY", "GRAIN", "VEGETABLE", "FRUIT", "SWEET", "OTHER")
@@ -56,4 +56,44 @@ object Rules {
 
     /** A client may date a new row back, but not ahead of the server clock by more than this. */
     const val MAX_CLOCK_SKEW_MS = 5 * 60_000L
+
+    /**
+     * The profile behind report and emergency card (ADR 0015). The person enters everything in it; these are only the
+     * limits of the form. Texts are counted after trimming.
+     */
+    object Profile {
+        /** In display order. */
+        val DIAGNOSIS_STATUSES = setOf("CONFIRMED", "SUSPECTED")
+        val INTOLERANCE_KINDS = setOf("DRUG", "EXCIPIENT", "FOOD", "OTHER")
+        val BLOOD_TYPES = setOf("0+", "0-", "A+", "A-", "B+", "B-", "AB+", "AB-")
+
+        const val MAX_DIAGNOSES = 20
+        const val MAX_INTOLERANCES = 50
+        const val MAX_EMERGENCY_MEDS = 10
+        const val MAX_CONTACTS = 10
+        const val MAX_DOCTORS = 10
+
+        /** Birth date and date of the emergency plan: from this day until today. */
+        const val EARLIEST_DATE = "1900-01-01"
+
+        const val NAME_MAX = 100
+        const val DIAGNOSIS_MAX = 200
+        const val SINCE_MAX = 30
+        const val SUBSTANCE_MAX = 100
+        const val REACTION_MAX = 200
+        const val MEDICATION_MAX = 100
+        const val DOSE_MAX = 100
+        const val INSTRUCTIONS_MAX = 500
+
+        /** Name of a contact or a doctor. */
+        const val PERSON_MAX = 100
+        const val RELATION_MAX = 50
+        const val PHONE_MAX = 40
+        const val SPECIALTY_MAX = 100
+        const val ADDRESS_MAX = 200
+        const val PLAN_MAX = 4000
+        const val PLAN_AUTHOR_MAX = 100
+        const val ANESTHESIA_MAX = 2000
+        const val NOTES_MAX = 2000
+    }
 }
