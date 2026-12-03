@@ -1,21 +1,29 @@
 package com.mcas.server.api
 
+import com.mcas.core.service.EntryService
+import com.mcas.core.service.Validation
+import com.mcas.core.service.toChallengeDto
+import com.mcas.core.service.toFoodDto
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
+import com.mcas.core.api.conflict
+import com.mcas.core.store.string
 import com.mcas.server.AppJson
 import com.mcas.server.analysis.AnalysisData
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.ChallengeContext
 import com.mcas.server.analysis.ChallengeEvaluator
 import com.mcas.server.analysis.MealObs
-import com.mcas.server.analysis.Safety
+import com.mcas.core.analysis.Safety
 import com.mcas.server.db.Database
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Stored
-import com.mcas.server.db.Tables
-import com.mcas.server.db.query
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Stored
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
 import kotlinx.serialization.builtins.ListSerializer
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -121,7 +129,7 @@ class ChallengeService(
             val reasons = Safety.reasons(conn, challenge.foodItemId, zone)
             val firstEaten = conn.query(
                 "SELECT x.foodItemId, MIN(m.timestamp) FROM meal_food_cross_ref x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 GROUP BY x.foodItemId",
-            ) { it.getString(1) to it.getLong(2) }.toMap()
+            ) { it.string(1) to it.getLong(2) }.toMap()
             val others = store.list(conn, Tables.foodChallenges, "deleted = 0 AND id <> ?", listOf(challenge.id)).map { it.toChallengeDto() }
             val result = ChallengeEvaluator(challenge, data, ChallengeContext(firstEaten, watch, others, linkedMeals), now).evaluate()
             ChallengeEvaluationDto(
@@ -147,7 +155,7 @@ class ChallengeService(
         reasons = reasons.map { SafetyReasonDto(it.kind, it.time, it.date, it.grade, it.organSystems, it.delayMin, it.episodeId, it.challengeId) },
     )
 
-    private fun linkedMeals(conn: Connection, challenge: ChallengeDto): Map<String, MealObs> {
+    private fun linkedMeals(conn: Sql, challenge: ChallengeDto): Map<String, MealObs> {
         val ids = challenge.steps.mapNotNull { it.mealEntryId }.distinct()
         if (ids.isEmpty()) return emptyMap()
         val meals = store.list(conn, Tables.mealEntries, "deleted = 0 AND id IN (${ids.joinToString(",") { "?" }})", ids)
@@ -157,7 +165,7 @@ class ChallengeService(
         }
     }
 
-    private fun activeId(conn: Connection): String? =
+    private fun activeId(conn: Sql): String? =
         conn.query("SELECT id FROM food_challenges WHERE deleted = 0 AND status = 'ACTIVE' ORDER BY startDate DESC") { it.getString(1) }.firstOrNull()
 
     // ---- Validation ------------------------------------------------------------------------
@@ -200,7 +208,7 @@ class ChallengeService(
      * did not change may have broken since, e.g. after a re-import), only one challenge may be active,
      * and starting needs a fresh safety confirmation when the food is a safety case.
      */
-    private fun prepare(conn: Connection, input: ChallengeInput, current: Stored?): Row {
+    private fun prepare(conn: Sql, input: ChallengeInput, current: Stored?): Row {
         val previous = current?.toChallengeDto()
         input.steps.forEachIndexed { index, step ->
             val mealId = step.mealEntryId ?: return@forEachIndexed

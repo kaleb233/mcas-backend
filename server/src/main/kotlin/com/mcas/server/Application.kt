@@ -1,18 +1,19 @@
 package com.mcas.server
 
+import com.mcas.core.service.Operations
 import com.mcas.server.analysis.AnalysisService
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import com.mcas.server.api.ChallengeService
-import com.mcas.server.api.DayService
-import com.mcas.server.api.EntryService
+import com.mcas.core.service.DayService
+import com.mcas.core.service.EntryService
 import com.mcas.server.api.AttachmentService
 import com.mcas.core.api.ErrorDto
 import com.mcas.server.api.LabService
 import com.mcas.server.api.ScheduleService
-import com.mcas.server.api.ProfileService
+import com.mcas.core.service.ProfileService
 import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
-import com.mcas.server.api.VitalService
+import com.mcas.core.service.VitalService
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
 import com.mcas.server.backup.BackupScheduler
@@ -20,10 +21,10 @@ import com.mcas.server.backup.BackupService
 import com.mcas.server.config.AppConfig
 import com.mcas.server.db.ChangeBus
 import com.mcas.server.db.Database
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Seeds
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Seeds
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.ValueException
+import com.mcas.core.store.ValueException
 import com.mcas.server.files.FileStore
 import com.mcas.server.files.Thumbnails
 import com.mcas.server.importexport.ExportService
@@ -85,7 +86,7 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val files = FileStore(config.filesDir, config.cacheDir)
     val thumbnails = Thumbnails(files)
     val exports = ExportService(db, store, config.tmpDir, config.version, files)
-    val days = DayService(db, store, config.zone, files)
+    val days = DayService(db, store, config.zone, files::exists)
     val entries = EntryService(db, store)
     val analysis = AnalysisService(db, config.zone, clock)
     val schedules = ScheduleService(db, store, entries)
@@ -96,6 +97,8 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
     val profile = ProfileService(db, store, config.zone)
     val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile)
+    /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
+    val operations = Operations(entries, days, profile, vitals, clock, config.zone)
 
     fun start(): Services {
         db.start()
@@ -149,7 +152,7 @@ fun Application.mcasModule(services: Services, startScheduler: Boolean = false) 
     if (config.trustProxy) install(XForwardedHeaders)
     install(StatusPages) {
         exception<ApiException> { call, e ->
-            call.respond(e.status, ErrorDto(e.code, e.message, e.details))
+            call.respond(HttpStatusCode.fromValue(e.status), ErrorDto(e.code, e.message, e.details))
         }
         exception<ValueException> { call, e ->
             call.respond(HttpStatusCode.BadRequest, ErrorDto("validation", e.message))

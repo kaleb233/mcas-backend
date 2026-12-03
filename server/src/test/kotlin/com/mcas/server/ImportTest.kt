@@ -1,20 +1,22 @@
 package com.mcas.server
 
-import com.mcas.server.api.ApiException
+import com.mcas.server.db.sql
+import com.mcas.core.store.Sql
+import com.mcas.core.api.ApiException
+import com.mcas.core.store.string
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
 import com.mcas.core.api.DrinkInput
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.ScheduleInput
 import com.mcas.server.db.Ids
-import com.mcas.server.db.Tables
-import com.mcas.server.db.exec
-import com.mcas.server.db.query
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.Tables
+import com.mcas.core.store.exec
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
 import com.mcas.server.importexport.ImportMode
 import java.nio.file.Files
 import java.nio.file.Path
-import java.sql.Connection
 import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,8 +31,8 @@ class ImportTest {
         "tags" to 13, "day_tags" to 105, "medication_defs" to 5, "medication_entries" to 600, "night_entries" to 91,
     )
 
-    private fun phone(path: Path, block: (Connection) -> Unit) {
-        DriverManager.getConnection("jdbc:sqlite:$path").use(block)
+    private fun phone(path: Path, block: (Sql) -> Unit) {
+        DriverManager.getConnection("jdbc:sqlite:$path").use { block(it.sql) }
     }
 
     private fun liveCount(services: Services, table: String): Int = services.db.read { conn ->
@@ -49,7 +51,7 @@ class ImportTest {
         services.db.read { conn ->
             val foods = conn.queryOne("SELECT COUNT(*) FROM meal_food_cross_ref") { it.getInt(1) }
             assertEquals(1112, foods)
-            val ids = conn.query("SELECT id, date FROM daily_logs") { it.getString(1) to it.getString(2) }
+            val ids = conn.query("SELECT id, date FROM daily_logs") { it.string(1) to it.string(2) }
             ids.forEach { (id, date) -> assertEquals(Ids.dailyLogId(date), id) }
             val comment = conn.queryOne("SELECT comment FROM daily_logs WHERE date = '2026-11-20'") { it.getString(1) }
             assertEquals("Viel \"Stress\", Kopfweh\nabends besser – Ärger mit Büro 😅", comment)
@@ -80,8 +82,8 @@ class ImportTest {
         withServices { other, _ ->
             other.imports.import(exported, ImportMode.MERGE)
             expected.forEach { (table, count) -> assertEquals(count, liveCount(other, table), table) }
-            val a = services.db.read { it.query("SELECT date, energyLevel, urinSG, comment FROM daily_logs ORDER BY date") { rs -> listOf(rs.getString(1), rs.getObject(2), rs.getObject(3), rs.getString(4)) } }
-            val b = other.db.read { it.query("SELECT date, energyLevel, urinSG, comment FROM daily_logs ORDER BY date") { rs -> listOf(rs.getString(1), rs.getObject(2), rs.getObject(3), rs.getString(4)) } }
+            val a = services.db.read { it.query("SELECT date, energyLevel, urinSG, comment FROM daily_logs ORDER BY date") { rs -> listOf(rs.getString(1), rs.value(2), rs.value(3), rs.getString(4)) } }
+            val b = other.db.read { it.query("SELECT date, energyLevel, urinSG, comment FROM daily_logs ORDER BY date") { rs -> listOf(rs.getString(1), rs.value(2), rs.value(3), rs.getString(4)) } }
             assertEquals(a, b)
         }
         // importing the CSV and then the database backup of the same data is a no-op
@@ -243,7 +245,7 @@ class ImportTest {
             }
             services.imports.import(Fixtures.appBackup, ImportMode.REPLACE)
             assertEquals(listOf(challenge.id), services.challenges.list().map { it.id })
-            assertEquals(listOf(phase.id), services.schedules.list().map { it.id })
+            assertEquals(listOf(phase.id), services.entries.schedules().map { it.id })
         }
     }
 

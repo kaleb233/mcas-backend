@@ -1,5 +1,8 @@
 package com.mcas.server.db
 
+import com.mcas.core.store.Sql
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.query
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.flywaydb.core.Flyway
@@ -30,7 +33,7 @@ class Database(
     private val readerCount: Int = 4,
     /** Told about every commit and rollback (live updates). */
     private val changes: ChangeBus? = null,
-) : Closeable {
+) : SqlDatabase, Closeable {
     private val log = LoggerFactory.getLogger(Database::class.java)
     private val gate = ReentrantReadWriteLock(true)
     private val writeLock = ReentrantLock(true)
@@ -67,7 +70,7 @@ class Database(
         schemaVersion = result.targetSchemaVersion ?: result.initialSchemaVersion ?: "0"
 
         val newWriter = config().createConnection(url())
-        newWriter.query("PRAGMA foreign_key_check") { it.getString(1) }.firstOrNull()?.let {
+        newWriter.sql.query("PRAGMA foreign_key_check") { it.getString(1) }.firstOrNull()?.let {
             newWriter.close()
             error("Foreign key violations in table $it after migration")
         }
@@ -89,21 +92,21 @@ class Database(
         }
     }
 
-    fun <T> read(block: (Connection) -> T): T = gate.read {
+    override fun <T> read(block: (Sql) -> T): T = gate.read {
         val connection = readers.poll(30, TimeUnit.SECONDS) ?: error("No database reader available")
         try {
-            block(connection)
+            block(connection.sql)
         } finally {
             readers.addFirst(connection)
         }
     }
 
-    fun <T> write(block: (Connection) -> T): T = gate.read {
+    override fun <T> write(block: (Sql) -> T): T = gate.read {
         writeLock.withLock {
             val connection = writer ?: error("Database is not open")
             connection.execScript("BEGIN IMMEDIATE")
             try {
-                val result = block(connection)
+                val result = block(connection.sql)
                 connection.execScript("COMMIT")
                 changes?.committed()
                 result
@@ -115,9 +118,9 @@ class Database(
         }
     }
 
-    suspend fun <T> readAsync(block: (Connection) -> T): T = withContext(Dispatchers.IO) { read(block) }
+    suspend fun <T> readAsync(block: (Sql) -> T): T = withContext(Dispatchers.IO) { read(block) }
 
-    suspend fun <T> writeAsync(block: (Connection) -> T): T = withContext(Dispatchers.IO) { write(block) }
+    suspend fun <T> writeAsync(block: (Sql) -> T): T = withContext(Dispatchers.IO) { write(block) }
 
     /** Consistent snapshot copy of the live database; safe while serving (WAL). */
     fun vacuumInto(target: Path) = gate.read {
@@ -134,7 +137,7 @@ class Database(
      * [finish] gets its result in a write transaction on the new one – both while the gate is closed, so no other
      * statement ever sees the new file before [finish] has committed (paired devices stay exactly as they were).
      */
-    fun <T> replaceWith(source: Path, keep: (Connection) -> T, finish: (Connection, T) -> Unit) {
+    fun <T> replaceWith(source: Path, keep: (Sql) -> T, finish: (Sql, T) -> Unit) {
         val staged = dbFile.resolveSibling("${dbFile.fileName}.restore")
         Files.copy(source, staged, StandardCopyOption.REPLACE_EXISTING)
         gate.write {
@@ -148,7 +151,7 @@ class Database(
             } finally {
                 openLocked()
             }
-            write { conn -> finish(conn, kept) }
+            write { sql -> finish(sql, kept) }
         }
     }
 

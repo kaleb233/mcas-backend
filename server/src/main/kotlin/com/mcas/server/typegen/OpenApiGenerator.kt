@@ -11,7 +11,7 @@ import com.mcas.core.api.ErrorDto
 import com.mcas.core.api.Method
 import com.mcas.core.api.ParamType
 import com.mcas.core.api.QueryParam
-import com.mcas.server.analysis.StandTestEvaluator
+import com.mcas.core.analysis.StandTestEvaluator
 import com.mcas.server.api.AttachmentService
 import com.mcas.server.api.ChallengeService
 import com.mcas.server.api.LabService

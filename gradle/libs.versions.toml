@@ -9,6 +9,8 @@ logback = "1.5.38"
 junit = "5.14.4"
 commons-math = "3.6.1"
 qrcodegen = "1.8.0"
+animalsniffer = "2.0.1"
+android-signature = "10_r5"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
@@ -30,7 +32,10 @@ commons-math3 = { module = "org.apache.commons:commons-math3", version.ref = "co
 qrcodegen = { module = "io.nayuki:qrcodegen", version.ref = "qrcodegen" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Android 10 (API 29, the app's minSdk) as animal-sniffer signatures: the Java APIs core may use.
+android-api29-signature = { module = "net.sf.androidscents.signature:android-api-level-29", version.ref = "android-signature" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+animalsniffer = { id = "ru.vyarus.animalsniffer", version.ref = "animalsniffer" }

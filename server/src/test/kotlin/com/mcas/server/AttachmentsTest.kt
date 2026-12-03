@@ -6,9 +6,9 @@ import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.FileStatsDto
 import com.mcas.core.api.LabResultInput
 import com.mcas.server.api.UploadParams
-import com.mcas.server.db.Seeds
-import com.mcas.server.db.Tables
-import com.mcas.server.db.Values
+import com.mcas.core.store.Seeds
+import com.mcas.core.store.Tables
+import com.mcas.core.store.Values
 import com.mcas.server.files.FileStore
 import com.mcas.server.files.FileTypes
 import com.mcas.server.web.FILE_CSP

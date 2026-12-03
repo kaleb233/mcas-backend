@@ -19,7 +19,7 @@ import java.nio.file.Path
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicLong
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -100,5 +100,5 @@ fun apiTest(
 /** Asserts that [block] fails with an [ApiException] of [status] and [code]. */
 fun assertApiError(status: Int, code: String, block: () -> Unit) {
     val error = assertFailsWith<ApiException> { block() }
-    assertEquals(status to code, error.status.value to error.code, error.message)
+    assertEquals(status to code, error.status to error.code, error.message)
 }

@@ -1,7 +1,7 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
-import com.mcas.server.AppJson
-import com.mcas.server.db.Stored
+import com.mcas.core.api.McasJson
+import com.mcas.core.store.Stored
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import com.mcas.core.api.StandTestDto
@@ -37,7 +37,7 @@ fun Stored.toStandTestDto() = StandTestDto(
     status = str("status"),
     abortedAtMinute = intOrNull("abortedAtMinute"),
     abortReason = strOrNull("abortReason"),
-    readings = AppJson.decodeFromJsonElement(ListSerializer(StandTestReadingDto.serializer()), data["readings"] as JsonElement),
+    readings = McasJson.decodeFromJsonElement(ListSerializer(StandTestReadingDto.serializer()), data["readings"] as JsonElement),
     comment = strOrNull("comment"),
     rev = rev,
     createdAt = long("createdAt"),

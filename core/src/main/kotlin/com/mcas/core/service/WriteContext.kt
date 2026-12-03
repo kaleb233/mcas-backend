@@ -1,4 +1,4 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
 /**
  * How the current request writes (ADR 0018): who writes – the source recorded in `change_log`, `updatedBy` and
@@ -24,6 +24,9 @@ class WriteContext(
     }
 
     companion object {
+        /** The source of writes on the phone's own database (standalone, ADR 0021); paired devices write as `device:<id>`. */
+        const val LOCAL = "local"
+
         private val local = ThreadLocal<WriteContext?>()
 
         val current: WriteContext get() = local.get() ?: WriteContext()

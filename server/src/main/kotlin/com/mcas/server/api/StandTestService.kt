@@ -1,17 +1,25 @@
 package com.mcas.server.api
 
+import com.mcas.core.service.DayService
+import com.mcas.core.service.VitalService
+import com.mcas.core.service.EntryService
+import com.mcas.core.service.Validation
+import com.mcas.core.service.toStandTestDto
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
 import com.mcas.server.AppJson
-import com.mcas.server.analysis.Reactions
-import com.mcas.server.analysis.RestingVitals
-import com.mcas.server.analysis.Safety
-import com.mcas.server.analysis.StandTestEvaluator
+import com.mcas.core.store.string
+import com.mcas.core.analysis.Reactions
+import com.mcas.core.analysis.RestingVitals
+import com.mcas.core.analysis.Safety
+import com.mcas.core.analysis.StandTestEvaluator
 import com.mcas.server.db.Database
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
 import kotlinx.serialization.builtins.ListSerializer
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,13 +76,13 @@ class StandTestService(
     }
 
     /** What else was going on around the test, read from the journal. */
-    internal fun conditions(conn: Connection, test: StandTestDto): StandTestConditionsDto {
+    internal fun conditions(conn: Sql, test: StandTestDto): StandTestConditionsDto {
         val start = test.startTime
         val end = StandTestEvaluator.endTime(test)
         val medications = conn.query(
             "SELECT medicationDefId, timestamp, dose FROM medication_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",
             start - DAY_MS, start,
-        ) { rs -> ConditionMedicationDto(rs.getString(1), rs.getLong(2), rs.getDouble(3).takeUnless { rs.wasNull() }) }
+        ) { rs -> ConditionMedicationDto(rs.string(1), rs.getLong(2), rs.getDouble(3).takeUnless { rs.wasNull() }) }
         val schedules = conn.query(
             """
             SELECT medicationDefId, startDate, dose, timesPerDay FROM medication_schedules
@@ -82,7 +90,7 @@ class StandTestService(
             """.trimIndent(),
             test.date, test.date,
         ) { rs ->
-            ConditionScheduleDto(rs.getString(1), rs.getString(2), rs.getDouble(3).takeUnless { rs.wasNull() }, rs.getInt(4).takeUnless { rs.wasNull() })
+            ConditionScheduleDto(rs.string(1), rs.string(2), rs.getDouble(3).takeUnless { rs.wasNull() }, rs.getInt(4).takeUnless { rs.wasNull() })
         }
         val meals = conn.query(
             "SELECT timestamp FROM meal_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",

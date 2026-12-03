@@ -1,10 +1,11 @@
 package com.mcas.server.importexport
 
 import com.mcas.server.db.Database
-import com.mcas.server.db.Meta
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Tables
-import com.mcas.server.db.query
+import com.mcas.core.store.string
+import com.mcas.core.store.Meta
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
 import com.mcas.server.files.FileStore
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -75,7 +76,7 @@ class ExportService(
         try {
             db.vacuumInto(snapshot)
             val hashes = db.read { conn ->
-                conn.query("SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0 ORDER BY sha256") { it.getString(1) }
+                conn.query("SELECT DISTINCT sha256 FROM attachments WHERE deleted = 0 ORDER BY sha256") { it.string(1) }
                     .filter(FileStore::isValid)
             }
             val (present, missing) = hashes.partition(files::exists)

@@ -5,7 +5,8 @@ Was wo getestet wird, mit welchen Daten, und welche Tests man bei welcher Änder
 ## Befehle
 
 ```bash
-./gradlew :core:test :server:test                        # Kern und Server (inkl. Drift-Prüfung von TS-Typen und OpenAPI)
+./gradlew :core:check :server:test                       # Kern (Tests, Android-10-APIs) und Server (inkl. Drift von TS-Typen und OpenAPI)
+UPDATE_GOLDEN=1 ./gradlew :server:test --tests '*GoldenTest*' --tests '*CoreContractTest*'   # beide Golden-Dateien nach gewollter Änderung
 UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'   # TS-Typen nach DTO-Änderung neu erzeugen
 UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'    # docs/openapi.json nach API-Änderung neu erzeugen
 cd web && npm run typecheck && npm test                  # Web: Typecheck und Vitest
@@ -19,8 +20,12 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 
 ## Kern (`core`, JUnit 5)
 
+`:core:check` prüft außerdem die Klassen von `core` und seinen Test-Fixtures gegen die Java-APIs von Android 10
+(animal-sniffer, Signaturen von API 29): `-Xjdk-release=17` allein lässt z. B. `List.of` und `readAllBytes` durch.
+
 | Test | Sichert ab |
 |---|---|
+| `MigrationsTest` | Zerleger des Schema-Ausführers: `;` in Kommentaren, Zeichenketten und Bezeichnern in Anführungszeichen trennt nicht, Trigger-Rümpfe bleiben eine Anweisung; jedes Skript der Liste ist da und zerfällt in Anweisungen |
 | `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20 – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
 | `ThreeWayMergeTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen) |
 | `SharedRulesTest` | Regeln, die Server und App gleich anwenden: Kopplungs-Link (Hin und zurück, Code-Normalisierung wie der Server, andere Versionen und Adressen ohne http(s) abgelehnt), Nacht-Regel (23:15 gleicher Tag, 00:30 und 11:59 nächster Tag, 12:00 gleicher Tag), „mit Ärztin/Arzt besprechen“ (Grad 3/4, Atemwege, Kreislauf, sonst nicht) |
@@ -45,15 +50,34 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `ProfileTest` | genau ein Profil mit fester ID: Anlegen mit `baseRev = 0`, zweites Anlegen und veraltete `rev` → 409 `stale`; Validierung (Längen, Listen-Grenzen, Daten nicht in der Zukunft, Blutgruppe, Status und Arten); ein später gelöschtes Medikament blockiert das Speichern nicht, der gespeicherte Name bleibt; Profil im Gesamtexport, Analyse-Datenstand unverändert; HTTP |
 | `ReportTest` | Fixture plus synthetischer Tag 10.11.2026 (Grad-3-Episode mit Tomate als Verdacht, Bei-Bedarf- und Notfall-Medikament im Fenster, Dauermedikation und Einnahme 2 h 15 min nach dem Ende außerhalb, kritische Reaktion ohne Episode, Tryptase-Basis und Akutwert, Foto und PDF, Therapiephase, abgeschlossener Austest, Stehtest, Messungen): Bericht schreibt nie (`change_log` unverändert); Kennzahlen, Wochen ab Montag, Ruhewerte (Median sitzend); Symptome je Organsystem, Tags ohne Zuordnung unter „sonstige“; nur Episode und kritische Reaktion; Akut-Medikation mit Fenstergrenzen; Einnahmen auch ohne Phase, Bei-Bedarf je 30 Tage, Einnahmetreue im Zeitraum, laufende Phasen; Tryptase-Regel; Tomate und Käse „verdächtig“, „beobachten“ genau wie auf der Analyse-Seite; Austeste nur mit dem Urteil des Menschen; Lebensmittel nach Einstufung; nur Fotos (JPEG/PNG); Zeitraum-Prüfung und Standard (90 Tage), ohne Tagebuch keine Auslöser-Hinweise; Foto-Filter von `/api/attachments` |
 | `TsTypesTest` | `web/src/api/types.gen.ts` passt zu den Kotlin-DTOs (CI schlägt sonst fehl) |
-| `OpenApiTest` | `docs/openapi.json` ist aktuell; jede registrierte `/api`-Route hat eine Endpunkt-Beschreibung und umgekehrt; jeder geschützte Endpunkt antwortet ohne Login mit 401; das ausgelieferte Dokument ist das erzeugte; jeder Fehlercode, den der Server wirft, steht in `ErrorCodes` (Quelltext-Scan). Das Dokument besteht außerdem `openapi-spec-validator` (von Hand geprüft) |
+| `OpenApiTest` | `docs/openapi.json` ist aktuell; jede registrierte `/api`-Route hat eine Endpunkt-Beschreibung und umgekehrt; jeder geschützte Endpunkt antwortet ohne Login mit 401; das ausgelieferte Dokument ist das erzeugte; jeder Fehlercode, den Server und `core` werfen, steht in `ErrorCodes` (Quelltext-Scan). Das Dokument besteht außerdem `openapi-spec-validator` (von Hand geprüft) |
 | `DevicesTest` | Kopplungscode: Format, QR-Link, 10 Minuten (TestClock), einmalig, neuer Code entwertet alte, Tippfehler O/0 und I/L/1, Rate-Limit; nur Hashes in der Datenbank; Geräte-Token auf Tagebuch-Endpunkten, 403 auf Admin-Endpunkten, CSRF weiter Pflicht, Session ist kein Gerät; Trennen sofort wirksam (`device_revoked`), selbst trennen; „zuletzt aktiv“ höchstens alle 5 Minuten; Wiederherstellen behält die aktuelle Geräteliste |
 | `ClientWritesTest` | Client-ID bleibt, Wiederholen ohne Duplikat und neue `rev`, `id_conflict`, `deleted`, ungültige ID; `createdAt` zurückdatiert ja, mehr als 5 Minuten voraus nein; Merge einseitig, beidseitig (neuere Änderung gewinnt, korrigierte Handy-Uhr, Header), Web weiter strikt; `foodIds` und Verdachtslisten als Menge, Stehtest-Werte als Ganzes; ungültiges Merge-Ergebnis abgelehnt; Phasen mergen nie; Löschen idempotent, gewinnt, endgültig; unveränderte Writes ohne `rev` (auch PATCH); Profil-Merge; Upload, Befund und Dosiswechsel wiederholbar; Quelle `device:<id>`; SYMPTOM-Tag mit Client-`createdAt` live; Nacht einen Tag später nicht verschoben |
 | `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; `/api/info` nennt `apiVersion` |
 | `ReactionRulesTest` | Lebensmittel und Tags, die nur als Verdacht einer Reaktion vorkommen, sind nicht löschbar (409 `in_use`), nach dem Entfernen des Verdachts schon; schon verwaiste Verdachts-IDs blockieren das Speichern nicht, neu hinzugefügte gelöschte schon (400); der Import holt ein gelöschtes, verdächtigtes Lebensmittel archiviert zurück; `critical` je Reaktion nach dem Cluster (Grad 1 + Flush nein, Grad 1 + Atemnot ja, Grad 3 ja); `/api/info` nennt `apiRevision` |
 
+| `GoldenTest` | das Client-Szenario über HTTP (gekoppeltes Gerät mit Merge und Web-App ohne, feste Uhr und IDs): Anlegen und Wiederholen, Merge mit und ohne Konflikt, Check-in, Kataloge mit `in_use`, Verdacht, Löschen, Profil, Tage, Zeitleiste; die Golden-Datei `server/src/test/resources/golden/client-scenario.txt` hält jede Antwort mit Konflikt-Header, dann `change_log` und alle Zeilen fest |
+| `CoreContractTest` | der Vertrag von `core` (siehe unten) auf der Server-Datenbank: JDBC und Flyway-Schema, je Fall eine frische Datenbank; das Transkript des Client-Szenarios auf `Operations` |
+| `SchemaRunnerTest` | der Schema-Ausführer des Handys baut genau das Schema, das Flyway baut; jede ältere Version steigt mit ihren Zeilen auf die neueste; neue Datei bekommt Kennung und Version, Fremdschlüssel-Einstellung wie vorher; neuere Version, Server-Datenbank, fremde Kennung und unmarkierte Datei mit Tabellen abgelehnt; Fremdschlüssel-Verstoß rollt das Skript zurück und lässt die Version |
+
 `TestEnv.kt` stellt `withServices` (Dienste mit temporärem Datenverzeichnis) und `apiTest` (echter HTTP-Stack mit
 eingeloggtem Client) bereit. Die `TestClock` startet bei `1_796_000_000_000` ms (30.11.2026), also nach den
 Testdaten, und läuft nur weiter, wenn ein Test es verlangt.
+
+## Vertrag von `core` (Test-Fixtures)
+
+`core/src/testFixtures/…/contract/CoreContract` ([ADR 0021](adr/0021-standalone-core.md)) prüft, was die gemeinsame
+Logik von einer SQLite-Umsetzung hinter `Sql`/`SqlDatabase` braucht. Jeder Fall bekommt eine migrierte Datenbank
+ohne Zeilen; geschrieben mit kotlin.test, damit JUnit 4 (App) und JUnit 5 (Server) sie melden.
+
+- `CoreContract.cases`: Werte und Umwandlungen wie in JDBC (Long-Grenzen, Double, Unicode, BLOB, NULL mit
+  `wasNull`, Spaltennamen), nummerierte Parameter und `json_each`, Rollback bei Fehlern im Block, Fremdschlüssel
+  beim Commit (danach nimmt die Datenbank wieder Writes an).
+- `CoreContract.scenario`: das Client-Szenario des `GoldenTest` direkt auf `Operations`, dazu jeder Endpunkt, den der
+  Golden-Test auslässt – das Szenario scheitert, wenn `Operations` einen Endpunkt bekommt, den es nicht aufruft. Das
+  Transkript liegt in `core/src/testFixtures/resources/contract/client-scenario.txt`; für die Schritte des Golden-Tests
+  sind die Antworten byte-gleich mit denen über HTTP.
+- Server: `CoreContractTest` (JDBC). App: `:local` mit dem gebündelten SQLite (`CoreContract.all`, Phase 3d-3).
 
 ## Testdaten (`fixtures/`)
 

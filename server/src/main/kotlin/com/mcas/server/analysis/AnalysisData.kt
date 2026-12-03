@@ -1,9 +1,17 @@
 package com.mcas.server.analysis
 
-import com.mcas.server.api.DayService
-import com.mcas.server.db.Tables
-import com.mcas.server.db.query
-import java.sql.Connection
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.ReactionEvent
+import com.mcas.core.analysis.EpisodeSpan
+import com.mcas.core.analysis.Reaction
+import com.mcas.core.analysis.Reactions
+import com.mcas.core.analysis.NightNormalization
+import com.mcas.core.analysis.RestingVitals
+import com.mcas.core.service.DayService
+import com.mcas.core.store.string
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
+import com.mcas.core.store.Sql
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -146,7 +154,7 @@ class AnalysisData(
     companion object {
         const val MIN_MEALS_FOR_OBSERVED = 2
 
-        fun load(conn: Connection, zone: ZoneId, from: LocalDate, to: LocalDate, now: Long): AnalysisData {
+        fun load(conn: Sql, zone: ZoneId, from: LocalDate, to: LocalDate, now: Long): AnalysisData {
             val days = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
             require(days >= 1)
             val dayStart = LongArray(days + 1) { from.plusDays(it.toLong()).atStartOfDay(zone).toInstant().toEpochMilli() }
@@ -159,24 +167,24 @@ class AnalysisData(
             ) { rs ->
                 val level = rs.getInt(4).takeUnless { rs.wasNull() }
                 val histamine = if (level != null) level >= 2 else rs.getInt(3) != 0
-                FoodInfo(rs.getString(1), rs.getString(2), histamine, rs.getInt(5) != 0, rs.getInt(6) != 0, rs.getString(7) ?: "UNKNOWN")
+                FoodInfo(rs.string(1), rs.string(2), histamine, rs.getInt(5) != 0, rs.getInt(6) != 0, rs.getString(7) ?: "UNKNOWN")
             }.associateBy { it.id }
 
             val tags = conn.query("SELECT id, name, category FROM tags WHERE deleted = 0") { rs ->
-                TagInfo(rs.getString(1), rs.getString(2), rs.getString(3))
+                TagInfo(rs.string(1), rs.string(2), rs.string(3))
             }.associateBy { it.id }
 
             val medications = conn.query("SELECT id, name, asNeeded, kind FROM medication_defs WHERE deleted = 0") { rs ->
-                MedicationInfo(rs.getString(1), rs.getString(2), rs.getInt(3) != 0, rs.getString(4))
+                MedicationInfo(rs.string(1), rs.string(2), rs.getInt(3) != 0, rs.getString(4))
             }.associateBy { it.id }
 
             val schedules = conn.query(
                 "SELECT id, medicationDefId, startDate, endDate, dose, timesPerDay, rampUpDays FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
             ) { rs ->
                 ScheduleObs(
-                    id = rs.getString(1),
-                    medicationId = rs.getString(2),
-                    startDay = dayIndex(rs.getString(3)),
+                    id = rs.string(1),
+                    medicationId = rs.string(2),
+                    startDay = dayIndex(rs.string(3)),
                     endDay = rs.getString(4)?.let(::dayIndex),
                     dose = rs.getDouble(5).takeUnless { rs.wasNull() },
                     timesPerDay = rs.getInt(6).takeUnless { rs.wasNull() },
@@ -192,13 +200,13 @@ class AnalysisData(
                 WHERE m.deleted = 0 AND m.date BETWEEN ? AND ?
                 """.trimIndent(),
                 fromS, toS,
-            ) { rs -> if (rs.getString(2) in foods) mealFoods.getOrPut(rs.getString(1)) { mutableListOf() } += rs.getString(2) }
+            ) { rs -> if (rs.getString(2) in foods) mealFoods.getOrPut(rs.string(1)) { mutableListOf() } += rs.string(2) }
 
             val meals = conn.query(
                 "SELECT id, date, timestamp, preparation FROM meal_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
                 fromS, toS,
             ) { rs ->
-                MealObs(rs.getString(1), dayIndex(rs.getString(2)), rs.getLong(3), mealFoods[rs.getString(1)].orEmpty().sorted(), rs.getString(4))
+                MealObs(rs.string(1), dayIndex(rs.string(2)), rs.getLong(3), mealFoods[rs.getString(1)].orEmpty().sorted(), rs.getString(4))
             }
 
             val symptomTagDays = BooleanArray(days)
@@ -208,18 +216,18 @@ class AnalysisData(
                 fromS, toS,
             ) { rs ->
                 val tag = tags[rs.getString(2)] ?: return@query
-                val day = dayIndex(rs.getString(3))
+                val day = dayIndex(rs.string(3))
                 if (tag.category == "SYMPTOM") {
                     symptomTagDays[day] = true
                 } else {
-                    tagObs += TagObs(rs.getString(1), tag.id, day, rs.getLong(4).takeUnless { rs.wasNull() })
+                    tagObs += TagObs(rs.string(1), tag.id, day, rs.getLong(4).takeUnless { rs.wasNull() })
                 }
             }
 
             val meds = conn.query(
                 "SELECT id, medicationDefId, date, timestamp FROM medication_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
                 fromS, toS,
-            ) { rs -> MedObs(rs.getString(1), rs.getString(2), dayIndex(rs.getString(3)), rs.getLong(4)) }
+            ) { rs -> MedObs(rs.string(1), rs.string(2), dayIndex(rs.string(3)), rs.getLong(4)) }
 
             val logs = HashMap<Int, DayLog>()
             conn.query(
@@ -232,7 +240,7 @@ class AnalysisData(
                 fun int(i: Int) = rs.getInt(i).takeUnless { rs.wasNull() }
                 fun long(i: Int) = rs.getLong(i).takeUnless { rs.wasNull() }
                 fun double(i: Int) = rs.getDouble(i).takeUnless { rs.wasNull() }
-                logs[dayIndex(rs.getString(1))] = DayLog(
+                logs[dayIndex(rs.string(1))] = DayLog(
                     energy = int(2),
                     symptomFree = int(3)?.let { it != 0 },
                     sleepStart = long(4),
@@ -246,7 +254,7 @@ class AnalysisData(
             conn.query(
                 "SELECT date, SUM(volumeMl) FROM drink_entries WHERE deleted = 0 AND date BETWEEN ? AND ? GROUP BY date",
                 fromS, toS,
-            ) { rs -> fluid[dayIndex(rs.getString(1))] = rs.getInt(2) }
+            ) { rs -> fluid[dayIndex(rs.string(1))] = rs.getInt(2) }
 
             val nightWakes = IntArray(days)
             conn.query(

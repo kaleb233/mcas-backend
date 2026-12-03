@@ -1,7 +1,7 @@
 package com.mcas.server.files
 
-import com.mcas.server.api.ApiException
-import com.mcas.server.api.badRequest
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.badRequest
 import io.ktor.http.HttpStatusCode
 import java.io.IOException
 import java.io.InputStream
@@ -59,7 +59,7 @@ class FileStore(root: Path, cacheDir: Path) {
                         if (read < 0) break
                         total += read
                         if (total > maxBytes) {
-                            throw ApiException(HttpStatusCode.PayloadTooLarge, "file_too_large", "max ${maxBytes / (1024 * 1024)} MB")
+                            throw ApiException(HttpStatusCode.PayloadTooLarge.value, "file_too_large", "max ${maxBytes / (1024 * 1024)} MB")
                         }
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
@@ -135,7 +135,7 @@ class FileStore(root: Path, cacheDir: Path) {
             block()
         } catch (e: IOException) {
             if (e.message?.contains("No space left", ignoreCase = true) == true) {
-                throw ApiException(HttpStatusCode.InsufficientStorage, "storage_full")
+                throw ApiException(HttpStatusCode.InsufficientStorage.value, "storage_full")
             }
             throw e
         }

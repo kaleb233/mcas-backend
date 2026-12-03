@@ -1,13 +1,14 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
-import com.mcas.server.api.DayService
-import com.mcas.server.db.query
+import com.mcas.core.service.DayService
+import com.mcas.core.store.string
+import com.mcas.core.store.query
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -21,7 +22,7 @@ import com.mcas.core.Rules
  * "talk to a doctor" badge of the analysis. Cheap: no permutation test involved.
  */
 object Safety {
-    val CRITICAL_ORGANS: Set<String> = TriggerEngine.CRITICAL_ORGANS
+    val CRITICAL_ORGANS: Set<String> = Rules.CRITICAL_ORGANS
     const val CRITICAL_WINDOW_MS = 24 * Reactions.HOUR
     const val SEVERE_WINDOW_MS = 72 * Reactions.HOUR
 
@@ -40,7 +41,7 @@ object Safety {
 
     fun critical(reaction: Reaction) = Rules.discussWithDoctor(reaction.grade, reaction.organSystems)
 
-    fun reasons(conn: Connection, foodId: String, zone: ZoneId): List<Reason> {
+    fun reasons(conn: Sql, foodId: String, zone: ZoneId): List<Reason> {
         fun dateOf(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
         val exposures = conn.query(
             """
@@ -52,7 +53,7 @@ object Safety {
         val reasons = mutableListOf<Reason>()
 
         val challenges = conn.query("SELECT id, startDate, steps FROM food_challenges WHERE deleted = 0 AND foodItemId = ?", foodId) {
-            Triple(it.getString(1), LocalDate.parse(it.getString(2)), it.getString(3))
+            Triple(it.string(1), LocalDate.parse(it.string(2)), it.string(3))
         }
         for ((id, start, stepsJson) in challenges) {
             val steps = runCatching { Json.parseToJsonElement(stepsJson).jsonArray }.getOrNull() ?: continue
@@ -121,9 +122,9 @@ object Safety {
         }
 
         conn.query("SELECT id, date, startTime, grade, suspectedFoodIds FROM episodes WHERE deleted = 0 AND grade >= 3") { rs ->
-            val suspects = runCatching { Json.parseToJsonElement(rs.getString(5)).jsonArray.map { it.jsonPrimitive.content } }.getOrDefault(emptyList())
+            val suspects = runCatching { Json.parseToJsonElement(rs.string(5)).jsonArray.map { it.jsonPrimitive.content } }.getOrDefault(emptyList())
             if (foodId in suspects && rs.getString(1) !in reported) {
-                reasons += Reason("LINKED_EPISODE", rs.getLong(3), rs.getString(2), rs.getInt(4), episodeId = rs.getString(1))
+                reasons += Reason("LINKED_EPISODE", rs.getLong(3), rs.string(2), rs.getInt(4), episodeId = rs.getString(1))
             }
         }
         return reasons.sortedByDescending { it.time }

@@ -1,9 +1,11 @@
 package com.mcas.server
 
+import com.mcas.core.store.exec
+import com.mcas.server.db.sql
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.query
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
 import com.mcas.server.importexport.ImportMode
 import java.nio.file.Files
 import java.sql.DriverManager
@@ -23,12 +25,12 @@ class BackupTest {
             val backup = services.backups.create("manual")
             val file = services.backups.resolve(backup.name)
             val drinks = DriverManager.getConnection("jdbc:sqlite:$file").use { conn ->
-                conn.queryOne("SELECT COUNT(*) FROM drink_entries") { it.getInt(1) }
+                conn.sql.queryOne("SELECT COUNT(*) FROM drink_entries") { it.getInt(1) }
             }
             assertEquals(970, drinks)
 
             val epochBefore = services.db.read { SettingsStore.get(it, SettingsStore.SERVER_EPOCH) }
-            services.db.write { it.createStatement().use { st -> st.execute("UPDATE drink_entries SET deleted = 1") } }
+            services.db.write { it.exec("UPDATE drink_entries SET deleted = 1") }
             clock.advance(5_000)
             services.backups.restore(file)
             val live = services.db.read { conn -> conn.queryOne("SELECT COUNT(*) FROM drink_entries WHERE deleted = 0") { it.getInt(1) } }
@@ -62,7 +64,7 @@ class BackupTest {
     @Test
     fun `only server backups can be restored`() = withServices { services, _ ->
         val error = kotlin.runCatching { services.backups.restore(Fixtures.appBackup) }.exceptionOrNull()
-        assertTrue(error is com.mcas.server.api.ApiException && error.code == "invalid_backup")
+        assertTrue(error is com.mcas.core.api.ApiException && error.code == "invalid_backup")
         val names = services.db.read { conn -> conn.query("SELECT name FROM sqlite_master WHERE type='table'") { it.getString(1) } }
         assertTrue("change_log" in names)
     }

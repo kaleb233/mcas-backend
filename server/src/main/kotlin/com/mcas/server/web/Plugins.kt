@@ -1,6 +1,6 @@
 package com.mcas.server.web
 
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import com.mcas.core.api.UserDto
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
@@ -66,7 +66,7 @@ val CsrfProtection = createApplicationPlugin("CsrfProtection") {
         if (method == HttpMethod.Get || method == HttpMethod.Head || method == HttpMethod.Options) return@onCall
         if (!call.request.path().startsWith("/api/")) return@onCall
         if (call.request.headers[CSRF_HEADER] != CSRF_VALUE) {
-            throw ApiException(HttpStatusCode.Forbidden, "csrf", "missing $CSRF_HEADER header")
+            throw ApiException(HttpStatusCode.Forbidden.value, "csrf", "missing $CSRF_HEADER header")
         }
     }
 }
@@ -81,7 +81,7 @@ class Caller(val user: UserDto, val sessionToken: String?, val deviceId: String?
 val CallerKey = AttributeKey<Caller>("mcasCaller")
 
 val ApplicationCall.caller: Caller
-    get() = attributes.getOrNull(CallerKey) ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+    get() = attributes.getOrNull(CallerKey) ?: throw ApiException(HttpStatusCode.Unauthorized.value, "unauthorized")
 
 class RequireSessionConfig {
     lateinit var auth: AuthService
@@ -99,13 +99,13 @@ private val RequireSession = createRouteScopedPlugin("RequireSession", ::Require
             ?.takeIf { it.startsWith(Protocol.TOKEN_PREFIX) }
         if (bearer != null) {
             val device = withContext(Dispatchers.IO) { devices.authenticate(bearer) }
-                ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+                ?: throw ApiException(HttpStatusCode.Unauthorized.value, "unauthorized")
             call.attributes.put(CallerKey, Caller(device.user, null, device.deviceId))
             return@onCall
         }
         val token = call.request.cookies[AuthService.COOKIE]
         val user = withContext(Dispatchers.IO) { auth.authenticate(token) }
-            ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
+            ?: throw ApiException(HttpStatusCode.Unauthorized.value, "unauthorized")
         call.attributes.put(CallerKey, Caller(user, token!!, null))
     }
 }

@@ -1,12 +1,14 @@
 package com.mcas.server.analysis
 
-import com.mcas.server.db.query
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.store.query
+import com.mcas.core.store.string
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -301,8 +303,8 @@ object Adherence {
 
 object ChallengeExposures {
     /** Exposure times of all live challenges: a step's own time, otherwise its linked live meal. */
-    fun load(conn: Connection): List<ChallengeExposure> {
-        val rows = conn.query("SELECT id, steps FROM food_challenges WHERE deleted = 0") { it.getString(1) to it.getString(2) }
+    fun load(conn: Sql): List<ChallengeExposure> {
+        val rows = conn.query("SELECT id, steps FROM food_challenges WHERE deleted = 0") { it.string(1) to it.string(2) }
         if (rows.isEmpty()) return emptyList()
         val out = mutableListOf<ChallengeExposure>()
         for ((id, steps) in rows) {

@@ -1,7 +1,11 @@
 # 0002 – Schlanke JDBC-Schicht mit Tabellen-Registry statt ORM
 
-- **Status:** angenommen
+- **Status:** angenommen; Ort und Migrationsregel geändert durch [0021](0021-standalone-core.md)
 - **Datum:** 26.11.2026
+
+> Nachtrag 03.12.2026: Registry, `RowStore` und `Values` liegen jetzt in `core` (`com.mcas.core.store`) hinter der
+> SQL-Schnittstelle `Sql`, die Migrationen in `core/src/main/resources/db/migration/`. Ein Tabellen-Umbau geht als SQL
+> nach dem Verfahren von SQLite (siehe [ADR 0021](0021-standalone-core.md)).
 
 ## Kontext
 

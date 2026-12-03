@@ -25,6 +25,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0018 | [Writes für Clients: Client-IDs, Idempotenz, feldweiser Merge, Live-Aktualisierung](0018-client-writes.md) | 29.11.2026 |
 | 0019 | [Mobile Gestaltung: Design-System aus der Web-App, Freigabe per Screenshots](0019-mobile-design.md) | 29.11.2026 |
 | 0020 | [Versionen von App und Server: API-Revision und gemeinsame Protokoll-Regeln](0020-api-revisions.md) | 30.11.2026 |
+| 0021 | [Standalone: eigene Datenbank auf dem Handy, gemeinsame Logik in `core`](0021-standalone-core.md) | 03.12.2026 |
 
 Vorlage:
 

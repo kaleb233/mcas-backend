@@ -1,5 +1,7 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reactions
 import kotlin.math.max
 
 enum class DayOutcome { REACTION, ENERGY }

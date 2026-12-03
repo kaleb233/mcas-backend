@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.qrcodegen)
 
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.junit.jupiter)
@@ -67,6 +68,7 @@ tasks.test {
     systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
     systemProperty("mcas.repoRoot", rootDir.absolutePath)
     environment("UPDATE_TS_TYPES", System.getenv("UPDATE_TS_TYPES") ?: "")
+    environment("UPDATE_GOLDEN", System.getenv("UPDATE_GOLDEN") ?: "")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

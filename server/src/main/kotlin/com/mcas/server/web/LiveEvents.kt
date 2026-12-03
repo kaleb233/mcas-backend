@@ -5,7 +5,7 @@ import com.mcas.core.api.ReadyEventDto
 import com.mcas.server.AppJson
 import com.mcas.server.Services
 import com.mcas.server.db.ChangeBus
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.queryOne
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.server.response.header

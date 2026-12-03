@@ -1,4 +1,4 @@
-package com.mcas.server.db
+package com.mcas.core.store
 
 import com.mcas.core.merge.FieldValues
 import kotlinx.serialization.json.Json

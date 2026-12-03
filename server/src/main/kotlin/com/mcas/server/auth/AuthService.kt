@@ -1,12 +1,13 @@
 package com.mcas.server.auth
 
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
+import com.mcas.core.store.string
 import com.mcas.core.api.UserDto
-import com.mcas.server.api.badRequest
+import com.mcas.core.api.badRequest
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
-import com.mcas.server.db.exec
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.exec
+import com.mcas.core.store.queryOne
 import com.password4j.Argon2Function
 import com.password4j.Password
 import com.password4j.types.Argon2
@@ -47,7 +48,7 @@ class AuthService(
         val hashed = hash(password)
         val user = db.write { conn ->
             val count = conn.queryOne("SELECT COUNT(*) FROM users") { it.getLong(1) } ?: 0L
-            if (count > 0) throw ApiException(HttpStatusCode.Conflict, "setup_done")
+            if (count > 0) throw ApiException(HttpStatusCode.Conflict.value, "setup_done")
             val id = Ids.newId()
             conn.exec("INSERT INTO users (id, username, passwordHash, createdAt) VALUES (?, ?, ?, ?)", id, name, hashed, clock())
             UserDto(id, name)
@@ -59,7 +60,7 @@ class AuthService(
         limiter.check(clientKey)
         val row = db.read { conn ->
             conn.queryOne("SELECT id, username, passwordHash FROM users WHERE username = ?", username.trim()) {
-                Triple(it.getString(1), it.getString(2), it.getString(3))
+                Triple(it.string(1), it.string(2), it.string(3))
             }
         }
         val ok = if (row == null) {
@@ -70,7 +71,7 @@ class AuthService(
         }
         if (!ok || row == null) {
             limiter.failure(clientKey)
-            throw ApiException(HttpStatusCode.Unauthorized, "invalid_credentials")
+            throw ApiException(HttpStatusCode.Unauthorized.value, "invalid_credentials")
         }
         limiter.success(clientKey)
         return createSession(UserDto(row.first, row.second), userAgent)
@@ -87,7 +88,7 @@ class AuthService(
                 WHERE s.tokenHash = ? AND s.expiresAt > ?
                 """.trimIndent(),
                 tokenHash, now,
-            ) { UserDto(it.getString(1), it.getString(2)) }
+            ) { UserDto(it.string(1), it.string(2)) }
         } ?: return null
         val last = lastTouch[tokenHash] ?: 0L
         if (now - last > TOUCH_INTERVAL_MS) {
@@ -121,8 +122,8 @@ class AuthService(
         validatePassword(newPassword)
         val stored = db.read { conn ->
             conn.queryOne("SELECT passwordHash FROM users WHERE id = ?", userId) { it.getString(1) }
-        } ?: throw ApiException(HttpStatusCode.Unauthorized, "unauthorized")
-        if (!verify(currentPassword, stored)) throw ApiException(HttpStatusCode.BadRequest, "invalid_credentials")
+        } ?: throw ApiException(HttpStatusCode.Unauthorized.value, "unauthorized")
+        if (!verify(currentPassword, stored)) throw ApiException(HttpStatusCode.BadRequest.value, "invalid_credentials")
         val hashed = hash(newPassword)
         val keepHash = keepToken?.let(Ids::sha256Hex)
         db.write { conn ->
@@ -167,7 +168,7 @@ class LoginRateLimiter(private val clock: () -> Long) {
         val queue = failures[key] ?: return
         synchronized(queue) {
             prune(queue)
-            if (queue.size >= maxFailures) throw ApiException(HttpStatusCode.TooManyRequests, "rate_limited")
+            if (queue.size >= maxFailures) throw ApiException(HttpStatusCode.TooManyRequests.value, "rate_limited")
         }
     }
 

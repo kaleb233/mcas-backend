@@ -1,11 +1,12 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
+import com.mcas.core.api.badRequest
 import com.mcas.core.Rules
-import com.mcas.server.analysis.RestingVitals
-import com.mcas.server.db.Database
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Tables
+import com.mcas.core.analysis.RestingVitals
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Tables
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -16,7 +17,7 @@ import com.mcas.core.api.VitalsReportDto
 
 /** Single measurements of pulse, blood pressure and SpO2, and their daily resting values. */
 class VitalService(
-    private val db: Database,
+    private val db: SqlDatabase,
     private val store: RowStore,
     private val entries: EntryService,
     private val zone: ZoneId,

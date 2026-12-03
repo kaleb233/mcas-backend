@@ -1,5 +1,6 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
 import org.apache.commons.math3.distribution.NormalDistribution
 
 class DailySeries(val key: String, val values: Array<Double?>, val outcome: Boolean)

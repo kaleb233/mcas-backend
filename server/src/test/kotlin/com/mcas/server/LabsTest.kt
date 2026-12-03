@@ -1,8 +1,9 @@
 package com.mcas.server
 
+import com.mcas.server.db.sql
 import com.mcas.server.analysis.LabReport
 import com.mcas.server.analysis.LabUnits
-import com.mcas.server.analysis.ReactionWindow
+import com.mcas.core.analysis.ReactionWindow
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.LabReportDto
 import com.mcas.core.api.LabResultBatchInput
@@ -11,10 +12,10 @@ import com.mcas.core.api.LabResultInput
 import com.mcas.core.api.LabTestDto
 import com.mcas.core.api.LabTestInput
 import com.mcas.core.api.MealInput
-import com.mcas.server.db.Seeds
-import com.mcas.server.db.Tables
-import com.mcas.server.db.exec
-import com.mcas.server.db.queryOne
+import com.mcas.core.store.Seeds
+import com.mcas.core.store.Tables
+import com.mcas.core.store.exec
+import com.mcas.core.store.queryOne
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -161,7 +162,7 @@ class LabsTest {
     fun `restoring an older backup adds the lab seeds it does not have yet`() = withServices { services, dir ->
         val backup = services.backups.create("manual")
         val file = services.backups.resolve(backup.name)
-        DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { it.exec("DELETE FROM lab_tests") }
+        DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { it.sql.exec("DELETE FROM lab_tests") }
         val upload = Files.copy(file, dir.resolve("older.db"))
         services.backups.restore(upload)
         assertEquals(Seeds.labTests.size, services.entries.catalog().labTests.size)

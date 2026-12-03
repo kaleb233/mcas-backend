@@ -1,21 +1,23 @@
 package com.mcas.server.auth
 
+import com.mcas.core.store.Cursor
 import com.mcas.core.api.DeviceDto
+import com.mcas.core.store.string
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.UserDto
-import com.mcas.server.api.ApiException
-import com.mcas.server.api.badRequest
-import com.mcas.server.api.notFound
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
-import com.mcas.server.db.exec
-import com.mcas.server.db.longOrNull
-import com.mcas.server.db.query
-import com.mcas.server.db.queryOne
-import com.mcas.server.db.toMap
+import com.mcas.core.store.exec
+import com.mcas.core.store.longOrNull
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
+import com.mcas.core.store.toMap
 import io.ktor.http.HttpStatusCode
 import java.security.SecureRandom
-import java.sql.Connection
+import com.mcas.core.store.Sql
 import java.util.concurrent.ConcurrentHashMap
 import com.mcas.core.api.Protocol
 import com.mcas.core.PairingLink
@@ -85,7 +87,7 @@ class DeviceService(
                     codeHash, now,
                 ) { it.getString(1) } ?: return@write null
                 val user = conn.queryOne("SELECT id, username FROM users WHERE id = ?", userId) {
-                    UserDto(it.getString(1), it.getString(2))
+                    UserDto(it.string(1), it.string(2))
                 } ?: return@write null
                 val id = Ids.newId()
                 val token = TOKEN_PREFIX + Ids.token()
@@ -99,7 +101,7 @@ class DeviceService(
         }
         if (paired == null) {
             limiter.failure(clientKey)
-            throw ApiException(HttpStatusCode.BadRequest, ErrorCodes.INVALID_CODE, "the pairing code is wrong, expired or already used")
+            throw ApiException(HttpStatusCode.BadRequest.value, ErrorCodes.INVALID_CODE, "the pairing code is wrong, expired or already used")
         }
         limiter.success(clientKey)
         lastTouch[Ids.sha256Hex(paired.token)] = now
@@ -114,10 +116,10 @@ class DeviceService(
             conn.queryOne(
                 "SELECT d.id, d.revokedAt, u.id, u.username FROM devices d JOIN users u ON u.id = d.userId WHERE d.tokenHash = ?",
                 tokenHash,
-            ) { rs -> Triple(rs.getString(1), rs.longOrNull("revokedAt"), UserDto(rs.getString(3), rs.getString(4))) }
+            ) { rs -> Triple(rs.string(1), rs.longOrNull("revokedAt"), UserDto(rs.string(3), rs.string(4))) }
         } ?: return null
         val (deviceId, revokedAt, user) = found
-        if (revokedAt != null) throw ApiException(HttpStatusCode.Unauthorized, ErrorCodes.DEVICE_REVOKED, "this device was disconnected")
+        if (revokedAt != null) throw ApiException(HttpStatusCode.Unauthorized.value, ErrorCodes.DEVICE_REVOKED, "this device was disconnected")
         val now = clock()
         if (now - (lastTouch[tokenHash] ?: 0L) > TOUCH_INTERVAL_MS) {
             lastTouch[tokenHash] = now
@@ -149,12 +151,12 @@ class DeviceService(
      * The device rows as they are now. A backup restore puts them back afterwards, so a disconnected device does not
      * come back and a newly paired one keeps working.
      */
-    fun capture(conn: Connection): List<Map<String, Any?>> = conn.query("SELECT * FROM devices") { it.toMap() }
+    fun capture(conn: Sql): List<Map<String, Any?>> = conn.query("SELECT * FROM devices") { it.toMap() }
 
-    fun reinstate(conn: Connection, rows: List<Map<String, Any?>>) {
+    fun reinstate(conn: Sql, rows: List<Map<String, Any?>>) {
         conn.exec("DELETE FROM pairing_codes")
         conn.exec("DELETE FROM devices")
-        val users = conn.query("SELECT id FROM users") { it.getString(1) }.toSet()
+        val users = conn.query("SELECT id FROM users") { it.string(1) }.toSet()
         for (row in rows.filter { it["userId"] in users }) {
             val columns = row.keys.toList()
             conn.exec(
@@ -164,9 +166,9 @@ class DeviceService(
         }
     }
 
-    private fun java.sql.ResultSet.toDevice() = DeviceDto(
-        id = getString("id"),
-        name = getString("name"),
+    private fun Cursor.toDevice() = DeviceDto(
+        id = string("id"),
+        name = string("name"),
         platform = getString("platform"),
         appVersion = getString("appVersion"),
         createdAt = getLong("createdAt"),

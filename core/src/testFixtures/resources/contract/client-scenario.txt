@@ -1,0 +1,1183 @@
+### 01 device GET /api/catalog
+< 200
+{
+  "containers": [],
+  "foods": [],
+  "tags": [],
+  "medications": [],
+  "symptoms": [
+    {"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":true,"rev":13,"createdAt":0,"updatedAt":0},
+    {"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":true,"rev":14,"createdAt":0,"updatedAt":0},
+    {"id":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","seedKey":"dizziness","name":null,"organSystem":"CARDIO","sortOrder":30,"isActive":true,"rev":15,"createdAt":0,"updatedAt":0},
+    {"id":"5944826a-328b-5e3d-8822-689e889cf673","seedKey":"presyncope","name":null,"organSystem":"CARDIO","sortOrder":40,"isActive":true,"rev":16,"createdAt":0,"updatedAt":0},
+    {"id":"23dc0131-d255-5bbd-a551-a5e481dca28a","seedKey":"temperature","name":null,"organSystem":"GENERAL","sortOrder":10,"isActive":true,"rev":31,"createdAt":0,"updatedAt":0},
+    {"id":"548a0965-1962-5dbd-9c94-e65853e2aa1f","seedKey":"eye_itching","name":null,"organSystem":"GENERAL","sortOrder":20,"isActive":true,"rev":32,"createdAt":0,"updatedAt":0},
+    {"id":"b84c1145-4762-5ff0-8210-1869a97987b2","seedKey":"malaise","name":null,"organSystem":"GENERAL","sortOrder":30,"isActive":true,"rev":33,"createdAt":0,"updatedAt":0},
+    {"id":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","seedKey":"abdominal_pain","name":null,"organSystem":"GI","sortOrder":10,"isActive":true,"rev":7,"createdAt":0,"updatedAt":0},
+    {"id":"5f9caca4-351e-5d10-b325-fdda23d6816a","seedKey":"diarrhea","name":null,"organSystem":"GI","sortOrder":20,"isActive":true,"rev":8,"createdAt":0,"updatedAt":0},
+    {"id":"4561518d-81ac-5964-a1a0-f413d9efb987","seedKey":"nausea","name":null,"organSystem":"GI","sortOrder":30,"isActive":true,"rev":9,"createdAt":0,"updatedAt":0},
+    {"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":true,"rev":10,"createdAt":0,"updatedAt":0},
+    {"id":"7cc0e461-f852-5da1-a7e0-b26c429b8119","seedKey":"reflux","name":null,"organSystem":"GI","sortOrder":50,"isActive":true,"rev":11,"createdAt":0,"updatedAt":0},
+    {"id":"3df6d976-a044-55d4-aacf-962e379011b8","seedKey":"vomiting","name":null,"organSystem":"GI","sortOrder":60,"isActive":true,"rev":12,"createdAt":0,"updatedAt":0},
+    {"id":"693806e3-7102-5941-8d0b-2593e065776c","seedKey":"joint_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":10,"isActive":true,"rev":28,"createdAt":0,"updatedAt":0},
+    {"id":"9abfc078-7253-5ac2-b3c2-04d3e326b269","seedKey":"muscle_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":20,"isActive":true,"rev":29,"createdAt":0,"updatedAt":0},
+    {"id":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","seedKey":"bone_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":30,"isActive":true,"rev":30,"createdAt":0,"updatedAt":0},
+    {"id":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","seedKey":"headache","name":null,"organSystem":"NEURO","sortOrder":10,"isActive":true,"rev":22,"createdAt":0,"updatedAt":0},
+    {"id":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","seedKey":"brain_fog","name":null,"organSystem":"NEURO","sortOrder":20,"isActive":true,"rev":23,"createdAt":0,"updatedAt":0},
+    {"id":"1f72c77c-253d-561c-b132-a5f2d02876ab","seedKey":"fatigue","name":null,"organSystem":"NEURO","sortOrder":30,"isActive":true,"rev":24,"createdAt":0,"updatedAt":0},
+    {"id":"de0a181b-cc4f-500f-854f-d54a0942f889","seedKey":"anxiety","name":null,"organSystem":"NEURO","sortOrder":40,"isActive":true,"rev":25,"createdAt":0,"updatedAt":0},
+    {"id":"d3601796-d840-5737-92bb-aebd18e3606a","seedKey":"insomnia","name":null,"organSystem":"NEURO","sortOrder":50,"isActive":true,"rev":26,"createdAt":0,"updatedAt":0},
+    {"id":"86d730a9-8b4d-5573-9457-1f27f386ad76","seedKey":"tingling","name":null,"organSystem":"NEURO","sortOrder":60,"isActive":true,"rev":27,"createdAt":0,"updatedAt":0},
+    {"id":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","seedKey":"nasal_congestion","name":null,"organSystem":"RESPIRATORY","sortOrder":10,"isActive":true,"rev":17,"createdAt":0,"updatedAt":0},
+    {"id":"ab17079f-3c95-5971-b239-8e6192f1ccab","seedKey":"runny_nose","name":null,"organSystem":"RESPIRATORY","sortOrder":20,"isActive":true,"rev":18,"createdAt":0,"updatedAt":0},
+    {"id":"f96a2759-1bc8-5e49-95e1-5e1518965ded","seedKey":"throat_tightness","name":null,"organSystem":"RESPIRATORY","sortOrder":30,"isActive":true,"rev":19,"createdAt":0,"updatedAt":0},
+    {"id":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","seedKey":"dyspnea","name":null,"organSystem":"RESPIRATORY","sortOrder":40,"isActive":true,"rev":20,"createdAt":0,"updatedAt":0},
+    {"id":"8106df60-a850-59cf-a0ca-46a7e612fd71","seedKey":"wheezing","name":null,"organSystem":"RESPIRATORY","sortOrder":50,"isActive":true,"rev":21,"createdAt":0,"updatedAt":0},
+    {"id":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","seedKey":"flush","name":null,"organSystem":"SKIN","sortOrder":10,"isActive":true,"rev":1,"createdAt":0,"updatedAt":0},
+    {"id":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","seedKey":"itching","name":null,"organSystem":"SKIN","sortOrder":20,"isActive":true,"rev":2,"createdAt":0,"updatedAt":0},
+    {"id":"45807d48-4167-5e7b-a23b-a19e7b1d867b","seedKey":"hives","name":null,"organSystem":"SKIN","sortOrder":30,"isActive":true,"rev":3,"createdAt":0,"updatedAt":0},
+    {"id":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","seedKey":"angioedema","name":null,"organSystem":"SKIN","sortOrder":40,"isActive":true,"rev":4,"createdAt":0,"updatedAt":0},
+    {"id":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","seedKey":"rash","name":null,"organSystem":"SKIN","sortOrder":50,"isActive":true,"rev":5,"createdAt":0,"updatedAt":0},
+    {"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":true,"rev":6,"createdAt":0,"updatedAt":0}
+  ],
+  "labTests": [
+    {"id":"69bfdd08-c947-5575-aad4-a4e8675e6927","seedKey":"leukocytes","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":10,"isActive":true,"rev":44,"createdAt":0,"updatedAt":0},
+    {"id":"132095b7-9365-56fa-b7a5-7551dac87aba","seedKey":"eosinophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":20,"isActive":true,"rev":45,"createdAt":0,"updatedAt":0},
+    {"id":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","seedKey":"basophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":30,"isActive":true,"rev":46,"createdAt":0,"updatedAt":0},
+    {"id":"16235600-886e-590d-b6d8-f0dc620d2de7","seedKey":"hemoglobin","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"g/dl","sortOrder":40,"isActive":true,"rev":47,"createdAt":0,"updatedAt":0},
+    {"id":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","seedKey":"platelets","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":50,"isActive":true,"rev":48,"createdAt":0,"updatedAt":0},
+    {"id":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","seedKey":"ige_total","name":null,"category":"IMMUNE","specimen":"SERUM","unit":"kU/l","sortOrder":10,"isActive":true,"rev":42,"createdAt":0,"updatedAt":0},
+    {"id":"6560f4cb-2289-5d54-806f-8b4702dbedcc","seedKey":"crp","name":null,"category":"INFLAMMATION","specimen":"SERUM","unit":"mg/l","sortOrder":10,"isActive":true,"rev":43,"createdAt":0,"updatedAt":0},
+    {"id":"795ea554-4dce-523d-9bbe-1ead93869431","seedKey":"tryptase","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"µg/l","sortOrder":10,"isActive":true,"rev":34,"createdAt":0,"updatedAt":0},
+    {"id":"aa97e452-195e-5474-8198-3cc3e3f122fb","seedKey":"histamine","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"ng/ml","sortOrder":20,"isActive":true,"rev":35,"createdAt":0,"updatedAt":0},
+    {"id":"340eedaa-9f90-53bc-845f-88b6a11ba759","seedKey":"n_methylhistamine","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"µg/g Krea","sortOrder":30,"isActive":true,"rev":36,"createdAt":0,"updatedAt":0},
+    {"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":true,"rev":37,"createdAt":0,"updatedAt":0},
+    {"id":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","seedKey":"pgd2","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"pg/ml","sortOrder":50,"isActive":true,"rev":38,"createdAt":0,"updatedAt":0},
+    {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
+    {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
+    {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
+  ]
+}
+
+### 02 device GET /api/profile
+< 200
+{"name":null,"birthDate":null,"bloodType":null,"diagnoses":[],"intolerances":[],"emergencyMeds":[],"contacts":[],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":null,"rev":0,"updatedAt":null}
+
+### 03 device POST /api/containers
+> {"name":"Glas","volumeMl":250,"sortOrder":0,"isActive":true,"baseRev":null,"id":"00000000-0000-4000-8000-000000000001","createdAt":1795172402000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000001","name":"Glas","volumeMl":250,"sortOrder":0,"isActive":true,"rev":49,"createdAt":1795172402000,"updatedAt":1795172403000}
+
+### 04 device POST /api/foods
+> {"name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000002","createdAt":1795172403000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":50,"createdAt":1795172403000,"updatedAt":1795172404000}
+
+### 05 device POST /api/foods
+> {"name":"Reis","category":"GRAIN","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000003","createdAt":1795172404000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000003","name":"Reis","category":"GRAIN","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":51,"createdAt":1795172404000,"updatedAt":1795172405000}
+
+### 06 device POST /api/tags
+> {"name":"Stress","category":"TRIGGER","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000005","createdAt":1795172405000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"rev":52,"createdAt":1795172405000,"updatedAt":1795172406000}
+
+### 07 device POST /api/tags
+> {"name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","baseRev":null,"id":"00000000-0000-4000-8000-000000000006","createdAt":1795172406000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","rev":53,"createdAt":1795172406000,"updatedAt":1795172407000}
+
+### 08 device POST /api/tags
+> {"name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000007","createdAt":1795172407000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"rev":54,"createdAt":1795172407000,"updatedAt":1795172408000}
+
+### 09 device POST /api/medications
+> {"name":"Cetirizin","unit":"mg","defaultDose":10.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000008","createdAt":1795172408000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":10.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":55,"createdAt":1795172408000,"updatedAt":1795172409000}
+
+### 10 device POST /api/medications
+> {"name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000009","createdAt":1795172409000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"rev":56,"createdAt":1795172409000,"updatedAt":1795172410000}
+
+### 11 device POST /api/meals
+> {"date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],"baseRev":null,"id":"00000000-0000-4000-8000-000000000010","createdAt":1795158300000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":57,"createdAt":1795158300000,"updatedAt":1795172411000}
+
+### 12 device POST /api/meals
+> {"date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],"baseRev":null,"id":"00000000-0000-4000-8000-000000000010","createdAt":1795158300000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":57,"createdAt":1795158300000,"updatedAt":1795172411000}
+
+### 13 device POST /api/meals
+> {"date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"anders","foodIds":["00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],"baseRev":null,"id":"00000000-0000-4000-8000-000000000010","createdAt":1795158300000}
+< 409
+{"error":"id_conflict","message":"meal_entries/00000000-0000-4000-8000-000000000010 exists with other content","details":null}
+
+### 14 device POST /api/meals
+> {"date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"baseRev":null,"id":"00000000-0000-4000-8000-000000000011","createdAt":1795111800000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000}
+
+### 15 device POST /api/drinks
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":250,"isNight":false,"comment":"Wasser","baseRev":null,"id":"00000000-0000-4000-8000-000000000012","createdAt":1795158600000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":250,"isNight":false,"comment":"Wasser","rev":59,"createdAt":1795158600000,"updatedAt":1795172415000}
+
+### 16 device POST /api/drinks
+> {"date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":200,"isNight":false,"comment":"Tee","baseRev":null,"id":"00000000-0000-4000-8000-000000000013","createdAt":1795163460000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":200,"isNight":false,"comment":"Tee","rev":60,"createdAt":1795163460000,"updatedAt":1795172416000}
+
+### 17 device POST /api/medication-entries
+> {"date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000014","createdAt":1795161660000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"rev":61,"createdAt":1795161660000,"updatedAt":1795172417000}
+
+### 18 device POST /api/symptom-entries
+> {"date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000015","createdAt":1795167600000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"rev":62,"createdAt":1795167600000,"updatedAt":1795172418000}
+
+### 19 device POST /api/symptom-entries
+> {"date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000016","createdAt":1795168200000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":null,"rev":63,"createdAt":1795168200000,"updatedAt":1795172419000}
+
+### 20 device POST /api/episodes
+> {"date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002"],"suspectedTagIds":[],"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000017","createdAt":1795170900000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002"],"suspectedTagIds":[],"comment":null,"rev":64,"createdAt":1795170900000,"updatedAt":1795172420000}
+
+### 21 device POST /api/day-tags
+> {"date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000018","createdAt":1795154400000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":null,"rev":65,"createdAt":1795154400000,"updatedAt":1795172421000}
+
+### 22 device POST /api/day-tags
+> {"date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000019","createdAt":1795172421000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"rev":66,"createdAt":1795172421000,"updatedAt":1795172422000}
+
+### 23 device POST /api/night-entries
+> {"date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000020","createdAt":1795156200000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"rev":67,"createdAt":1795156200000,"updatedAt":1795172423000}
+
+### 24 device POST /api/vitals
+> {"date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000021","createdAt":1795168860000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
+
+### 25 device PATCH /api/daily-logs/2026-11-20
+> {"energyLevel":3,"symptomFree":false,"comment":"unruhige Nacht"}
+< 200
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"rev":69,"createdAt":1795172425000,"updatedAt":1795172425000}
+
+### 26 device PATCH /api/daily-logs/2026-11-20
+> {"comment":null,"firstDrinkTime":1795158600000}
+< 200
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000}
+
+### 27 web PUT /api/drinks/00000000-0000-4000-8000-000000000012
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","baseRev":59,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","rev":71,"createdAt":1795158600000,"updatedAt":1795172427000}
+
+### 28 device PUT /api/drinks/00000000-0000-4000-8000-000000000012
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":250,"isNight":false,"comment":"Leitungswasser","baseRev":59,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Leitungswasser","rev":72,"createdAt":1795158600000,"updatedAt":1795172428000}
+
+### 29 web PUT /api/drinks/00000000-0000-4000-8000-000000000012
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":400,"isNight":false,"comment":"Leitungswasser","baseRev":72,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":400,"isNight":false,"comment":"Leitungswasser","rev":73,"createdAt":1795158600000,"updatedAt":1795172429000}
+
+### 30 device PUT /api/drinks/00000000-0000-4000-8000-000000000012
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","baseRev":72,"id":null,"createdAt":null}
+< 200 conflicts: volumeMl
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
+
+### 31 web PUT /api/drinks/00000000-0000-4000-8000-000000000012
+> {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":500,"isNight":false,"comment":"Wasser","baseRev":72,"id":null,"createdAt":null}
+< 409
+{"error":"stale","message":"changed in the meantime, reload","details":null}
+
+### 32 web PUT /api/episodes/00000000-0000-4000-8000-000000000017
+> {"date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":[],"comment":null,"baseRev":64,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":[],"comment":null,"rev":75,"createdAt":1795170900000,"updatedAt":1795172432000}
+
+### 33 device PUT /api/episodes/00000000-0000-4000-8000-000000000017
+> {"date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","baseRev":64,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
+
+### 34 device DELETE /api/foods/00000000-0000-4000-8000-000000000002?baseRev=50
+< 409
+{"error":"in_use","message":"still used by 2 entries; archive it instead","details":null}
+
+### 35 device PUT /api/foods/00000000-0000-4000-8000-000000000002
+> {"name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"baseRev":50,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":77,"createdAt":1795172403000,"updatedAt":1795172435000}
+
+### 36 device DELETE /api/tags/00000000-0000-4000-8000-000000000007?baseRev=54
+< 204
+
+### 37 device DELETE /api/tags/00000000-0000-4000-8000-000000000007?baseRev=54
+< 204
+
+### 38 device POST /api/foods
+> {"name":"Tomate","category":"VEGETABLE","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000004","createdAt":1795172437000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","category":"VEGETABLE","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":79,"createdAt":1795172437000,"updatedAt":1795172438000}
+
+### 39 device DELETE /api/foods/00000000-0000-4000-8000-000000000004?baseRev=79
+< 204
+
+### 40 device POST /api/foods
+> {"name":"Tomate","category":"VEGETABLE","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000004","createdAt":1795172439000}
+< 409
+{"error":"deleted","message":"food_items/00000000-0000-4000-8000-000000000004 was deleted","details":null}
+
+### 41 web PUT /api/drinks/00000000-0000-4000-8000-000000000013
+> {"date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":300,"isNight":false,"comment":"Tee","baseRev":60,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":300,"isNight":false,"comment":"Tee","rev":81,"createdAt":1795163460000,"updatedAt":1795172441000}
+
+### 42 device DELETE /api/drinks/00000000-0000-4000-8000-000000000013?baseRev=60
+< 204 conflicts: deleted-after-change
+
+### 43 device DELETE /api/drinks/00000000-0000-4000-8000-000000000013?baseRev=60
+< 204
+
+### 44 device PUT /api/profile
+> {"name":"Alex Example","birthDate":"1990-03-12","bloodType":null,"diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":null,"baseRev":0}
+< 200
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": null,
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": null,
+  "rev": 83,
+  "updatedAt": 1795172444000
+}
+
+### 45 web PUT /api/profile
+> {"name":"Alex Example","birthDate":"1990-03-12","bloodType":null,"diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"Latexfreie Handschuhe","baseRev":83}
+< 200
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": null,
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": "Latexfreie Handschuhe",
+  "rev": 84,
+  "updatedAt": 1795172445000
+}
+
+### 46 device PUT /api/profile
+> {"name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":null,"baseRev":83}
+< 200
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": "A+",
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": "Latexfreie Handschuhe",
+  "rev": 85,
+  "updatedAt": 1795172446000
+}
+
+### 47 web PUT /api/profile
+> {"name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Web","baseRev":85}
+< 200
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": "A+",
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": "vom Web",
+  "rev": 86,
+  "updatedAt": 1795172447000
+}
+
+### 48 device PUT /api/profile
+> {"name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Handy","baseRev":85}
+< 200 conflicts: notes
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": "A+",
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": "vom Handy",
+  "rev": 87,
+  "updatedAt": 1795172448000
+}
+
+### 49 web POST /api/medication-schedules (stored as the server does)
+< 201
+{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000}
+
+### 50 device GET /api/medication-schedules
+< 200
+[
+  {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000}
+]
+
+### 51 device GET /api/days?from=2026-11-18&to=2026-11-20
+< 200
+[
+  {"date":"2026-11-19","dailyLog":null,"fluidDayMl":0,"fluidNightMl":0,"mealCount":1,"foodIds":["00000000-0000-4000-8000-000000000003"],"medications":[],"tagIds":[],"nightWakeCount":0,"symptomBurden":0,"reactionCount":0,"maxEpisodeGrade":null,"vitals":[]},
+  {
+    "date": "2026-11-20",
+    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+    "fluidDayMl": 350,
+    "fluidNightMl": 150,
+    "mealCount": 1,
+    "foodIds": ["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],
+    "medications": [
+      {"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0}
+    ],
+    "tagIds": ["00000000-0000-4000-8000-000000000005","00000000-0000-4000-8000-000000000006"],
+    "nightWakeCount": 1,
+    "symptomBurden": 5,
+    "reactionCount": 1,
+    "maxEpisodeGrade": 2,
+    "vitals": [
+      {"position":"SITTING","heartRate":null,"systolic":null,"diastolic":null,"spo2":null,"count":0,"duringReaction":1}
+    ]
+  }
+]
+
+### 52 device GET /api/days/2026-11-20
+< 200
+{
+  "date": "2026-11-20",
+  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+  "drinks": [
+    {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
+  ],
+  "meals": [
+    {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":57,"createdAt":1795158300000,"updatedAt":1795172411000}
+  ],
+  "medications": [
+    {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"rev":61,"createdAt":1795161660000,"updatedAt":1795172417000}
+  ],
+  "dayTags": [
+    {"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":null,"rev":65,"createdAt":1795154400000,"updatedAt":1795172421000},
+    {"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"rev":66,"createdAt":1795172421000,"updatedAt":1795172422000}
+  ],
+  "nightEntries": [
+    {"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"rev":67,"createdAt":1795156200000,"updatedAt":1795172423000}
+  ],
+  "symptoms": [
+    {"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"rev":62,"createdAt":1795167600000,"updatedAt":1795172418000},
+    {"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":null,"rev":63,"createdAt":1795168200000,"updatedAt":1795172419000}
+  ],
+  "episodes": [
+    {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
+  ],
+  "labResults": [],
+  "attachments": [],
+  "vitals": [
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
+  ],
+  "standTests": []
+}
+
+### 53 device GET /api/days/2026-11-19
+< 200
+{
+  "date": "2026-11-19",
+  "dailyLog": null,
+  "drinks": [],
+  "meals": [
+    {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000}
+  ],
+  "medications": [],
+  "dayTags": [],
+  "nightEntries": [],
+  "symptoms": [],
+  "episodes": [],
+  "labResults": [],
+  "attachments": [],
+  "vitals": [],
+  "standTests": []
+}
+
+### 54 device GET /api/timeline?from=1795042800000&to=1795215540000
+< 200
+{
+  "fromTs": 1795042800000,
+  "toTs": 1795215540000,
+  "meals": [
+    {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000},
+    {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":57,"createdAt":1795158300000,"updatedAt":1795172411000}
+  ],
+  "drinks": [
+    {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
+  ],
+  "medications": [
+    {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"rev":61,"createdAt":1795161660000,"updatedAt":1795172417000}
+  ],
+  "dayTags": [
+    {"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":null,"rev":65,"createdAt":1795154400000,"updatedAt":1795172421000},
+    {"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"rev":66,"createdAt":1795172421000,"updatedAt":1795172422000}
+  ],
+  "nightEntries": [
+    {"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"rev":67,"createdAt":1795156200000,"updatedAt":1795172423000}
+  ],
+  "symptoms": [
+    {"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"rev":62,"createdAt":1795167600000,"updatedAt":1795172418000},
+    {"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":null,"rev":63,"createdAt":1795168200000,"updatedAt":1795172419000}
+  ],
+  "episodes": [
+    {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
+  ],
+  "dailyLogs": [
+    {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000}
+  ],
+  "shiftedNightIds": [],
+  "vitals": [
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
+  ]
+}
+
+### 55 device GET /api/episodes?from=2026-11-01&to=2026-11-20
+< 200
+[
+  {
+    "episode": {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000},
+    "symptomEntryIds": ["00000000-0000-4000-8000-000000000015","00000000-0000-4000-8000-000000000016"],
+    "symptomDefIds": ["7c8ce3e1-7f5d-548b-b984-50c97af3f244","f96a2759-1bc8-5e49-95e1-5e1518965ded"],
+    "medicationEntryIds": [],
+    "critical": true
+  }
+]
+
+### 56 device GET /api/profile
+< 200
+{
+  "name": "Alex Example",
+  "birthDate": "1990-03-12",
+  "bloodType": "A+",
+  "diagnoses": [
+    {"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}
+  ],
+  "intolerances": [],
+  "emergencyMeds": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}
+  ],
+  "contacts": [
+    {"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}
+  ],
+  "doctors": [],
+  "emergencyPlan": null,
+  "emergencyPlanAuthor": null,
+  "emergencyPlanDate": null,
+  "anesthesiaNotes": null,
+  "notes": "vom Handy",
+  "rev": 87,
+  "updatedAt": 1795172448000
+}
+
+### 57 device GET /api/catalog
+< 200
+{
+  "containers": [
+    {"id":"00000000-0000-4000-8000-000000000001","name":"Glas","volumeMl":250,"sortOrder":0,"isActive":true,"rev":49,"createdAt":1795172402000,"updatedAt":1795172403000}
+  ],
+  "foods": [
+    {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":77,"createdAt":1795172403000,"updatedAt":1795172435000},
+    {"id":"00000000-0000-4000-8000-000000000003","name":"Reis","category":"GRAIN","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":51,"createdAt":1795172404000,"updatedAt":1795172405000}
+  ],
+  "tags": [
+    {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","rev":53,"createdAt":1795172406000,"updatedAt":1795172407000},
+    {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"rev":52,"createdAt":1795172405000,"updatedAt":1795172406000}
+  ],
+  "medications": [
+    {"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"rev":56,"createdAt":1795172409000,"updatedAt":1795172410000},
+    {"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":10.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":55,"createdAt":1795172408000,"updatedAt":1795172409000}
+  ],
+  "symptoms": [
+    {"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":true,"rev":13,"createdAt":0,"updatedAt":0},
+    {"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":true,"rev":14,"createdAt":0,"updatedAt":0},
+    {"id":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","seedKey":"dizziness","name":null,"organSystem":"CARDIO","sortOrder":30,"isActive":true,"rev":15,"createdAt":0,"updatedAt":0},
+    {"id":"5944826a-328b-5e3d-8822-689e889cf673","seedKey":"presyncope","name":null,"organSystem":"CARDIO","sortOrder":40,"isActive":true,"rev":16,"createdAt":0,"updatedAt":0},
+    {"id":"23dc0131-d255-5bbd-a551-a5e481dca28a","seedKey":"temperature","name":null,"organSystem":"GENERAL","sortOrder":10,"isActive":true,"rev":31,"createdAt":0,"updatedAt":0},
+    {"id":"548a0965-1962-5dbd-9c94-e65853e2aa1f","seedKey":"eye_itching","name":null,"organSystem":"GENERAL","sortOrder":20,"isActive":true,"rev":32,"createdAt":0,"updatedAt":0},
+    {"id":"b84c1145-4762-5ff0-8210-1869a97987b2","seedKey":"malaise","name":null,"organSystem":"GENERAL","sortOrder":30,"isActive":true,"rev":33,"createdAt":0,"updatedAt":0},
+    {"id":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","seedKey":"abdominal_pain","name":null,"organSystem":"GI","sortOrder":10,"isActive":true,"rev":7,"createdAt":0,"updatedAt":0},
+    {"id":"5f9caca4-351e-5d10-b325-fdda23d6816a","seedKey":"diarrhea","name":null,"organSystem":"GI","sortOrder":20,"isActive":true,"rev":8,"createdAt":0,"updatedAt":0},
+    {"id":"4561518d-81ac-5964-a1a0-f413d9efb987","seedKey":"nausea","name":null,"organSystem":"GI","sortOrder":30,"isActive":true,"rev":9,"createdAt":0,"updatedAt":0},
+    {"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":true,"rev":10,"createdAt":0,"updatedAt":0},
+    {"id":"7cc0e461-f852-5da1-a7e0-b26c429b8119","seedKey":"reflux","name":null,"organSystem":"GI","sortOrder":50,"isActive":true,"rev":11,"createdAt":0,"updatedAt":0},
+    {"id":"3df6d976-a044-55d4-aacf-962e379011b8","seedKey":"vomiting","name":null,"organSystem":"GI","sortOrder":60,"isActive":true,"rev":12,"createdAt":0,"updatedAt":0},
+    {"id":"693806e3-7102-5941-8d0b-2593e065776c","seedKey":"joint_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":10,"isActive":true,"rev":28,"createdAt":0,"updatedAt":0},
+    {"id":"9abfc078-7253-5ac2-b3c2-04d3e326b269","seedKey":"muscle_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":20,"isActive":true,"rev":29,"createdAt":0,"updatedAt":0},
+    {"id":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","seedKey":"bone_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":30,"isActive":true,"rev":30,"createdAt":0,"updatedAt":0},
+    {"id":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","seedKey":"headache","name":null,"organSystem":"NEURO","sortOrder":10,"isActive":true,"rev":22,"createdAt":0,"updatedAt":0},
+    {"id":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","seedKey":"brain_fog","name":null,"organSystem":"NEURO","sortOrder":20,"isActive":true,"rev":23,"createdAt":0,"updatedAt":0},
+    {"id":"1f72c77c-253d-561c-b132-a5f2d02876ab","seedKey":"fatigue","name":null,"organSystem":"NEURO","sortOrder":30,"isActive":true,"rev":24,"createdAt":0,"updatedAt":0},
+    {"id":"de0a181b-cc4f-500f-854f-d54a0942f889","seedKey":"anxiety","name":null,"organSystem":"NEURO","sortOrder":40,"isActive":true,"rev":25,"createdAt":0,"updatedAt":0},
+    {"id":"d3601796-d840-5737-92bb-aebd18e3606a","seedKey":"insomnia","name":null,"organSystem":"NEURO","sortOrder":50,"isActive":true,"rev":26,"createdAt":0,"updatedAt":0},
+    {"id":"86d730a9-8b4d-5573-9457-1f27f386ad76","seedKey":"tingling","name":null,"organSystem":"NEURO","sortOrder":60,"isActive":true,"rev":27,"createdAt":0,"updatedAt":0},
+    {"id":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","seedKey":"nasal_congestion","name":null,"organSystem":"RESPIRATORY","sortOrder":10,"isActive":true,"rev":17,"createdAt":0,"updatedAt":0},
+    {"id":"ab17079f-3c95-5971-b239-8e6192f1ccab","seedKey":"runny_nose","name":null,"organSystem":"RESPIRATORY","sortOrder":20,"isActive":true,"rev":18,"createdAt":0,"updatedAt":0},
+    {"id":"f96a2759-1bc8-5e49-95e1-5e1518965ded","seedKey":"throat_tightness","name":null,"organSystem":"RESPIRATORY","sortOrder":30,"isActive":true,"rev":19,"createdAt":0,"updatedAt":0},
+    {"id":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","seedKey":"dyspnea","name":null,"organSystem":"RESPIRATORY","sortOrder":40,"isActive":true,"rev":20,"createdAt":0,"updatedAt":0},
+    {"id":"8106df60-a850-59cf-a0ca-46a7e612fd71","seedKey":"wheezing","name":null,"organSystem":"RESPIRATORY","sortOrder":50,"isActive":true,"rev":21,"createdAt":0,"updatedAt":0},
+    {"id":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","seedKey":"flush","name":null,"organSystem":"SKIN","sortOrder":10,"isActive":true,"rev":1,"createdAt":0,"updatedAt":0},
+    {"id":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","seedKey":"itching","name":null,"organSystem":"SKIN","sortOrder":20,"isActive":true,"rev":2,"createdAt":0,"updatedAt":0},
+    {"id":"45807d48-4167-5e7b-a23b-a19e7b1d867b","seedKey":"hives","name":null,"organSystem":"SKIN","sortOrder":30,"isActive":true,"rev":3,"createdAt":0,"updatedAt":0},
+    {"id":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","seedKey":"angioedema","name":null,"organSystem":"SKIN","sortOrder":40,"isActive":true,"rev":4,"createdAt":0,"updatedAt":0},
+    {"id":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","seedKey":"rash","name":null,"organSystem":"SKIN","sortOrder":50,"isActive":true,"rev":5,"createdAt":0,"updatedAt":0},
+    {"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":true,"rev":6,"createdAt":0,"updatedAt":0}
+  ],
+  "labTests": [
+    {"id":"69bfdd08-c947-5575-aad4-a4e8675e6927","seedKey":"leukocytes","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":10,"isActive":true,"rev":44,"createdAt":0,"updatedAt":0},
+    {"id":"132095b7-9365-56fa-b7a5-7551dac87aba","seedKey":"eosinophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":20,"isActive":true,"rev":45,"createdAt":0,"updatedAt":0},
+    {"id":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","seedKey":"basophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":30,"isActive":true,"rev":46,"createdAt":0,"updatedAt":0},
+    {"id":"16235600-886e-590d-b6d8-f0dc620d2de7","seedKey":"hemoglobin","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"g/dl","sortOrder":40,"isActive":true,"rev":47,"createdAt":0,"updatedAt":0},
+    {"id":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","seedKey":"platelets","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":50,"isActive":true,"rev":48,"createdAt":0,"updatedAt":0},
+    {"id":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","seedKey":"ige_total","name":null,"category":"IMMUNE","specimen":"SERUM","unit":"kU/l","sortOrder":10,"isActive":true,"rev":42,"createdAt":0,"updatedAt":0},
+    {"id":"6560f4cb-2289-5d54-806f-8b4702dbedcc","seedKey":"crp","name":null,"category":"INFLAMMATION","specimen":"SERUM","unit":"mg/l","sortOrder":10,"isActive":true,"rev":43,"createdAt":0,"updatedAt":0},
+    {"id":"795ea554-4dce-523d-9bbe-1ead93869431","seedKey":"tryptase","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"µg/l","sortOrder":10,"isActive":true,"rev":34,"createdAt":0,"updatedAt":0},
+    {"id":"aa97e452-195e-5474-8198-3cc3e3f122fb","seedKey":"histamine","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"ng/ml","sortOrder":20,"isActive":true,"rev":35,"createdAt":0,"updatedAt":0},
+    {"id":"340eedaa-9f90-53bc-845f-88b6a11ba759","seedKey":"n_methylhistamine","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"µg/g Krea","sortOrder":30,"isActive":true,"rev":36,"createdAt":0,"updatedAt":0},
+    {"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":true,"rev":37,"createdAt":0,"updatedAt":0},
+    {"id":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","seedKey":"pgd2","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"pg/ml","sortOrder":50,"isActive":true,"rev":38,"createdAt":0,"updatedAt":0},
+    {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
+    {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
+    {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
+  ]
+}
+
+### 58 device PUT /api/containers/00000000-0000-4000-8000-000000000001
+> {"name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"baseRev":49,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":89,"createdAt":1795172402000,"updatedAt":1795172458000}
+
+### 59 device DELETE /api/containers/00000000-0000-4000-8000-000000000001?baseRev=89
+< 409
+{"error":"in_use","message":"still used by 1 entries; archive it instead","details":null}
+
+### 60 device PUT /api/tags/00000000-0000-4000-8000-000000000005
+> {"name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"baseRev":52,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":90,"createdAt":1795172405000,"updatedAt":1795172460000}
+
+### 61 device PUT /api/medications/00000000-0000-4000-8000-000000000008
+> {"name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"baseRev":55,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":91,"createdAt":1795172408000,"updatedAt":1795172461000}
+
+### 62 device POST /api/medications
+> {"name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000023","createdAt":1795172461000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"rev":92,"createdAt":1795172461000,"updatedAt":1795172462000}
+
+### 63 device DELETE /api/medications/00000000-0000-4000-8000-000000000023?baseRev=92
+< 204
+
+### 64 device POST /api/symptoms
+> {"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"baseRev":null,"id":"00000000-0000-4000-8000-000000000024","createdAt":1795172463000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"rev":94,"createdAt":1795172463000,"updatedAt":1795172464000}
+
+### 65 device PUT /api/symptoms/00000000-0000-4000-8000-000000000024
+> {"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"baseRev":94,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"rev":95,"createdAt":1795172463000,"updatedAt":1795172465000}
+
+### 66 device DELETE /api/symptoms/00000000-0000-4000-8000-000000000024?baseRev=95
+< 204
+
+### 67 device PUT /api/meals/00000000-0000-4000-8000-000000000010
+> {"date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"baseRev":57,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":97,"createdAt":1795158300000,"updatedAt":1795172467000}
+
+### 68 device DELETE /api/meals/00000000-0000-4000-8000-000000000011?baseRev=58
+< 204
+
+### 69 device PUT /api/medication-entries/00000000-0000-4000-8000-000000000014
+> {"date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"baseRev":61,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":99,"createdAt":1795161660000,"updatedAt":1795172469000}
+
+### 70 device POST /api/medication-entries
+> {"date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000025","createdAt":1795172469000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":100,"createdAt":1795172469000,"updatedAt":1795172470000}
+
+### 71 device DELETE /api/medication-entries/00000000-0000-4000-8000-000000000025?baseRev=100
+< 204
+
+### 72 device PUT /api/day-tags/00000000-0000-4000-8000-000000000018
+> {"date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","baseRev":65,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","rev":102,"createdAt":1795154400000,"updatedAt":1795172472000}
+
+### 73 device DELETE /api/day-tags/00000000-0000-4000-8000-000000000018?baseRev=102
+< 204
+
+### 74 device PUT /api/night-entries/00000000-0000-4000-8000-000000000020
+> {"date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","baseRev":67,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","rev":104,"createdAt":1795156200000,"updatedAt":1795172474000}
+
+### 75 device DELETE /api/night-entries/00000000-0000-4000-8000-000000000020?baseRev=104
+< 204
+
+### 76 device PUT /api/symptom-entries/00000000-0000-4000-8000-000000000016
+> {"date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","baseRev":63,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":106,"createdAt":1795168200000,"updatedAt":1795172476000}
+
+### 77 device POST /api/symptom-entries
+> {"date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000026","createdAt":1795172476000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"rev":107,"createdAt":1795172476000,"updatedAt":1795172477000}
+
+### 78 device DELETE /api/symptom-entries/00000000-0000-4000-8000-000000000026?baseRev=107
+< 204
+
+### 79 device POST /api/vitals
+> {"date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000027","createdAt":1795172478000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"rev":109,"createdAt":1795172478000,"updatedAt":1795172479000}
+
+### 80 device PUT /api/vitals/00000000-0000-4000-8000-000000000021
+> {"date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"baseRev":68,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":110,"createdAt":1795168860000,"updatedAt":1795172480000}
+
+### 81 device DELETE /api/vitals/00000000-0000-4000-8000-000000000027?baseRev=109
+< 204
+
+### 82 device POST /api/episodes
+> {"date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000028","createdAt":1795118700000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"rev":112,"createdAt":1795118700000,"updatedAt":1795172482000}
+
+### 83 device DELETE /api/episodes/00000000-0000-4000-8000-000000000028?baseRev=112
+< 204
+
+### 84 device GET /api/days
+< 200
+[
+  {
+    "date": "2026-11-20",
+    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+    "fluidDayMl": 350,
+    "fluidNightMl": 0,
+    "mealCount": 1,
+    "foodIds": ["00000000-0000-4000-8000-000000000003"],
+    "medications": [
+      {"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0}
+    ],
+    "tagIds": ["00000000-0000-4000-8000-000000000006"],
+    "nightWakeCount": 0,
+    "symptomBurden": 5,
+    "reactionCount": 1,
+    "maxEpisodeGrade": 2,
+    "vitals": [
+      {"position":"SITTING","heartRate":null,"systolic":null,"diastolic":null,"spo2":null,"count":0,"duringReaction":1}
+    ]
+  }
+]
+
+### 85 device GET /api/episodes
+< 200
+[
+  {
+    "episode": {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000},
+    "symptomEntryIds": ["00000000-0000-4000-8000-000000000015","00000000-0000-4000-8000-000000000016"],
+    "symptomDefIds": ["7c8ce3e1-7f5d-548b-b984-50c97af3f244","f96a2759-1bc8-5e49-95e1-5e1518965ded"],
+    "medicationEntryIds": [],
+    "critical": true
+  }
+]
+
+### 86 device GET /api/days/2026-11-20
+< 200
+{
+  "date": "2026-11-20",
+  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+  "drinks": [
+    {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
+  ],
+  "meals": [
+    {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":97,"createdAt":1795158300000,"updatedAt":1795172467000}
+  ],
+  "medications": [
+    {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":99,"createdAt":1795161660000,"updatedAt":1795172469000}
+  ],
+  "dayTags": [
+    {"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"rev":66,"createdAt":1795172421000,"updatedAt":1795172422000}
+  ],
+  "nightEntries": [],
+  "symptoms": [
+    {"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"rev":62,"createdAt":1795167600000,"updatedAt":1795172418000},
+    {"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":106,"createdAt":1795168200000,"updatedAt":1795172476000}
+  ],
+  "episodes": [
+    {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
+  ],
+  "labResults": [],
+  "attachments": [],
+  "vitals": [
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":110,"createdAt":1795168860000,"updatedAt":1795172480000}
+  ],
+  "standTests": []
+}
+
+### 87 device GET /api/vitals/report?from=2026-11-19&to=2026-11-20
+< 200
+{
+  "from": "2026-11-19",
+  "to": "2026-11-20",
+  "primaryPosition": null,
+  "entries": [
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":110,"createdAt":1795168860000,"updatedAt":1795172480000}
+  ],
+  "duringReactionIds": ["00000000-0000-4000-8000-000000000021"],
+  "days": [
+    {
+      "date": "2026-11-20",
+      "positions": [
+        {"position":"SITTING","heartRate":null,"systolic":null,"diastolic":null,"spo2":null,"count":0,"duringReaction":1}
+      ]
+    }
+  ]
+}
+
+### 88 device GET /api/catalog
+< 200
+{
+  "containers": [
+    {"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":89,"createdAt":1795172402000,"updatedAt":1795172458000}
+  ],
+  "foods": [
+    {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":77,"createdAt":1795172403000,"updatedAt":1795172435000},
+    {"id":"00000000-0000-4000-8000-000000000003","name":"Reis","category":"GRAIN","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":51,"createdAt":1795172404000,"updatedAt":1795172405000}
+  ],
+  "tags": [
+    {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","rev":53,"createdAt":1795172406000,"updatedAt":1795172407000},
+    {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":90,"createdAt":1795172405000,"updatedAt":1795172460000}
+  ],
+  "medications": [
+    {"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"rev":56,"createdAt":1795172409000,"updatedAt":1795172410000},
+    {"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":91,"createdAt":1795172408000,"updatedAt":1795172461000}
+  ],
+  "symptoms": [
+    {"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":true,"rev":13,"createdAt":0,"updatedAt":0},
+    {"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":true,"rev":14,"createdAt":0,"updatedAt":0},
+    {"id":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","seedKey":"dizziness","name":null,"organSystem":"CARDIO","sortOrder":30,"isActive":true,"rev":15,"createdAt":0,"updatedAt":0},
+    {"id":"5944826a-328b-5e3d-8822-689e889cf673","seedKey":"presyncope","name":null,"organSystem":"CARDIO","sortOrder":40,"isActive":true,"rev":16,"createdAt":0,"updatedAt":0},
+    {"id":"23dc0131-d255-5bbd-a551-a5e481dca28a","seedKey":"temperature","name":null,"organSystem":"GENERAL","sortOrder":10,"isActive":true,"rev":31,"createdAt":0,"updatedAt":0},
+    {"id":"548a0965-1962-5dbd-9c94-e65853e2aa1f","seedKey":"eye_itching","name":null,"organSystem":"GENERAL","sortOrder":20,"isActive":true,"rev":32,"createdAt":0,"updatedAt":0},
+    {"id":"b84c1145-4762-5ff0-8210-1869a97987b2","seedKey":"malaise","name":null,"organSystem":"GENERAL","sortOrder":30,"isActive":true,"rev":33,"createdAt":0,"updatedAt":0},
+    {"id":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","seedKey":"abdominal_pain","name":null,"organSystem":"GI","sortOrder":10,"isActive":true,"rev":7,"createdAt":0,"updatedAt":0},
+    {"id":"5f9caca4-351e-5d10-b325-fdda23d6816a","seedKey":"diarrhea","name":null,"organSystem":"GI","sortOrder":20,"isActive":true,"rev":8,"createdAt":0,"updatedAt":0},
+    {"id":"4561518d-81ac-5964-a1a0-f413d9efb987","seedKey":"nausea","name":null,"organSystem":"GI","sortOrder":30,"isActive":true,"rev":9,"createdAt":0,"updatedAt":0},
+    {"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":true,"rev":10,"createdAt":0,"updatedAt":0},
+    {"id":"7cc0e461-f852-5da1-a7e0-b26c429b8119","seedKey":"reflux","name":null,"organSystem":"GI","sortOrder":50,"isActive":true,"rev":11,"createdAt":0,"updatedAt":0},
+    {"id":"3df6d976-a044-55d4-aacf-962e379011b8","seedKey":"vomiting","name":null,"organSystem":"GI","sortOrder":60,"isActive":true,"rev":12,"createdAt":0,"updatedAt":0},
+    {"id":"693806e3-7102-5941-8d0b-2593e065776c","seedKey":"joint_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":10,"isActive":true,"rev":28,"createdAt":0,"updatedAt":0},
+    {"id":"9abfc078-7253-5ac2-b3c2-04d3e326b269","seedKey":"muscle_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":20,"isActive":true,"rev":29,"createdAt":0,"updatedAt":0},
+    {"id":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","seedKey":"bone_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":30,"isActive":true,"rev":30,"createdAt":0,"updatedAt":0},
+    {"id":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","seedKey":"headache","name":null,"organSystem":"NEURO","sortOrder":10,"isActive":true,"rev":22,"createdAt":0,"updatedAt":0},
+    {"id":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","seedKey":"brain_fog","name":null,"organSystem":"NEURO","sortOrder":20,"isActive":true,"rev":23,"createdAt":0,"updatedAt":0},
+    {"id":"1f72c77c-253d-561c-b132-a5f2d02876ab","seedKey":"fatigue","name":null,"organSystem":"NEURO","sortOrder":30,"isActive":true,"rev":24,"createdAt":0,"updatedAt":0},
+    {"id":"de0a181b-cc4f-500f-854f-d54a0942f889","seedKey":"anxiety","name":null,"organSystem":"NEURO","sortOrder":40,"isActive":true,"rev":25,"createdAt":0,"updatedAt":0},
+    {"id":"d3601796-d840-5737-92bb-aebd18e3606a","seedKey":"insomnia","name":null,"organSystem":"NEURO","sortOrder":50,"isActive":true,"rev":26,"createdAt":0,"updatedAt":0},
+    {"id":"86d730a9-8b4d-5573-9457-1f27f386ad76","seedKey":"tingling","name":null,"organSystem":"NEURO","sortOrder":60,"isActive":true,"rev":27,"createdAt":0,"updatedAt":0},
+    {"id":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","seedKey":"nasal_congestion","name":null,"organSystem":"RESPIRATORY","sortOrder":10,"isActive":true,"rev":17,"createdAt":0,"updatedAt":0},
+    {"id":"ab17079f-3c95-5971-b239-8e6192f1ccab","seedKey":"runny_nose","name":null,"organSystem":"RESPIRATORY","sortOrder":20,"isActive":true,"rev":18,"createdAt":0,"updatedAt":0},
+    {"id":"f96a2759-1bc8-5e49-95e1-5e1518965ded","seedKey":"throat_tightness","name":null,"organSystem":"RESPIRATORY","sortOrder":30,"isActive":true,"rev":19,"createdAt":0,"updatedAt":0},
+    {"id":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","seedKey":"dyspnea","name":null,"organSystem":"RESPIRATORY","sortOrder":40,"isActive":true,"rev":20,"createdAt":0,"updatedAt":0},
+    {"id":"8106df60-a850-59cf-a0ca-46a7e612fd71","seedKey":"wheezing","name":null,"organSystem":"RESPIRATORY","sortOrder":50,"isActive":true,"rev":21,"createdAt":0,"updatedAt":0},
+    {"id":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","seedKey":"flush","name":null,"organSystem":"SKIN","sortOrder":10,"isActive":true,"rev":1,"createdAt":0,"updatedAt":0},
+    {"id":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","seedKey":"itching","name":null,"organSystem":"SKIN","sortOrder":20,"isActive":true,"rev":2,"createdAt":0,"updatedAt":0},
+    {"id":"45807d48-4167-5e7b-a23b-a19e7b1d867b","seedKey":"hives","name":null,"organSystem":"SKIN","sortOrder":30,"isActive":true,"rev":3,"createdAt":0,"updatedAt":0},
+    {"id":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","seedKey":"angioedema","name":null,"organSystem":"SKIN","sortOrder":40,"isActive":true,"rev":4,"createdAt":0,"updatedAt":0},
+    {"id":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","seedKey":"rash","name":null,"organSystem":"SKIN","sortOrder":50,"isActive":true,"rev":5,"createdAt":0,"updatedAt":0},
+    {"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":true,"rev":6,"createdAt":0,"updatedAt":0}
+  ],
+  "labTests": [
+    {"id":"69bfdd08-c947-5575-aad4-a4e8675e6927","seedKey":"leukocytes","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":10,"isActive":true,"rev":44,"createdAt":0,"updatedAt":0},
+    {"id":"132095b7-9365-56fa-b7a5-7551dac87aba","seedKey":"eosinophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":20,"isActive":true,"rev":45,"createdAt":0,"updatedAt":0},
+    {"id":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","seedKey":"basophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":30,"isActive":true,"rev":46,"createdAt":0,"updatedAt":0},
+    {"id":"16235600-886e-590d-b6d8-f0dc620d2de7","seedKey":"hemoglobin","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"g/dl","sortOrder":40,"isActive":true,"rev":47,"createdAt":0,"updatedAt":0},
+    {"id":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","seedKey":"platelets","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":50,"isActive":true,"rev":48,"createdAt":0,"updatedAt":0},
+    {"id":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","seedKey":"ige_total","name":null,"category":"IMMUNE","specimen":"SERUM","unit":"kU/l","sortOrder":10,"isActive":true,"rev":42,"createdAt":0,"updatedAt":0},
+    {"id":"6560f4cb-2289-5d54-806f-8b4702dbedcc","seedKey":"crp","name":null,"category":"INFLAMMATION","specimen":"SERUM","unit":"mg/l","sortOrder":10,"isActive":true,"rev":43,"createdAt":0,"updatedAt":0},
+    {"id":"795ea554-4dce-523d-9bbe-1ead93869431","seedKey":"tryptase","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"µg/l","sortOrder":10,"isActive":true,"rev":34,"createdAt":0,"updatedAt":0},
+    {"id":"aa97e452-195e-5474-8198-3cc3e3f122fb","seedKey":"histamine","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"ng/ml","sortOrder":20,"isActive":true,"rev":35,"createdAt":0,"updatedAt":0},
+    {"id":"340eedaa-9f90-53bc-845f-88b6a11ba759","seedKey":"n_methylhistamine","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"µg/g Krea","sortOrder":30,"isActive":true,"rev":36,"createdAt":0,"updatedAt":0},
+    {"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":true,"rev":37,"createdAt":0,"updatedAt":0},
+    {"id":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","seedKey":"pgd2","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"pg/ml","sortOrder":50,"isActive":true,"rev":38,"createdAt":0,"updatedAt":0},
+    {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
+    {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
+    {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
+  ]
+}
+
+### 89 device GET /api/history/drink_entries/00000000-0000-4000-8000-000000000012
+< 200
+[
+  {
+    "rev": 74,
+    "op": "upsert",
+    "source": "device:contract",
+    "at": 1795172430000,
+    "snapshot": {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172430000,"deleted":false}
+  },
+  {
+    "rev": 73,
+    "op": "upsert",
+    "source": "web",
+    "at": 1795172429000,
+    "snapshot": {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":400,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172429000,"deleted":false}
+  },
+  {
+    "rev": 72,
+    "op": "upsert",
+    "source": "device:contract",
+    "at": 1795172428000,
+    "snapshot": {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172428000,"deleted":false}
+  },
+  {
+    "rev": 71,
+    "op": "upsert",
+    "source": "web",
+    "at": 1795172427000,
+    "snapshot": {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","createdAt":1795158600000,"updatedAt":1795172427000,"deleted":false}
+  },
+  {
+    "rev": 59,
+    "op": "upsert",
+    "source": "device:contract",
+    "at": 1795172415000,
+    "snapshot": {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":250,"isNight":false,"comment":"Wasser","createdAt":1795158600000,"updatedAt":1795172415000,"deleted":false}
+  }
+]
+
+### change_log
+{"rev":1,"tbl":"symptom_defs","rowId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","seedKey":"flush","name":null,"organSystem":"SKIN","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":2,"tbl":"symptom_defs","rowId":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","seedKey":"itching","name":null,"organSystem":"SKIN","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":3,"tbl":"symptom_defs","rowId":"45807d48-4167-5e7b-a23b-a19e7b1d867b","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"45807d48-4167-5e7b-a23b-a19e7b1d867b","seedKey":"hives","name":null,"organSystem":"SKIN","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":4,"tbl":"symptom_defs","rowId":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","seedKey":"angioedema","name":null,"organSystem":"SKIN","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":5,"tbl":"symptom_defs","rowId":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","seedKey":"rash","name":null,"organSystem":"SKIN","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":6,"tbl":"symptom_defs","rowId":"0cd73d99-fc86-566c-8cfc-35665ff208ec","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":7,"tbl":"symptom_defs","rowId":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","seedKey":"abdominal_pain","name":null,"organSystem":"GI","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":8,"tbl":"symptom_defs","rowId":"5f9caca4-351e-5d10-b325-fdda23d6816a","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"5f9caca4-351e-5d10-b325-fdda23d6816a","seedKey":"diarrhea","name":null,"organSystem":"GI","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":9,"tbl":"symptom_defs","rowId":"4561518d-81ac-5964-a1a0-f413d9efb987","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"4561518d-81ac-5964-a1a0-f413d9efb987","seedKey":"nausea","name":null,"organSystem":"GI","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":10,"tbl":"symptom_defs","rowId":"02f633b8-8410-5995-9973-bdc806a3dc85","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":11,"tbl":"symptom_defs","rowId":"7cc0e461-f852-5da1-a7e0-b26c429b8119","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"7cc0e461-f852-5da1-a7e0-b26c429b8119","seedKey":"reflux","name":null,"organSystem":"GI","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":12,"tbl":"symptom_defs","rowId":"3df6d976-a044-55d4-aacf-962e379011b8","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"3df6d976-a044-55d4-aacf-962e379011b8","seedKey":"vomiting","name":null,"organSystem":"GI","sortOrder":60,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":13,"tbl":"symptom_defs","rowId":"936d9bf7-300e-5760-bb24-8ad630c0ad29","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":14,"tbl":"symptom_defs","rowId":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":15,"tbl":"symptom_defs","rowId":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","seedKey":"dizziness","name":null,"organSystem":"CARDIO","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":16,"tbl":"symptom_defs","rowId":"5944826a-328b-5e3d-8822-689e889cf673","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"5944826a-328b-5e3d-8822-689e889cf673","seedKey":"presyncope","name":null,"organSystem":"CARDIO","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":17,"tbl":"symptom_defs","rowId":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","seedKey":"nasal_congestion","name":null,"organSystem":"RESPIRATORY","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":18,"tbl":"symptom_defs","rowId":"ab17079f-3c95-5971-b239-8e6192f1ccab","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"ab17079f-3c95-5971-b239-8e6192f1ccab","seedKey":"runny_nose","name":null,"organSystem":"RESPIRATORY","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":19,"tbl":"symptom_defs","rowId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"f96a2759-1bc8-5e49-95e1-5e1518965ded","seedKey":"throat_tightness","name":null,"organSystem":"RESPIRATORY","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":20,"tbl":"symptom_defs","rowId":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","seedKey":"dyspnea","name":null,"organSystem":"RESPIRATORY","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":21,"tbl":"symptom_defs","rowId":"8106df60-a850-59cf-a0ca-46a7e612fd71","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"8106df60-a850-59cf-a0ca-46a7e612fd71","seedKey":"wheezing","name":null,"organSystem":"RESPIRATORY","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":22,"tbl":"symptom_defs","rowId":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","seedKey":"headache","name":null,"organSystem":"NEURO","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":23,"tbl":"symptom_defs","rowId":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","seedKey":"brain_fog","name":null,"organSystem":"NEURO","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":24,"tbl":"symptom_defs","rowId":"1f72c77c-253d-561c-b132-a5f2d02876ab","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"1f72c77c-253d-561c-b132-a5f2d02876ab","seedKey":"fatigue","name":null,"organSystem":"NEURO","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":25,"tbl":"symptom_defs","rowId":"de0a181b-cc4f-500f-854f-d54a0942f889","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"de0a181b-cc4f-500f-854f-d54a0942f889","seedKey":"anxiety","name":null,"organSystem":"NEURO","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":26,"tbl":"symptom_defs","rowId":"d3601796-d840-5737-92bb-aebd18e3606a","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"d3601796-d840-5737-92bb-aebd18e3606a","seedKey":"insomnia","name":null,"organSystem":"NEURO","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":27,"tbl":"symptom_defs","rowId":"86d730a9-8b4d-5573-9457-1f27f386ad76","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"86d730a9-8b4d-5573-9457-1f27f386ad76","seedKey":"tingling","name":null,"organSystem":"NEURO","sortOrder":60,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":28,"tbl":"symptom_defs","rowId":"693806e3-7102-5941-8d0b-2593e065776c","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"693806e3-7102-5941-8d0b-2593e065776c","seedKey":"joint_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":29,"tbl":"symptom_defs","rowId":"9abfc078-7253-5ac2-b3c2-04d3e326b269","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"9abfc078-7253-5ac2-b3c2-04d3e326b269","seedKey":"muscle_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":30,"tbl":"symptom_defs","rowId":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","seedKey":"bone_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":31,"tbl":"symptom_defs","rowId":"23dc0131-d255-5bbd-a551-a5e481dca28a","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"23dc0131-d255-5bbd-a551-a5e481dca28a","seedKey":"temperature","name":null,"organSystem":"GENERAL","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":32,"tbl":"symptom_defs","rowId":"548a0965-1962-5dbd-9c94-e65853e2aa1f","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"548a0965-1962-5dbd-9c94-e65853e2aa1f","seedKey":"eye_itching","name":null,"organSystem":"GENERAL","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":33,"tbl":"symptom_defs","rowId":"b84c1145-4762-5ff0-8210-1869a97987b2","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"b84c1145-4762-5ff0-8210-1869a97987b2","seedKey":"malaise","name":null,"organSystem":"GENERAL","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":34,"tbl":"lab_tests","rowId":"795ea554-4dce-523d-9bbe-1ead93869431","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"795ea554-4dce-523d-9bbe-1ead93869431","seedKey":"tryptase","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"µg/l","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":35,"tbl":"lab_tests","rowId":"aa97e452-195e-5474-8198-3cc3e3f122fb","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"aa97e452-195e-5474-8198-3cc3e3f122fb","seedKey":"histamine","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"ng/ml","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":36,"tbl":"lab_tests","rowId":"340eedaa-9f90-53bc-845f-88b6a11ba759","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"340eedaa-9f90-53bc-845f-88b6a11ba759","seedKey":"n_methylhistamine","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"µg/g Krea","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":37,"tbl":"lab_tests","rowId":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":38,"tbl":"lab_tests","rowId":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","seedKey":"pgd2","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"pg/ml","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":39,"tbl":"lab_tests","rowId":"7c77b54d-3197-55d1-a58e-82fc544994dc","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":40,"tbl":"lab_tests","rowId":"07cf80aa-b672-5125-8a0a-fd51208d0be6","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":41,"tbl":"lab_tests","rowId":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":42,"tbl":"lab_tests","rowId":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","seedKey":"ige_total","name":null,"category":"IMMUNE","specimen":"SERUM","unit":"kU/l","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":43,"tbl":"lab_tests","rowId":"6560f4cb-2289-5d54-806f-8b4702dbedcc","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"6560f4cb-2289-5d54-806f-8b4702dbedcc","seedKey":"crp","name":null,"category":"INFLAMMATION","specimen":"SERUM","unit":"mg/l","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":44,"tbl":"lab_tests","rowId":"69bfdd08-c947-5575-aad4-a4e8675e6927","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"69bfdd08-c947-5575-aad4-a4e8675e6927","seedKey":"leukocytes","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":10,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":45,"tbl":"lab_tests","rowId":"132095b7-9365-56fa-b7a5-7551dac87aba","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"132095b7-9365-56fa-b7a5-7551dac87aba","seedKey":"eosinophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":20,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":46,"tbl":"lab_tests","rowId":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","seedKey":"basophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":30,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":47,"tbl":"lab_tests","rowId":"16235600-886e-590d-b6d8-f0dc620d2de7","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"16235600-886e-590d-b6d8-f0dc620d2de7","seedKey":"hemoglobin","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"g/dl","sortOrder":40,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":48,"tbl":"lab_tests","rowId":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","op":"upsert","source":"seed","at":1795172400000,"snapshot":{"id":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","seedKey":"platelets","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":50,"isActive":true,"createdAt":0,"updatedAt":0,"deleted":false}}
+{"rev":49,"tbl":"containers","rowId":"00000000-0000-4000-8000-000000000001","op":"upsert","source":"device:contract","at":1795172403000,"snapshot":{"id":"00000000-0000-4000-8000-000000000001","name":"Glas","volumeMl":250,"sortOrder":0,"isActive":true,"createdAt":1795172402000,"updatedAt":1795172403000,"deleted":false}}
+{"rev":50,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000002","op":"upsert","source":"device:contract","at":1795172404000,"snapshot":{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":false,"isHistamineRich":true,"category":"DAIRY","isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172403000,"updatedAt":1795172404000,"deleted":false}}
+{"rev":51,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000003","op":"upsert","source":"device:contract","at":1795172405000,"snapshot":{"id":"00000000-0000-4000-8000-000000000003","name":"Reis","isProteinRich":false,"isHistamineRich":false,"category":"GRAIN","isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172404000,"updatedAt":1795172405000,"deleted":false}}
+{"rev":52,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000005","op":"upsert","source":"device:contract","at":1795172406000,"snapshot":{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172405000,"updatedAt":1795172406000,"deleted":false}}
+{"rev":53,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000006","op":"upsert","source":"device:contract","at":1795172407000,"snapshot":{"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","createdAt":1795172406000,"updatedAt":1795172407000,"deleted":false}}
+{"rev":54,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000007","op":"upsert","source":"device:contract","at":1795172408000,"snapshot":{"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172407000,"updatedAt":1795172408000,"deleted":false}}
+{"rev":55,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000008","op":"upsert","source":"device:contract","at":1795172409000,"snapshot":{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":10.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172409000,"deleted":false}}
+{"rev":56,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000009","op":"upsert","source":"device:contract","at":1795172410000,"snapshot":{"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"createdAt":1795172409000,"updatedAt":1795172410000,"deleted":false}}
+{"rev":57,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000010","op":"upsert","source":"device:contract","at":1795172411000,"snapshot":{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"FRESH","createdAt":1795158300000,"updatedAt":1795172411000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"]}}
+{"rev":58,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000011","op":"upsert","source":"device:contract","at":1795172414000,"snapshot":{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172414000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":59,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"device:contract","at":1795172415000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":250,"isNight":false,"comment":"Wasser","createdAt":1795158600000,"updatedAt":1795172415000,"deleted":false}}
+{"rev":60,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000013","op":"upsert","source":"device:contract","at":1795172416000,"snapshot":{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":200,"isNight":false,"comment":"Tee","createdAt":1795163460000,"updatedAt":1795172416000,"deleted":false}}
+{"rev":61,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000014","op":"upsert","source":"device:contract","at":1795172417000,"snapshot":{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172417000,"deleted":false}}
+{"rev":62,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000015","op":"upsert","source":"device:contract","at":1795172418000,"snapshot":{"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"createdAt":1795167600000,"updatedAt":1795172418000,"deleted":false}}
+{"rev":63,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000016","op":"upsert","source":"device:contract","at":1795172419000,"snapshot":{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795168200000,"updatedAt":1795172419000,"deleted":false}}
+{"rev":64,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000017","op":"upsert","source":"device:contract","at":1795172420000,"snapshot":{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002"],"suspectedTagIds":[],"comment":null,"createdAt":1795170900000,"updatedAt":1795172420000,"deleted":false}}
+{"rev":65,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"upsert","source":"device:contract","at":1795172421000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":null,"createdAt":1795154400000,"updatedAt":1795172421000,"deleted":false}}
+{"rev":66,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000019","op":"upsert","source":"device:contract","at":1795172422000,"snapshot":{"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"createdAt":1795172421000,"updatedAt":1795172422000,"deleted":false}}
+{"rev":67,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"upsert","source":"device:contract","at":1795172423000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"createdAt":1795156200000,"updatedAt":1795172423000,"deleted":false}}
+{"rev":68,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000021","op":"upsert","source":"device:contract","at":1795172424000,"snapshot":{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172424000,"deleted":false}}
+{"rev":69,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172425000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"createdAt":1795172425000,"updatedAt":1795172425000,"deleted":false}}
+{"rev":70,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172426000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"createdAt":1795172425000,"updatedAt":1795172426000,"deleted":false}}
+{"rev":71,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"web","at":1795172427000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","createdAt":1795158600000,"updatedAt":1795172427000,"deleted":false}}
+{"rev":72,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"device:contract","at":1795172428000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172428000,"deleted":false}}
+{"rev":73,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"web","at":1795172429000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":400,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172429000,"deleted":false}}
+{"rev":74,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"device:contract","at":1795172430000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172430000,"deleted":false}}
+{"rev":75,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000017","op":"upsert","source":"web","at":1795172432000,"snapshot":{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":[],"comment":null,"createdAt":1795170900000,"updatedAt":1795172432000,"deleted":false}}
+{"rev":76,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000017","op":"upsert","source":"device:contract","at":1795172433000,"snapshot":{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","createdAt":1795170900000,"updatedAt":1795172433000,"deleted":false}}
+{"rev":77,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000002","op":"upsert","source":"device:contract","at":1795172435000,"snapshot":{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":false,"isHistamineRich":true,"category":"DAIRY","isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172403000,"updatedAt":1795172435000,"deleted":false}}
+{"rev":78,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000007","op":"delete","source":"device:contract","at":1795172436000,"snapshot":{"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172407000,"updatedAt":1795172436000,"deleted":true}}
+{"rev":79,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000004","op":"upsert","source":"device:contract","at":1795172438000,"snapshot":{"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","isProteinRich":false,"isHistamineRich":false,"category":"VEGETABLE","isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172437000,"updatedAt":1795172438000,"deleted":false}}
+{"rev":80,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000004","op":"delete","source":"device:contract","at":1795172439000,"snapshot":{"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","isProteinRich":false,"isHistamineRich":false,"category":"VEGETABLE","isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172437000,"updatedAt":1795172439000,"deleted":true}}
+{"rev":81,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000013","op":"upsert","source":"web","at":1795172441000,"snapshot":{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":300,"isNight":false,"comment":"Tee","createdAt":1795163460000,"updatedAt":1795172441000,"deleted":false}}
+{"rev":82,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000013","op":"delete","source":"device:contract","at":1795172442000,"snapshot":{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":300,"isNight":false,"comment":"Tee","createdAt":1795163460000,"updatedAt":1795172442000,"deleted":true}}
+{"rev":83,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"device:contract","at":1795172444000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":null,"diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":null,"createdAt":1795172444000,"updatedAt":1795172444000,"deleted":false}}
+{"rev":84,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"web","at":1795172445000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":null,"diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"Latexfreie Handschuhe","createdAt":1795172444000,"updatedAt":1795172445000,"deleted":false}}
+{"rev":85,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"device:contract","at":1795172446000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"Latexfreie Handschuhe","createdAt":1795172444000,"updatedAt":1795172446000,"deleted":false}}
+{"rev":86,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"web","at":1795172447000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Web","createdAt":1795172444000,"updatedAt":1795172447000,"deleted":false}}
+{"rev":87,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"device:contract","at":1795172448000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Handy","createdAt":1795172444000,"updatedAt":1795172448000,"deleted":false}}
+{"rev":88,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000022","op":"upsert","source":"web","at":1795172449000,"snapshot":{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"createdAt":1795172448000,"updatedAt":1795172449000,"deleted":false}}
+{"rev":89,"tbl":"containers","rowId":"00000000-0000-4000-8000-000000000001","op":"upsert","source":"device:contract","at":1795172458000,"snapshot":{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"createdAt":1795172402000,"updatedAt":1795172458000,"deleted":false}}
+{"rev":90,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000005","op":"upsert","source":"device:contract","at":1795172460000,"snapshot":{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172405000,"updatedAt":1795172460000,"deleted":false}}
+{"rev":91,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000008","op":"upsert","source":"device:contract","at":1795172461000,"snapshot":{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172461000,"deleted":false}}
+{"rev":92,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"upsert","source":"device:contract","at":1795172462000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172461000,"updatedAt":1795172462000,"deleted":false}}
+{"rev":93,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"delete","source":"device:contract","at":1795172463000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172461000,"updatedAt":1795172463000,"deleted":true}}
+{"rev":94,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172464000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"createdAt":1795172463000,"updatedAt":1795172464000,"deleted":false}}
+{"rev":95,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172465000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172463000,"updatedAt":1795172465000,"deleted":false}}
+{"rev":96,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"delete","source":"device:contract","at":1795172466000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172463000,"updatedAt":1795172466000,"deleted":true}}
+{"rev":97,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000010","op":"upsert","source":"device:contract","at":1795172467000,"snapshot":{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172467000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":98,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000011","op":"delete","source":"device:contract","at":1795172468000,"snapshot":{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172468000,"deleted":true,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":99,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000014","op":"upsert","source":"device:contract","at":1795172469000,"snapshot":{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172469000,"deleted":false}}
+{"rev":100,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"upsert","source":"device:contract","at":1795172470000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172469000,"updatedAt":1795172470000,"deleted":false}}
+{"rev":101,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"delete","source":"device:contract","at":1795172471000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172469000,"updatedAt":1795172471000,"deleted":true}}
+{"rev":102,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"upsert","source":"device:contract","at":1795172472000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172472000,"deleted":false}}
+{"rev":103,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"delete","source":"device:contract","at":1795172473000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172473000,"deleted":true}}
+{"rev":104,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"upsert","source":"device:contract","at":1795172474000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172474000,"deleted":false}}
+{"rev":105,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"delete","source":"device:contract","at":1795172475000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172475000,"deleted":true}}
+{"rev":106,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000016","op":"upsert","source":"device:contract","at":1795172476000,"snapshot":{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172476000,"deleted":false}}
+{"rev":107,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"upsert","source":"device:contract","at":1795172477000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172476000,"updatedAt":1795172477000,"deleted":false}}
+{"rev":108,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"delete","source":"device:contract","at":1795172478000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172476000,"updatedAt":1795172478000,"deleted":true}}
+{"rev":109,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"upsert","source":"device:contract","at":1795172479000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172478000,"updatedAt":1795172479000,"deleted":false}}
+{"rev":110,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000021","op":"upsert","source":"device:contract","at":1795172480000,"snapshot":{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172480000,"deleted":false}}
+{"rev":111,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"delete","source":"device:contract","at":1795172481000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172478000,"updatedAt":1795172481000,"deleted":true}}
+{"rev":112,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"upsert","source":"device:contract","at":1795172482000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172482000,"deleted":false}}
+{"rev":113,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"delete","source":"device:contract","at":1795172483000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172483000,"deleted":true}}
+
+### attachments
+
+### containers
+{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":1,"createdAt":1795172402000,"updatedAt":1795172458000,"rev":89,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+
+### daily_logs
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"createdAt":1795172425000,"updatedAt":1795172426000,"rev":70,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomFree":0}
+
+### day_tags
+{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172473000,"rev":103,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"createdAt":1795172421000,"updatedAt":1795172422000,"rev":66,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+
+### drink_entries
+{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":0,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172430000,"rev":74,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000013","date":"2026-11-20","timestamp":1795163400000,"containerId":null,"volumeMl":300,"isNight":0,"comment":"Tee","createdAt":1795163460000,"updatedAt":1795172442000,"rev":82,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### episodes
+{"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":"[\"00000000-0000-4000-8000-000000000002\",\"00000000-0000-4000-8000-000000000003\"]","suspectedTagIds":"[\"00000000-0000-4000-8000-000000000005\"]","comment":"nach dem Frühstück","createdAt":1795170900000,"updatedAt":1795172433000,"rev":76,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":"[]","suspectedTagIds":"[]","comment":null,"createdAt":1795118700000,"updatedAt":1795172483000,"rev":113,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### food_challenges
+
+### food_items
+{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":0,"isHistamineRich":1,"category":"DAIRY","isActive":0,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172403000,"updatedAt":1795172435000,"rev":77,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000003","name":"Reis","isProteinRich":0,"isHistamineRich":0,"category":"GRAIN","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172404000,"updatedAt":1795172405000,"rev":51,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","isProteinRich":0,"isHistamineRich":0,"category":"VEGETABLE","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172437000,"updatedAt":1795172439000,"rev":80,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### lab_results
+
+### lab_tests
+{"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":1,"createdAt":0,"updatedAt":0,"rev":40,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"132095b7-9365-56fa-b7a5-7551dac87aba","seedKey":"eosinophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":45,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"15b30e81-4b88-5e6a-ab42-cf54075ceb10","seedKey":"basophils","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":46,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"16235600-886e-590d-b6d8-f0dc620d2de7","seedKey":"hemoglobin","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"g/dl","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":47,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"2cc2594a-863d-52b4-8e44-04a75e37a9a3","seedKey":"ige_total","name":null,"category":"IMMUNE","specimen":"SERUM","unit":"kU/l","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":42,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"340eedaa-9f90-53bc-845f-88b6a11ba759","seedKey":"n_methylhistamine","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"µg/g Krea","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":36,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"6560f4cb-2289-5d54-806f-8b4702dbedcc","seedKey":"crp","name":null,"category":"INFLAMMATION","specimen":"SERUM","unit":"mg/l","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":43,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"69bfdd08-c947-5575-aad4-a4e8675e6927","seedKey":"leukocytes","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":44,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":1,"createdAt":0,"updatedAt":0,"rev":41,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"795ea554-4dce-523d-9bbe-1ead93869431","seedKey":"tryptase","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"µg/l","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":34,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":1,"createdAt":0,"updatedAt":0,"rev":39,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"86fc8879-5e5c-50d8-86ad-7c276706b3d8","seedKey":"platelets","name":null,"category":"BLOOD_COUNT","specimen":"WHOLE_BLOOD","unit":"G/l","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":48,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"8bcbcdf1-b07b-5c7b-93cf-9e4363c016ac","seedKey":"pgd2","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"pg/ml","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":38,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"aa97e452-195e-5474-8198-3cc3e3f122fb","seedKey":"histamine","name":null,"category":"MAST_CELL","specimen":"PLASMA","unit":"ng/ml","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":35,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":37,"deleted":0,"updatedBy":"seed","origin":"seed"}
+
+### meal_entries
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172467000,"rev":97,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172468000,"rev":98,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### medication_defs
+{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":1,"kind":"H1","asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172461000,"rev":91,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":1,"kind":"EMERGENCY","asNeeded":1,"brand":"Pen","excipients":null,"createdAt":1795172409000,"updatedAt":1795172410000,"rev":56,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":1,"kind":null,"asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172461000,"updatedAt":1795172463000,"rev":93,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### medication_entries
+{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172469000,"rev":99,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172469000,"updatedAt":1795172471000,"rev":101,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### medication_schedules
+{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"createdAt":1795172448000,"updatedAt":1795172449000,"rev":88,"deleted":0,"updatedBy":"web","origin":"web"}
+
+### night_entries
+{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172475000,"rev":105,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### profile
+{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":"[{\"text\":\"Mastzellaktivierungssyndrom\",\"status\":\"SUSPECTED\",\"since\":\"2025\"}]","intolerances":"[]","emergencyMeds":"[{\"medicationDefId\":\"00000000-0000-4000-8000-000000000009\",\"name\":\"Adrenalin (Pen)\",\"dose\":null,\"instructions\":null}]","contacts":"[{\"name\":\"Sam Example\",\"relation\":\"Partner\",\"phone\":\"+49 30 0000000\"}]","doctors":"[]","emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Handy","createdAt":1795172444000,"updatedAt":1795172448000,"rev":87,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+
+### stand_tests
+
+### symptom_defs
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":1,"createdAt":1795172463000,"updatedAt":1795172466000,"rev":96,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":10,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":14,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":1,"createdAt":0,"updatedAt":0,"rev":6,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"1f72c77c-253d-561c-b132-a5f2d02876ab","seedKey":"fatigue","name":null,"organSystem":"NEURO","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":24,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"23dc0131-d255-5bbd-a551-a5e481dca28a","seedKey":"temperature","name":null,"organSystem":"GENERAL","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":31,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"39d5f4d1-ad0f-5920-b8aa-270b2b51ca25","seedKey":"abdominal_pain","name":null,"organSystem":"GI","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":7,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"3df6d976-a044-55d4-aacf-962e379011b8","seedKey":"vomiting","name":null,"organSystem":"GI","sortOrder":60,"isActive":1,"createdAt":0,"updatedAt":0,"rev":12,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"4561518d-81ac-5964-a1a0-f413d9efb987","seedKey":"nausea","name":null,"organSystem":"GI","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":9,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"45807d48-4167-5e7b-a23b-a19e7b1d867b","seedKey":"hives","name":null,"organSystem":"SKIN","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":3,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"4babf42e-6f0f-5883-9184-66cf37bf3c4c","seedKey":"dyspnea","name":null,"organSystem":"RESPIRATORY","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":20,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"548a0965-1962-5dbd-9c94-e65853e2aa1f","seedKey":"eye_itching","name":null,"organSystem":"GENERAL","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":32,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"5944826a-328b-5e3d-8822-689e889cf673","seedKey":"presyncope","name":null,"organSystem":"CARDIO","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":16,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"5f9caca4-351e-5d10-b325-fdda23d6816a","seedKey":"diarrhea","name":null,"organSystem":"GI","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":8,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"693806e3-7102-5941-8d0b-2593e065776c","seedKey":"joint_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":28,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"6a7c7b4b-f814-53c6-bc6f-ae402a137922","seedKey":"nasal_congestion","name":null,"organSystem":"RESPIRATORY","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":17,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"739bbedb-3a75-52b8-9e59-02fba5a11ad7","seedKey":"headache","name":null,"organSystem":"NEURO","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":22,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","seedKey":"flush","name":null,"organSystem":"SKIN","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":1,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"7cc0e461-f852-5da1-a7e0-b26c429b8119","seedKey":"reflux","name":null,"organSystem":"GI","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":11,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"8106df60-a850-59cf-a0ca-46a7e612fd71","seedKey":"wheezing","name":null,"organSystem":"RESPIRATORY","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":21,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"86d730a9-8b4d-5573-9457-1f27f386ad76","seedKey":"tingling","name":null,"organSystem":"NEURO","sortOrder":60,"isActive":1,"createdAt":0,"updatedAt":0,"rev":27,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"86fd2fa6-4ff1-5db9-aa8e-f9e39d6ab8cb","seedKey":"dizziness","name":null,"organSystem":"CARDIO","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":15,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"8cee3d3a-ce77-5b97-a7c9-8d0c73926e6c","seedKey":"brain_fog","name":null,"organSystem":"NEURO","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":23,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":1,"createdAt":0,"updatedAt":0,"rev":13,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"9abfc078-7253-5ac2-b3c2-04d3e326b269","seedKey":"muscle_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":29,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"9f8f425b-0ff4-512a-b102-4fc35d04cbb9","seedKey":"bone_pain","name":null,"organSystem":"MUSCULOSKELETAL","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":30,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"ab17079f-3c95-5971-b239-8e6192f1ccab","seedKey":"runny_nose","name":null,"organSystem":"RESPIRATORY","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":18,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"b84c1145-4762-5ff0-8210-1869a97987b2","seedKey":"malaise","name":null,"organSystem":"GENERAL","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":33,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"cbd5ddc3-d68f-558c-97b5-cefcc3e81184","seedKey":"itching","name":null,"organSystem":"SKIN","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":2,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"cc76171b-7590-5bb5-a7ea-e36b693c61c6","seedKey":"angioedema","name":null,"organSystem":"SKIN","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":4,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"d3601796-d840-5737-92bb-aebd18e3606a","seedKey":"insomnia","name":null,"organSystem":"NEURO","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":26,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"de0a181b-cc4f-500f-854f-d54a0942f889","seedKey":"anxiety","name":null,"organSystem":"NEURO","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":25,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"f4c3fcd3-6e51-5aab-ae4e-c5e5c7b701b3","seedKey":"rash","name":null,"organSystem":"SKIN","sortOrder":50,"isActive":1,"createdAt":0,"updatedAt":0,"rev":5,"deleted":0,"updatedBy":"seed","origin":"seed"}
+{"id":"f96a2759-1bc8-5e49-95e1-5e1518965ded","seedKey":"throat_tightness","name":null,"organSystem":"RESPIRATORY","sortOrder":30,"isActive":1,"createdAt":0,"updatedAt":0,"rev":19,"deleted":0,"updatedBy":"seed","origin":"seed"}
+
+### symptom_entries
+{"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":0,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"createdAt":1795167600000,"updatedAt":1795172418000,"rev":62,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":0,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172476000,"rev":106,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":0,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172476000,"updatedAt":1795172478000,"rev":108,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### tags
+{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":1,"createdAt":1795172405000,"updatedAt":1795172460000,"rev":90,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
+{"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172406000,"updatedAt":1795172407000,"rev":53,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244"}
+{"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172407000,"updatedAt":1795172436000,"rev":78,"deleted":1,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
+
+### vital_entries
+{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172480000,"rev":110,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172478000,"updatedAt":1795172481000,"rev":111,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
+### meal_food_cross_ref
+{"mealEntryId":"00000000-0000-4000-8000-000000000010","foodItemId":"00000000-0000-4000-8000-000000000003"}
+{"mealEntryId":"00000000-0000-4000-8000-000000000011","foodItemId":"00000000-0000-4000-8000-000000000003"}
