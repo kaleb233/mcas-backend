@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.qrcodegen)
 
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":core")))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.junit.jupiter)

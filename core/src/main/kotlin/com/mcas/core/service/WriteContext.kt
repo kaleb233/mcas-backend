@@ -24,6 +24,9 @@ class WriteContext(
     }
 
     companion object {
+        /** The source of writes on the phone's own database (standalone, ADR 0021); paired devices write as `device:<id>`. */
+        const val LOCAL = "local"
+
         private val local = ThreadLocal<WriteContext?>()
 
         val current: WriteContext get() = local.get() ?: WriteContext()
