@@ -15,7 +15,6 @@ import com.mcas.server.analysis.StandTestEvaluator
 import com.mcas.server.api.AttachmentService
 import com.mcas.server.api.ChallengeService
 import com.mcas.server.api.LabService
-import com.mcas.server.api.ProfileService
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -75,9 +74,9 @@ object OpenApiGenerator {
         both("StandTest", "status", StandTestEvaluator.STATUSES)
         both("StandTest", "abortReason", StandTestEvaluator.ABORT_REASONS)
         put("StandTestReadingDto.phase", StandTestEvaluator.PHASES)
-        both("Profile", "bloodType", ProfileService.BLOOD_TYPES)
-        put("ProfileDiagnosisDto.status", ProfileService.DIAGNOSIS_STATUSES)
-        put("ProfileIntoleranceDto.kind", ProfileService.INTOLERANCE_KINDS)
+        both("Profile", "bloodType", Rules.Profile.BLOOD_TYPES)
+        put("ProfileDiagnosisDto.status", Rules.Profile.DIAGNOSIS_STATUSES)
+        put("ProfileIntoleranceDto.kind", Rules.Profile.INTOLERANCE_KINDS)
     }
 
     /** Ranges of number fields, by `Type.field`. */

@@ -1,5 +1,6 @@
 package com.mcas.server
 
+import com.mcas.core.Rules
 import com.mcas.core.api.MedicationDefInput
 import com.mcas.core.api.ProfileContactDto
 import com.mcas.core.api.ProfileDiagnosisDto
@@ -87,11 +88,42 @@ class ProfileTest {
         invalid { it.copy(diagnoses = listOf(ProfileDiagnosisDto("MCAS", "MAYBE", null))) }
         invalid { it.copy(diagnoses = listOf(ProfileDiagnosisDto(" ", "CONFIRMED", null))) }
         invalid { it.copy(intolerances = listOf(ProfileIntoleranceDto("Codein", "POLLEN", null, true))) }
-        invalid { it.copy(contacts = List(11) { ProfileContactDto("Kontakt $it", null, "+49 1") }) }
+        invalid { it.copy(contacts = List(Rules.Profile.MAX_CONTACTS + 1) { ProfileContactDto("Kontakt $it", null, "+49 1") }) }
         invalid { it.copy(contacts = listOf(ProfileContactDto("Ohne Nummer", null, ""))) }
         invalid { it.copy(emergencyMeds = listOf(ProfileMedicationDto("missing-id", "Unbekannt", null, null))) }
-        invalid { it.copy(emergencyPlan = "x".repeat(4001)) }
+        invalid { it.copy(emergencyPlan = "x".repeat(Rules.Profile.PLAN_MAX + 1)) }
+        invalid { it.copy(diagnoses = List(Rules.Profile.MAX_DIAGNOSES + 1) { ProfileDiagnosisDto("D$it", "CONFIRMED", null) }) }
+        invalid { it.copy(intolerances = List(Rules.Profile.MAX_INTOLERANCES + 1) { ProfileIntoleranceDto("S$it", "FOOD", null, false) }) }
+        invalid { it.copy(doctors = List(Rules.Profile.MAX_DOCTORS + 1) { ProfileDoctorDto("Dr. $it", null, null, null) }) }
+        invalid { it.copy(birthDate = "1899-12-31") }
+        invalid { it.copy(name = "x".repeat(Rules.Profile.NAME_MAX + 1)) }
         assertEquals(0, services.profile.get().rev, "nothing was saved")
+    }
+
+    @Test
+    fun `the limits shared with the clients are accepted exactly`() = withServices { services, _ ->
+        val full = input(0).copy(
+            name = "  " + "x".repeat(Rules.Profile.NAME_MAX) + "  ",
+            birthDate = Rules.Profile.EARLIEST_DATE,
+            diagnoses = List(Rules.Profile.MAX_DIAGNOSES) { ProfileDiagnosisDto("d".repeat(Rules.Profile.DIAGNOSIS_MAX), "CONFIRMED", "s".repeat(Rules.Profile.SINCE_MAX)) },
+            intolerances = List(Rules.Profile.MAX_INTOLERANCES) { ProfileIntoleranceDto("Stoff $it", "OTHER", "r".repeat(Rules.Profile.REACTION_MAX), false) },
+            emergencyMeds = List(Rules.Profile.MAX_EMERGENCY_MEDS) {
+                ProfileMedicationDto(null, "m".repeat(Rules.Profile.MEDICATION_MAX), "d".repeat(Rules.Profile.DOSE_MAX), "i".repeat(Rules.Profile.INSTRUCTIONS_MAX))
+            },
+            contacts = List(Rules.Profile.MAX_CONTACTS) { ProfileContactDto("n".repeat(Rules.Profile.PERSON_MAX), "r".repeat(Rules.Profile.RELATION_MAX), "1".repeat(Rules.Profile.PHONE_MAX)) },
+            doctors = List(Rules.Profile.MAX_DOCTORS) {
+                ProfileDoctorDto("n".repeat(Rules.Profile.PERSON_MAX), "s".repeat(Rules.Profile.SPECIALTY_MAX), "1".repeat(Rules.Profile.PHONE_MAX), "a".repeat(Rules.Profile.ADDRESS_MAX))
+            },
+            emergencyPlan = "p".repeat(Rules.Profile.PLAN_MAX),
+            emergencyPlanAuthor = "a".repeat(Rules.Profile.PLAN_AUTHOR_MAX),
+            anesthesiaNotes = "a".repeat(Rules.Profile.ANESTHESIA_MAX),
+            notes = "n".repeat(Rules.Profile.NOTES_MAX),
+        )
+        val saved = services.profile.put(full)
+        assertEquals("x".repeat(Rules.Profile.NAME_MAX), saved.name, "texts count after trimming")
+        assertEquals(Rules.Profile.MAX_INTOLERANCES, saved.intolerances.size)
+        for (bloodType in Rules.Profile.BLOOD_TYPES) services.profile.put(full.copy(bloodType = bloodType, baseRev = services.profile.get().rev))
+        assertEquals(Rules.Profile.BLOOD_TYPES.last(), services.profile.get().bloodType)
     }
 
     @Test
