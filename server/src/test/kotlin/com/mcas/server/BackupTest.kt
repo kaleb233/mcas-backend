@@ -64,7 +64,7 @@ class BackupTest {
     @Test
     fun `only server backups can be restored`() = withServices { services, _ ->
         val error = kotlin.runCatching { services.backups.restore(Fixtures.appBackup) }.exceptionOrNull()
-        assertTrue(error is com.mcas.server.api.ApiException && error.code == "invalid_backup")
+        assertTrue(error is com.mcas.core.api.ApiException && error.code == "invalid_backup")
         val names = services.db.read { conn -> conn.query("SELECT name FROM sqlite_master WHERE type='table'") { it.getString(1) } }
         assertTrue("change_log" in names)
     }

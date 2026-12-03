@@ -1,5 +1,7 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reactions
 import com.mcas.core.api.AdherenceDayDto
 import com.mcas.core.store.string
 import com.mcas.core.api.AdherenceDto
@@ -10,7 +12,7 @@ import com.mcas.core.api.CorrelationDto
 import com.mcas.core.api.CorrelationReportDto
 import com.mcas.core.api.DayFeatureDto
 import com.mcas.core.api.DayReportDto
-import com.mcas.server.api.DayService
+import com.mcas.core.service.DayService
 import com.mcas.core.api.FoodStatDto
 import com.mcas.core.api.FoodStatsDto
 import com.mcas.core.api.KpiDto
@@ -27,8 +29,8 @@ import com.mcas.core.api.TriggerDetailDto
 import com.mcas.core.api.TriggerOccurrenceDto
 import com.mcas.core.api.TriggerReportDto
 import com.mcas.core.api.WithoutDto
-import com.mcas.server.api.badRequest
-import com.mcas.server.api.notFound
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.SettingsStore
 import com.mcas.core.store.query

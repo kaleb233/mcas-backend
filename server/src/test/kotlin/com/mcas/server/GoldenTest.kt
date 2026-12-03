@@ -22,7 +22,7 @@ import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
 import com.mcas.core.api.VitalInput
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Tables
 import com.mcas.core.store.query
 import com.mcas.core.store.toMap
 import io.ktor.client.HttpClient

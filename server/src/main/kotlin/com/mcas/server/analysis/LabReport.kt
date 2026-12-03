@@ -1,7 +1,9 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionWindow
+import com.mcas.core.analysis.Reactions
 import com.mcas.core.store.string
-import com.mcas.server.api.DayService
+import com.mcas.core.service.DayService
 import com.mcas.core.api.LabPointDto
 import com.mcas.core.api.LabReportDto
 import com.mcas.core.api.LabResultDto
@@ -10,11 +12,11 @@ import com.mcas.core.api.LabTestDto
 import com.mcas.core.api.LabTestReportDto
 import com.mcas.core.api.TryptaseBaselineDto
 import com.mcas.core.api.TryptaseRuleDto
-import com.mcas.server.api.toLabResultDto
-import com.mcas.server.api.toLabTestDto
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Seeds
-import com.mcas.server.db.Tables
+import com.mcas.core.service.toLabResultDto
+import com.mcas.core.service.toLabTestDto
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Seeds
+import com.mcas.core.store.Tables
 import com.mcas.core.store.query
 import java.math.BigDecimal
 import com.mcas.core.store.Sql

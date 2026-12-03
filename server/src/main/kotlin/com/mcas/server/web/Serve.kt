@@ -6,10 +6,10 @@ import com.mcas.core.api.Endpoint
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.Method
 import com.mcas.server.AppJson
-import com.mcas.server.api.ApiException
-import com.mcas.server.api.EntryService
-import com.mcas.server.api.WriteContext
-import com.mcas.server.api.badRequest
+import com.mcas.core.api.ApiException
+import com.mcas.core.service.EntryService
+import com.mcas.core.service.WriteContext
+import com.mcas.core.api.badRequest
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -99,9 +99,9 @@ private suspend fun <T> decode(call: ApplicationCall, serializer: KSerializer<T>
     return try {
         AppJson.decodeFromString(serializer, text)
     } catch (e: SerializationException) {
-        throw ApiException(HttpStatusCode.BadRequest, ErrorCodes.BAD_REQUEST, e.message)
+        throw ApiException(HttpStatusCode.BadRequest.value, ErrorCodes.BAD_REQUEST, e.message)
     } catch (e: IllegalArgumentException) {
-        throw ApiException(HttpStatusCode.BadRequest, ErrorCodes.BAD_REQUEST, e.message)
+        throw ApiException(HttpStatusCode.BadRequest.value, ErrorCodes.BAD_REQUEST, e.message)
     }
 }
 
@@ -110,10 +110,10 @@ private fun checkAccess(call: ApplicationCall, access: Access) {
     val caller = call.caller
     when (access) {
         Access.SESSION -> if (caller.deviceId != null) {
-            throw ApiException(HttpStatusCode.Forbidden, ErrorCodes.DEVICE_FORBIDDEN, "not allowed for paired devices")
+            throw ApiException(HttpStatusCode.Forbidden.value, ErrorCodes.DEVICE_FORBIDDEN, "not allowed for paired devices")
         }
         Access.DEVICE -> if (caller.deviceId == null) {
-            throw ApiException(HttpStatusCode.Forbidden, ErrorCodes.DEVICE_ONLY, "only for paired devices")
+            throw ApiException(HttpStatusCode.Forbidden.value, ErrorCodes.DEVICE_ONLY, "only for paired devices")
         }
         else -> Unit
     }

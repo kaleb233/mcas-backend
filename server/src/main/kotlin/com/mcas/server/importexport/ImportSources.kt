@@ -1,12 +1,12 @@
 package com.mcas.server.importexport
 
 import com.mcas.server.db.sql
-import com.mcas.server.api.ApiException
-import com.mcas.server.db.Row
-import com.mcas.server.db.TableSpec
-import com.mcas.server.db.Tables
-import com.mcas.server.db.ValueException
-import com.mcas.server.db.Values
+import com.mcas.core.api.ApiException
+import com.mcas.core.store.Row
+import com.mcas.core.store.TableSpec
+import com.mcas.core.store.Tables
+import com.mcas.core.store.ValueException
+import com.mcas.core.store.Values
 import com.mcas.core.store.query
 import com.mcas.core.store.toMap
 import io.ktor.http.HttpStatusCode
@@ -149,5 +149,5 @@ object ImportSources {
         return out
     }
 
-    private fun invalid(message: String): Nothing = throw ApiException(HttpStatusCode.BadRequest, "invalid_import", message)
+    private fun invalid(message: String): Nothing = throw ApiException(HttpStatusCode.BadRequest.value, "invalid_import", message)
 }

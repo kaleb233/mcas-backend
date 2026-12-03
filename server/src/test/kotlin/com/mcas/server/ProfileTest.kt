@@ -9,10 +9,10 @@ import com.mcas.core.api.ProfileDto
 import com.mcas.core.api.ProfileInput
 import com.mcas.core.api.ProfileIntoleranceDto
 import com.mcas.core.api.ProfileMedicationDto
-import com.mcas.server.api.ProfileService
+import com.mcas.core.service.ProfileService
 import com.mcas.server.db.Ids
-import com.mcas.server.db.Seeds
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Seeds
+import com.mcas.core.store.Tables
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.put

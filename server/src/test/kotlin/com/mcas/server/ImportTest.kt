@@ -2,7 +2,7 @@ package com.mcas.server
 
 import com.mcas.server.db.sql
 import com.mcas.core.store.Sql
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import com.mcas.core.store.string
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
@@ -10,7 +10,7 @@ import com.mcas.core.api.DrinkInput
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.ScheduleInput
 import com.mcas.server.db.Ids
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Tables
 import com.mcas.core.store.exec
 import com.mcas.core.store.query
 import com.mcas.core.store.queryOne

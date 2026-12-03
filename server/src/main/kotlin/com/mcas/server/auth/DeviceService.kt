@@ -5,9 +5,9 @@ import com.mcas.core.api.DeviceDto
 import com.mcas.core.store.string
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.UserDto
-import com.mcas.server.api.ApiException
-import com.mcas.server.api.badRequest
-import com.mcas.server.api.notFound
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
 import com.mcas.core.store.exec
@@ -101,7 +101,7 @@ class DeviceService(
         }
         if (paired == null) {
             limiter.failure(clientKey)
-            throw ApiException(HttpStatusCode.BadRequest, ErrorCodes.INVALID_CODE, "the pairing code is wrong, expired or already used")
+            throw ApiException(HttpStatusCode.BadRequest.value, ErrorCodes.INVALID_CODE, "the pairing code is wrong, expired or already used")
         }
         limiter.success(clientKey)
         lastTouch[Ids.sha256Hex(paired.token)] = now
@@ -119,7 +119,7 @@ class DeviceService(
             ) { rs -> Triple(rs.string(1), rs.longOrNull("revokedAt"), UserDto(rs.string(3), rs.string(4))) }
         } ?: return null
         val (deviceId, revokedAt, user) = found
-        if (revokedAt != null) throw ApiException(HttpStatusCode.Unauthorized, ErrorCodes.DEVICE_REVOKED, "this device was disconnected")
+        if (revokedAt != null) throw ApiException(HttpStatusCode.Unauthorized.value, ErrorCodes.DEVICE_REVOKED, "this device was disconnected")
         val now = clock()
         if (now - (lastTouch[tokenHash] ?: 0L) > TOUCH_INTERVAL_MS) {
             lastTouch[tokenHash] = now

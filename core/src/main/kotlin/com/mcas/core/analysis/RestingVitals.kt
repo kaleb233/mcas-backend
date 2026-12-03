@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 import com.mcas.core.api.DayVitalsDto
 import com.mcas.core.store.string

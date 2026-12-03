@@ -1,7 +1,7 @@
 package com.mcas.server
 
 import com.mcas.core.api.DayDetailDto
-import com.mcas.server.api.DayService
+import com.mcas.core.service.DayService
 import com.mcas.core.api.DrinkInput
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.MealInput
@@ -12,7 +12,7 @@ import com.mcas.core.api.TimelineDto
 import com.mcas.core.api.VitalDto
 import com.mcas.core.api.VitalInput
 import com.mcas.core.api.VitalsReportDto
-import com.mcas.server.db.Seeds
+import com.mcas.core.store.Seeds
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get

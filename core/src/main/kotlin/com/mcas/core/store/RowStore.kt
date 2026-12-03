@@ -1,15 +1,8 @@
-package com.mcas.server.db
+package com.mcas.core.store
 
-import com.mcas.core.store.query
-import com.mcas.core.store.string
-import com.mcas.core.store.queryOne
-import com.mcas.core.store.exec
-import com.mcas.core.store.toMap
-import com.mcas.core.store.lastInsertRowId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import com.mcas.core.store.Sql
 
 /** A mirror-table row plus its server metadata. */
 data class Stored(
@@ -40,8 +33,8 @@ data class ChangeLogEntry(
  * change_log key becomes the row's rev, assigned inside the caller's write transaction.
  */
 class RowStore(
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val changes: ChangeBus? = null,
+    private val clock: () -> Long,
+    private val changes: ChangeRecorder? = null,
 ) {
 
     fun now(): Long = clock()

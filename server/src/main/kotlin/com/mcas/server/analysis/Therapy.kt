@@ -1,5 +1,6 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
 import com.mcas.core.store.query
 import com.mcas.core.store.string
 import kotlinx.serialization.json.Json

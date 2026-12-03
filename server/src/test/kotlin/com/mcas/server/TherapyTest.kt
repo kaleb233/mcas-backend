@@ -6,7 +6,7 @@ import com.mcas.server.analysis.BeforeAfter
 import com.mcas.server.analysis.Blocks
 import com.mcas.server.analysis.ChangeKind
 import com.mcas.server.analysis.EffectCategory
-import com.mcas.server.analysis.ReactionSource
+import com.mcas.core.analysis.ReactionSource
 import com.mcas.server.analysis.TherapyChanges
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
@@ -16,7 +16,7 @@ import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.ScheduleSuggestionDto
 import com.mcas.core.api.TherapyChangeDto
 import com.mcas.core.api.TherapyReportDto
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Tables
 import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body

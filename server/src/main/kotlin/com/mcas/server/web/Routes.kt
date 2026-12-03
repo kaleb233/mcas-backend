@@ -9,17 +9,17 @@ import com.mcas.core.api.PairResultDto
 import com.mcas.core.api.PairingCodeDto
 import com.mcas.server.Services
 import com.mcas.server.analysis.DayOutcome
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import com.mcas.server.api.AttachmentService
-import com.mcas.server.api.EntryService
+import com.mcas.core.service.EntryService
 import com.mcas.server.api.UploadParams
-import com.mcas.server.api.Validation
-import com.mcas.server.api.badRequest
+import com.mcas.core.service.Validation
+import com.mcas.core.api.badRequest
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
 import com.mcas.server.auth.PairingQr
-import com.mcas.server.db.TableSpec
-import com.mcas.server.db.Tables
+import com.mcas.core.store.TableSpec
+import com.mcas.core.store.Tables
 import com.mcas.server.files.FileTypes
 import com.mcas.server.importexport.ImportMode
 import com.mcas.server.typegen.OpenApiGenerator
@@ -277,7 +277,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.restoreUpload) { withUpload(s, call) { file -> io { s.backups.restore(file) } } }
 
     route("/api/{...}") {
-        handle { throw ApiException(HttpStatusCode.NotFound, "not_found") }
+        handle { throw ApiException(HttpStatusCode.NotFound.value, "not_found") }
     }
 }
 
@@ -375,7 +375,7 @@ private suspend fun <T> withUpload(s: Services, call: ApplicationCall, block: su
                         if (read < 0) break
                         total += read
                         if (total > s.config.maxUploadBytes) {
-                            throw ApiException(HttpStatusCode.PayloadTooLarge, "too_large")
+                            throw ApiException(HttpStatusCode.PayloadTooLarge.value, "too_large")
                         }
                         output.write(buffer, 0, read)
                     }

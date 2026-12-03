@@ -1,6 +1,6 @@
 package com.mcas.server
 
-import com.mcas.server.analysis.Reactions
+import com.mcas.core.analysis.Reactions
 import com.mcas.core.store.string
 import com.mcas.core.api.ApplyVerdictInput
 import com.mcas.core.api.ChallengeDto
@@ -19,7 +19,7 @@ import com.mcas.core.api.MedicationEntryInput
 import com.mcas.core.api.OverviewDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.SymptomEntryInput
-import com.mcas.server.db.Seeds
+import com.mcas.core.store.Seeds
 import com.mcas.core.store.query
 import com.mcas.server.importexport.ImportMode
 import io.ktor.client.call.body

@@ -1,7 +1,7 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
-import com.mcas.server.AppJson
-import com.mcas.server.db.Stored
+import com.mcas.core.api.McasJson
+import com.mcas.core.store.Stored
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import com.mcas.core.api.AttachmentDto
@@ -120,7 +120,7 @@ fun Stored.toChallengeDto() = ChallengeDto(
     startDate = str("startDate"),
     status = str("status"),
     observationHours = int("observationHours"),
-    steps = AppJson.decodeFromJsonElement(ListSerializer(ChallengeStepDto.serializer()), data["steps"] as JsonElement),
+    steps = McasJson.decodeFromJsonElement(ListSerializer(ChallengeStepDto.serializer()), data["steps"] as JsonElement),
     verdict = strOrNull("verdict"),
     safetyConfirmedAt = longOrNull("safetyConfirmedAt"),
     comment = strOrNull("comment"),

@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 enum class ReactionSource { SYMPTOM, EPISODE, TAG }
 

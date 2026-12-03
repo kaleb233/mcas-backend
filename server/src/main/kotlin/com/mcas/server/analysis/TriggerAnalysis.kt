@@ -1,5 +1,8 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reaction
+import com.mcas.core.analysis.Reactions
 import java.time.Instant
 import kotlin.math.max
 import kotlin.math.min

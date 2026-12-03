@@ -9,8 +9,8 @@ import com.mcas.server.analysis.DayFeatureKind
 import com.mcas.server.analysis.DayOutcome
 import com.mcas.server.analysis.ExposureStatus
 import com.mcas.server.analysis.ReactionShifter
-import com.mcas.server.analysis.ReactionSource
-import com.mcas.server.analysis.Reactions
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reactions
 import com.mcas.server.analysis.TriggerEngine
 import com.mcas.server.analysis.Window
 import com.mcas.core.api.CorrelationReportDto

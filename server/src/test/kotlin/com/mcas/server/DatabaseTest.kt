@@ -2,8 +2,8 @@ package com.mcas.server
 
 import com.mcas.server.db.Ids
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.Tables
-import com.mcas.server.db.Values
+import com.mcas.core.store.Tables
+import com.mcas.core.store.Values
 import com.mcas.core.store.query
 import java.nio.file.Files
 import java.util.concurrent.Executors

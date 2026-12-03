@@ -1,18 +1,18 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
-import com.mcas.server.analysis.EpisodeSpan
+import com.mcas.core.api.badRequest
+import com.mcas.core.analysis.EpisodeSpan
 import com.mcas.core.store.string
-import com.mcas.server.analysis.NightNormalization
-import com.mcas.server.analysis.ReactionEvent
-import com.mcas.server.analysis.ReactionSource
-import com.mcas.server.analysis.Reactions
-import com.mcas.server.analysis.RestingVitals
-import com.mcas.server.analysis.StandTestEvaluator
-import com.mcas.server.db.Database
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Tables
+import com.mcas.core.analysis.NightNormalization
+import com.mcas.core.analysis.ReactionEvent
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reactions
+import com.mcas.core.analysis.RestingVitals
+import com.mcas.core.analysis.StandTestEvaluator
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Tables
 import com.mcas.core.store.query
-import com.mcas.server.files.FileStore
 import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
@@ -24,7 +24,7 @@ import com.mcas.core.api.DaySummaryDto
 import com.mcas.core.api.EpisodeDto
 import com.mcas.core.api.EpisodeSummaryDto
 import com.mcas.core.api.TimelineDto
-import com.mcas.server.analysis.Safety
+import com.mcas.core.analysis.Safety
 import com.mcas.core.Rules
 
 /** What the reaction logic needs for a date range, loaded in one go. */
@@ -37,7 +37,16 @@ data class ReactionInputs(
     val untimedSymptomDates: Set<String>,
 )
 
-class DayService(private val db: Database, private val store: RowStore, private val zone: ZoneId, private val files: FileStore) {
+/**
+ * Days, episodes and the timeline as the journal shows them. [fileExists] tells whether an attachment's file (by
+ * SHA-256) is still on disk; the phone has no files and answers false.
+ */
+class DayService(
+    private val db: SqlDatabase,
+    private val store: RowStore,
+    private val zone: ZoneId,
+    private val fileExists: (String) -> Boolean,
+) {
 
     fun detail(date: String): DayDetailDto = db.read { conn ->
         fun where() = "deleted = 0 AND date = ?"
@@ -53,7 +62,7 @@ class DayService(private val db: Database, private val store: RowStore, private 
             episodes = store.list(conn, Tables.episodes, where(), listOf(date), "startTime").map { it.toEpisodeDto() },
             labResults = store.list(conn, Tables.labResults, where(), listOf(date), "COALESCE(timestamp, 0), rowid").map { it.toLabResultDto() },
             attachments = store.list(conn, Tables.attachments, where(), listOf(date), "COALESCE(timestamp, 0), rowid")
-                .map { it.toAttachmentDto(available = files.exists(it.data["sha256"] as String)) },
+                .map { it.toAttachmentDto(available = fileExists(it.data["sha256"] as String)) },
             vitals = store.list(conn, Tables.vitalEntries, where(), listOf(date), "timestamp, rowid").map { it.toVitalDto() },
             standTests = store.list(conn, Tables.standTests, where(), listOf(date), "startTime, rowid")
                 .map { StandTestEvaluator.item(it.toStandTestDto()) },

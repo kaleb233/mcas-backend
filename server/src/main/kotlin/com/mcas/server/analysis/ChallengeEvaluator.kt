@@ -1,5 +1,9 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reaction
+import com.mcas.core.analysis.Reactions
+import com.mcas.core.analysis.Safety
 import com.mcas.core.api.ChallengeCheckDto
 import com.mcas.core.api.ChallengeConfounderDto
 import com.mcas.core.api.ChallengeDto

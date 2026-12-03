@@ -1,15 +1,16 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.conflict
 import com.mcas.core.Rules.Profile as Limits
 import com.mcas.core.merge.ThreeWayMerge
-import com.mcas.server.AppJson
-import com.mcas.server.db.Database
-import com.mcas.server.db.Ids
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Stored
-import com.mcas.server.db.Tables
-import com.mcas.server.db.Values
+import com.mcas.core.api.McasJson
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Stored
+import com.mcas.core.store.Tables
+import com.mcas.core.store.Values
 import com.mcas.core.store.queryOne
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -31,10 +32,10 @@ import com.mcas.core.api.ProfileMedicationDto
  * The profile behind report and emergency card: one row with a fixed id. Everything in it is entered by the
  * person (ADR 0008, ADR 0015) – the server never derives a diagnosis, an intolerance or a dose.
  */
-class ProfileService(private val db: Database, private val store: RowStore, private val zone: ZoneId) {
+class ProfileService(private val db: SqlDatabase, private val store: RowStore, private val zone: ZoneId) {
     fun get(): ProfileDto = db.read { conn -> read(conn) }
 
-    internal fun read(conn: Sql): ProfileDto =
+    fun read(conn: Sql): ProfileDto =
         store.get(conn, Tables.profile, ID)?.takeUnless { it.deleted }?.toProfileDto() ?: EMPTY
 
     fun put(input: ProfileInput): ProfileDto {
@@ -58,7 +59,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
             // Only newly set links must point to a live medication; a deleted one never makes the profile unsavable.
             // Checked on the list that is saved (after a merge it may be the server's).
             val known = live?.toProfileDto()?.emergencyMeds?.mapNotNull { it.medicationDefId }?.toSet().orEmpty()
-            val saved = AppJson.decodeFromJsonElement(ListSerializer(ProfileMedicationDto.serializer()), values["emergencyMeds"] as JsonElement)
+            val saved = McasJson.decodeFromJsonElement(ListSerializer(ProfileMedicationDto.serializer()), values["emergencyMeds"] as JsonElement)
             for (id in saved.mapNotNull { it.medicationDefId }.filter { it !in known }) {
                 val alive = conn.queryOne("SELECT 1 FROM medication_defs WHERE id = ? AND deleted = 0", id) { true } == true
                 if (!alive) badRequest("validation", "medication $id does not exist")
@@ -140,7 +141,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
     }
 
     private fun <T> encode(serializer: KSerializer<T>, items: List<T>): JsonElement =
-        AppJson.encodeToJsonElement(ListSerializer(serializer), items)
+        McasJson.encodeToJsonElement(ListSerializer(serializer), items)
 
     companion object {
         /** Fixed, so every client writes the same row. */
@@ -163,7 +164,7 @@ class ProfileService(private val db: Database, private val store: RowStore, priv
 }
 
 private fun <T> Stored.docs(key: String, serializer: KSerializer<T>): List<T> =
-    AppJson.decodeFromJsonElement(ListSerializer(serializer), data[key] as JsonElement)
+    McasJson.decodeFromJsonElement(ListSerializer(serializer), data[key] as JsonElement)
 
 fun Stored.toProfileDto() = ProfileDto(
     name = data["name"] as String?,

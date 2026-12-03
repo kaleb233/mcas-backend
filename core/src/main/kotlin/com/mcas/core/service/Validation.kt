@@ -1,5 +1,6 @@
-package com.mcas.server.api
+package com.mcas.core.service
 
+import com.mcas.core.api.badRequest
 import com.mcas.core.Rules
 import java.time.LocalDate
 import java.time.format.DateTimeParseException

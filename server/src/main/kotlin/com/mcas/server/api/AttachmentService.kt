@@ -1,14 +1,22 @@
 package com.mcas.server.api
 
+import com.mcas.core.service.EntryService
+import com.mcas.core.service.WriteContext
+import com.mcas.core.service.Validation
+import com.mcas.core.service.toAttachmentDto
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
+import com.mcas.core.api.conflict
 import com.mcas.server.db.sql
 import com.mcas.core.store.string
 import com.mcas.core.store.Sql
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.Database
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
-import com.mcas.server.db.Stored
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Stored
+import com.mcas.core.store.Tables
 import com.mcas.core.store.query
 import com.mcas.server.files.Exif
 import com.mcas.server.files.FileStore
@@ -89,7 +97,7 @@ class AttachmentService(
         try {
             val head = files.head(staged.file, 1024 * 1024)
             val type = FileTypes.detect(head)
-                ?: throw ApiException(HttpStatusCode.UnsupportedMediaType, "unsupported_file_type")
+                ?: throw ApiException(HttpStatusCode.UnsupportedMediaType.value, "unsupported_file_type")
             val captured = if (type.mime == FileTypes.JPEG) capturedAt(Exif.readJpeg(head)) else null
             val time = captured ?: timestamp
             val values: Row = mapOf(
@@ -141,13 +149,13 @@ class AttachmentService(
     fun content(id: String): Pair<AttachmentDto, Path> {
         val row = db.read { conn -> store.get(conn, Tables.attachments, id) }?.takeUnless { it.deleted } ?: notFound("attachment $id")
         val attachment = dto(row)
-        if (!attachment.available) throw ApiException(HttpStatusCode.NotFound, "file_missing")
+        if (!attachment.available) throw ApiException(HttpStatusCode.NotFound.value, "file_missing")
         return attachment to files.path(attachment.sha256)
     }
 
     fun thumbnail(id: String): Pair<AttachmentDto, Path> {
         val (attachment, _) = content(id)
-        val path = thumbnails.get(attachment.sha256, attachment.mime) ?: throw ApiException(HttpStatusCode.NotFound, "no_thumbnail")
+        val path = thumbnails.get(attachment.sha256, attachment.mime) ?: throw ApiException(HttpStatusCode.NotFound.value, "no_thumbnail")
         return attachment to path
     }
 

@@ -1,6 +1,6 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
-import com.mcas.server.api.DayService
+import com.mcas.core.service.DayService
 import com.mcas.core.store.string
 import com.mcas.core.store.query
 import kotlinx.serialization.json.Json
@@ -22,7 +22,7 @@ import com.mcas.core.Rules
  * "talk to a doctor" badge of the analysis. Cheap: no permutation test involved.
  */
 object Safety {
-    val CRITICAL_ORGANS: Set<String> = TriggerEngine.CRITICAL_ORGANS
+    val CRITICAL_ORGANS: Set<String> = Rules.CRITICAL_ORGANS
     const val CRITICAL_WINDOW_MS = 24 * Reactions.HOUR
     const val SEVERE_WINDOW_MS = 72 * Reactions.HOUR
 

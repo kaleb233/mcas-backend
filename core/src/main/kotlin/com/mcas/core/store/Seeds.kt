@@ -1,10 +1,8 @@
-package com.mcas.server.db
+package com.mcas.core.store
 
-import com.mcas.core.store.queryOne
 import com.mcas.core.Ids
 import com.mcas.core.Rules
 import com.mcas.core.SeedCatalog
-import com.mcas.core.store.Sql
 import java.util.UUID
 
 /**

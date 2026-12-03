@@ -1,6 +1,6 @@
 package com.mcas.server.importexport
 
-import com.mcas.server.api.ApiException
+import com.mcas.core.api.ApiException
 import com.mcas.core.store.string
 import com.mcas.core.api.ImportConflictDto
 import com.mcas.core.api.ImportReportDto
@@ -8,14 +8,14 @@ import com.mcas.core.api.TableImportStatsDto
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
-import com.mcas.server.db.Row
-import com.mcas.server.db.RowStore
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
 import com.mcas.server.db.SettingsStore
-import com.mcas.server.db.Stored
-import com.mcas.server.db.TableSpec
-import com.mcas.server.db.Tables
-import com.mcas.server.db.ValueException
-import com.mcas.server.db.Values
+import com.mcas.core.store.Stored
+import com.mcas.core.store.TableSpec
+import com.mcas.core.store.Tables
+import com.mcas.core.store.ValueException
+import com.mcas.core.store.Values
 import com.mcas.core.store.exec
 import com.mcas.core.store.query
 import com.mcas.core.store.queryOne
@@ -83,7 +83,7 @@ class ImportService(
         }
         if (source.watermark < last || olderRows > 0) {
             throw ApiException(
-                HttpStatusCode.Conflict,
+                HttpStatusCode.Conflict.value,
                 "backup_older",
                 "the backup looks older than the last imported one",
                 buildJsonObject {

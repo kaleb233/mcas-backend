@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 import com.mcas.core.api.BloodPressureFindingDto
 import com.mcas.core.api.HeartRateFindingDto

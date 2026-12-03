@@ -3,7 +3,7 @@ package com.mcas.server
 import com.mcas.server.db.sql
 import com.mcas.server.analysis.LabReport
 import com.mcas.server.analysis.LabUnits
-import com.mcas.server.analysis.ReactionWindow
+import com.mcas.core.analysis.ReactionWindow
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.LabReportDto
 import com.mcas.core.api.LabResultBatchInput
@@ -12,8 +12,8 @@ import com.mcas.core.api.LabResultInput
 import com.mcas.core.api.LabTestDto
 import com.mcas.core.api.LabTestInput
 import com.mcas.core.api.MealInput
-import com.mcas.server.db.Seeds
-import com.mcas.server.db.Tables
+import com.mcas.core.store.Seeds
+import com.mcas.core.store.Tables
 import com.mcas.core.store.exec
 import com.mcas.core.store.queryOne
 import io.ktor.client.call.body
