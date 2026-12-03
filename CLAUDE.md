@@ -60,8 +60,8 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 │                         Antwort, Access PUBLIC/USER/SESSION/DEVICE), API_VERSION + API_REVISION (ADR 0020),
 │                         Protocol (Header, Token-Präfix, Ereignisse, Tagesprotokoll-Felder), McasJson
 ├── Ids.kt, SeedCatalog.kt UUIDv5 (Tagesprotokoll, Seeds, Profil), Client-ID-Prüfung; Symptom- und Labortest-Seeds
-├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben (Server prüft, Clients spiegeln),
-│                         discussWithDoctor (Grad ≥ 3, Atemwege, Kreislauf)
+├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben und des Profils (`Rules.Profile`; Server
+│                         prüft, Clients spiegeln), discussWithDoctor (Grad ≥ 3, Atemwege, Kreislauf)
 ├── PairingLink.kt, NightTime.kt  Kopplungs-Link mcas://pair (erzeugen, lesen, Code normalisieren); Nacht-Regel
 └── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
 server/src/main/kotlin/com/mcas/server/
@@ -159,7 +159,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Profil ([ADR 0015](docs/adr/0015-doctor-report-emergency-card.md)): genau eine Zeile mit fester ID
   `UUIDv5(Seeds.NAMESPACE, "profile:singleton")`, Upsert per `PUT /api/profile` mit `baseRev` (0 = noch keins). Alles
   trägt die Person ein: **nie** Diagnosen vorschlagen (auch nicht aus Analyse, Tryptase oder Stehtest), Übernahme aus
-  dem Katalog nur per Knopf und **nie mit Dosis**. Nicht im App-Import, aber in Gesamtexport und Backup.
+  dem Katalog nur per Knopf und **nie mit Dosis**. Nicht im App-Import, aber in Gesamtexport und Backup. Grenzen
+  und erlaubte Werte nur aus `Rules.Profile` (auch die App bearbeitet das Profil).
 - **API-Vertrag** ([ADR 0016](docs/adr/0016-mobile-client.md)): DTOs und Endpunkt-Beschreibungen nur in `core`; jede Route
   über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
@@ -294,6 +295,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   freigegeben)
 - [x] Phase 3c – Client-Modus v1: 3c-0 Server-Vorbereitung (#13), 3c-1 Verbinden und Erfassen
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
-- [ ] **Phase 3d – Standalone** (Plan nach dem Handy-Test des Client-Modus), danach 3e Sync – `docs/roadmap.md`
+- [ ] **Phase 3d – Standalone** (Plan freigegeben 03.12.2026): 3d-0 Profilregeln in `core`, 3d-1 Profil in der App,
+  3d-2 Kern für Standalone, 3d-3 Standalone mit Backups; danach 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

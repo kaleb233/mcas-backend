@@ -71,7 +71,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3b | App: Gerüst, CI, Design-System (Freigabe per Screenshots) | ✓ [kaleb233/mcas-app-android#1](https://github.com/kaleb233/mcas-app-android/pull/1) |
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
-| **3d** | **App: Standalone** – lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline | **nächster Schritt** (Plan nach dem Handy-Test) |
+| **3d** | **Standalone** – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone, 3d-3 Standalone mit Backups | **in Arbeit** (Plan freigegeben 03.12.2026) |
 | 3e ff. | Sync, weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -182,7 +182,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3a ✓ | `mcas-backend` | `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung, Doku |
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
-| 3d | `mcas-app-android` (+ `core`) | Standalone: lokale Datenbank, `LocalApi`, Sicherung als Datei, Notfallausweis offline |
+| 3d | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
 | 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
 
@@ -261,9 +261,51 @@ App-Repo.
 
 ### Nächster Schritt: Phase 3d – Standalone
 
-Wird nach dem Test des Client-Modus auf dem Handy geplant (Plan → Freigabe → Umsetzung). Skizze aus der Übersicht oben:
-eigene Datenbank auf dem Handy hinter derselben Schnittstelle `McasApi` (`LocalApi`), Sicherung als Datei,
-Notfallausweis offline. Rückmeldungen aus dem Handy-Test fließen vorher ein.
+Die App bekommt den zweiten Modus aus [ADR 0016](adr/0016-mobile-client.md): eine eigene Datenbank auf dem Handy hinter
+derselben Schnittstelle `McasApi` (`LocalApi`), ohne Server. Regeln und Speicher-Logik gibt es nur einmal, in `core`.
+
+**Entschieden (03.12.2026):**
+- Das Profil (Grundlage des Notfallausweises) lässt sich in der App bearbeiten, in beiden Modi.
+- Backups von Hand und täglich automatisch in einen Ordner; für die automatischen gilt eine Aufbewahrungsfrist.
+- Backups ohne Passwort (normale SQLite-Datei, mit Hinweis); kein Android-Cloud-Backup.
+- Vier PRs: 3d-0 und 3d-2 im Backend, 3d-1 und 3d-3 in der App. Standalone und automatisches Backup kommen in einem
+  PR, damit Standalone nie ohne tägliches Backup auf `main` landet.
+
+**Abweichungen von der Skizze:** Profil-Editor neu; „Notfallausweis offline“ gilt im Standalone-Modus, im
+Client-Modus bleibt er nur online (Entscheidung 30.11.); ein Moduswechsel mit Datenübernahme kommt erst mit dem
+Abgleich (3e) – bis dahin heißt Wechseln: erst Backup, dann neu beginnen.
+
+**Befunde:** Die Server-Logik hängt an JDBC (der Treiber hat keine Android-Bibliotheken) und nutzt SQLite-Funktionen,
+die das System-SQLite von Android 10 nicht kennt (`json_each`, UPSERT, `VACUUM INTO`). Die App bringt deshalb ihr
+eigenes SQLite mit (`androidx.sqlite:sqlite-bundled`).
+
+**3d-0 – Profilregeln in `core`:** `Rules.Profile` (Listengrenzen, Textlängen, Status, Arten, Blutgruppen, frühestes
+Datum); der Server prüft damit, die App spiegelt sie. Keine API-Änderung.
+
+**3d-1 – Profil bearbeiten** (`mcas-app-android`):
+- Eigene Seite mit den Abschnitten des Web-Formulars; erreichbar über den Notfallausweis und „Mehr“.
+- Nur Freitext, keine Vorschläge; Übernahme aus dem Katalog nur per Knopf: Notfall-Medikamente nur mit Namen (nie mit
+  Dosis), „meiden“-Lebensmittel als Unverträglichkeit der Art Lebensmittel, nicht als schwer markiert.
+- Sicheres Speichern wie bei den Einträgen (`baseRev`, Merge-Modus, bei unklarem Ausgang dieselben Daten noch einmal).
+
+**3d-2 – Kern für Standalone** (`mcas-backend`, Verhalten unverändert):
+- Zuerst ein Golden-Test, der Antworten, Konflikt-Header und `change_log` eines festen Szenarios festhält.
+- SQL-Schnittstelle in `core` (`Sql`, `SqlDatabase`); Tabellen-Registry, `RowStore`, Merge, Prüfregeln, Einträge,
+  Kataloge, Tage, Reaktionen, Profil und Seeds ziehen nach `core` um; ein Endpunkt-Verzeichnis nutzen Server-Routen und
+  `LocalApi` gemeinsam. Nichts in `core` liest Systemuhr oder System-Zeitzone.
+- Migrationen ziehen nach `core` (Flyway-Prüfsummen bleiben gleich); für das Handy ein eigener Ausführer mit
+  `user_version` und Kennung `application_id`. Server-eigene Tabellen entstehen auch auf dem Handy und bleiben leer.
+- `core` wird gegen die Signaturen von Android API 29 geprüft.
+
+**3d-3 – Standalone mit Backups** (`mcas-app-android`):
+- Neues JVM-Modul `:local` (`LocalApi`, Datenbank-Datei, Backup-Prüfung); der Modus ist „Datenbank-Datei vorhanden“.
+- Einrichtung: neu beginnen oder Backup einspielen, dann Ordner für automatische Backups wählen. Verlassen: Backup
+  anbieten, dann zweistufig alle Daten löschen.
+- Backups: von Hand an einen frei wählbaren Ort; täglich automatisch in den gewählten Ordner, Aufbewahrung 7, 14 oder
+  30 Tage (Vorgabe 14), die drei neuesten bleiben; Warnung in „Heute“, wenn das letzte Backup älter als 72 h ist.
+- Einspielen nur nach Prüfung (Kennung, Version, Integrität, Fremdschlüssel, Schema); vorher sichert die App den
+  aktuellen Stand.
+- Notfallausweis aus der lokalen Datenbank; ohne Therapiephasen (die entstehen nur im Web).
 
 ### Erledigt: Phase 3c – Client-Modus v1 ([#13](https://github.com/kaleb233/mcas-backend/pull/13), [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3))
 
