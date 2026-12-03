@@ -86,7 +86,8 @@ class Endpoint<I, O>(
     override fun toString() = "$method $path"
 
     private companion object {
-        val PLACEHOLDER = Regex("\\{(\\w+)}")
+        // Both braces escaped: Android compiles patterns with ICU, which refuses a lone "}" (the JVM accepts it).
+        val PLACEHOLDER = Regex("\\{(\\w+)\\}")
 
         fun encodeSegment(value: String): String = buildString {
             for (byte in value.toByteArray(Charsets.UTF_8)) {

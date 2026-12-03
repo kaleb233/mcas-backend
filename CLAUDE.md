@@ -284,6 +284,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   beim COMMIT auf (`DEFERRABLE`); `SqlDatabase.write` rollt dann zurück.
 - animal-sniffer hängt nur `main` an `check`; die Test-Fixtures stehen per `dependsOn` in `core/build.gradle.kts`.
   Seine Deprecation-Warnungen (Gradle 10/11) sind bekannt.
+- Regex in `core`: `{` und `}` immer escapen (außer in Quantoren wie `{4}`) – Android kompiliert Muster mit ICU und
+  lehnt ein einzelnes `}` ab, die JVM nicht; fiel erst im Emulator-Test der App auf (`AndroidRegexTest` prüft es).
 - Server-Sent Events: neue Streams in `Compression` ausnehmen (`excludeContentType`), sonst puffert gzip den Stream.
 - `apiTest`-Anfragen mit Geräte-Token brauchen weiter `X-Requested-With: mcas`; der Merge-Header ist `X-Mcas-Merge: fields`.
 - i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`profile.severe`, `card.severe`) – bei Skript-Änderungen
