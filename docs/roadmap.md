@@ -1,6 +1,6 @@
 # Roadmap und Produktplan
 
-Stand: 29.11.2026 (Phase 3a). Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
+Stand: 03.12.2026 (Phase 3d). Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
 stehen in den [ADRs](adr/README.md), Methodik der Analyse in [analysis.md](analysis.md), KI-Konzept in [ai.md](ai.md).
 
 ## Ziel
@@ -71,8 +71,9 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3b | App: Gerüst, CI, Design-System (Freigabe per Screenshots) | ✓ [kaleb233/mcas-app-android#1](https://github.com/kaleb233/mcas-app-android/pull/1) |
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
-| **3d** | **Standalone** – 3d-0 Profilregeln in `core` ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), 3d-1 Profil in der App ✓ [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), 3d-2 Kern für Standalone (umgesetzt, [ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | **in Arbeit** (Plan freigegeben 03.12.2026) |
-| 3e ff. | Sync, weitere Funktionen in der App | Skizze |
+| 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
+| **3e** | **Sync** – Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel mit Datenübernahme (App) | **nächster Schritt** (Plan folgt) |
+| 3f ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -182,7 +183,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3a ✓ | `mcas-backend` | `core`, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung, Doku |
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
-| 3d | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
+| 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
 | 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
 
@@ -259,7 +260,15 @@ App-Repo.
   EOF
   ```
 
-### Nächster Schritt: Phase 3d – Standalone
+### Nächster Schritt: Phase 3e – Sync
+
+Noch nicht geplant; wie bei 3d kommt zuerst ein Plan zur Freigabe. Skizze: Änderungs-Feed und Sammel-Push im Server,
+Warteschlange und Moduswechsel mit Datenübernahme in der App („Standalone + Sync“,
+[ADR 0016](adr/0016-mobile-client.md)). Offen aus 3d: Ein Handy im Standalone-Modus lässt sich noch nicht mit einem
+Server verbinden (ein Link `mcas://pair` zeigt dort nur einen Hinweis); bis dahin heißt Wechseln: erst Backup, dann
+neu beginnen.
+
+### Erledigt: Phase 3d – Standalone ([#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5))
 
 Die App bekommt den zweiten Modus aus [ADR 0016](adr/0016-mobile-client.md): eine eigene Datenbank auf dem Handy hinter
 derselben Schnittstelle `McasApi` (`LocalApi`), ohne Server. Regeln und Speicher-Logik gibt es nur einmal, in `core`.
@@ -333,6 +342,31 @@ Datum); der Server prüft damit, die App spiegelt sie. Keine API-Änderung.
 - Einspielen nur nach Prüfung (Kennung, Version, Integrität, Fremdschlüssel, Schema); vorher sichert die App den
   aktuellen Stand.
 - Notfallausweis aus der lokalen Datenbank; ohne Therapiephasen (die entstehen nur im Web).
+
+**Umgesetzt (3d-3):**
+- Gebündeltes SQLite (`androidx.sqlite:sqlite-bundled`, drei ABIs) in `noBackupFilesDir/standalone/mcas.db`; JVM-Modul
+  `:local` mit `LocalApi` über `Operations` aus `core` – dieselben Fehlercodes, `baseRev` und Merge wie im
+  Client-Modus, Schreibquelle `local`, Zeitzone des Handys. Fehler der eigenen Datenbank sind nie „unklar, ob
+  gespeichert“.
+- Einrichtung, Verlassen, „Daten nicht lesbar“ (nie still löschen), Backups von Hand (mit SHA-256-Prüfung) und täglich
+  (WorkManager, `.partial`, Aufbewahrung), Einspielen nach Prüfung mit „Vorherigen Stand zurückholen“, Warnung in
+  „Heute“ nach 72 h ohne Backup.
+- Tests: `:local` und `:app` auf echtem SQLite (Vertrag von `core`, gemeinsamer `McasApi`-Vertrag auch gegen den echten
+  Server, Ablehnungen beim Einspielen), Screenshot-Matrix, APK-Prüfung (Migrationen, SQLite je ABI, 16-KB-Seiten) und
+  ein Emulator-Test mit Android 10 in der CI; die Release der App wartet auf ihn.
+
+**Abweichungen vom Plan (3d-3):**
+- „Erneut speichern“ entfällt: Fehler der eigenen Datenbank sind nie unklar, das Formular bleibt offen.
+- Der tägliche Job wird beim App-Start sichergestellt (nur im Standalone-Modus mit Ordner): Nach „Beenden erzwingen“
+  oder einem Update plant WorkManager seine Jobs erst neu, wenn er startet.
+- „Heute“ warnt nicht, solange das erste tägliche Backup nach der Ordnerwahl noch läuft.
+- Verlassen gibt auch die Ordner-Berechtigung frei; die Dateien im Ordner bleiben.
+- Breitere APK-Prüfung (alle ABIs, 16-KB-Ausrichtung); auch die Unit-Tests von `:app` laufen auf echtem SQLite.
+
+**Fehler aus 3a behoben (gefunden vom Emulator-Test):** Android kompiliert reguläre Ausdrücke mit ICU, das ein
+unmaskiertes `}` ablehnt; die JVM nimmt es an. Das Platzhalter-Muster in `Endpoint` ließ die Klasse deshalb auf
+Android nicht laden – jeder Aufruf über `Endpoints` scheiterte, auch im Client-Modus. Behoben in #16; `AndroidRegexTest`
+prüft alle Muster in `core`.
 
 ### Erledigt: Phase 3c – Client-Modus v1 ([#13](https://github.com/kaleb233/mcas-backend/pull/13), [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3))
 
@@ -495,6 +529,13 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Fotos im Bericht** nur als JPEG/PNG (die Vorschaubilder); WebP und HEIC fehlen in der Auswahl.
 - **Android-Prüfung von `core`:** Das animal-sniffer-Plugin (2.0.1) nutzt Gradle-APIs, die Gradle 10 und 11
   entfernen; vor dem Gradle-Wechsel aktualisieren oder durch eine eigene Prüfung ersetzen.
+- **Backups des Handys** (Standalone) sind unverschlüsselt (Entscheidung des Nutzers) und enthalten den ganzen
+  Änderungsverlauf, auch frühere und gelöschte Werte; verdichten ginge später. Ordner-Anbieter verhalten sich
+  unterschiedlich, manche Cloud-Apps bieten keine Ordner an – das Backup von Hand geht immer.
+- **Standalone ohne Server-Funktionen:** keine Therapiephasen (der Notfallausweis zeigt dort keine Dauermedikation,
+  sie gehört vorerst unter „Weitere Hinweise“), keine Analyse, Austeste, Labor, Dateien, Stehtest und Berichte.
+- **Emulator-Test** nur mit Android 10 (x86_64); andere Android-Versionen und ARM-Geräte prüft die CI nur über die
+  APK (Bibliothek je ABI, 16-KB-Ausrichtung).
 
 ## Bewusst nicht geplant
 

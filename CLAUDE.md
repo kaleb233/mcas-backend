@@ -325,8 +325,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   freigegeben)
 - [x] Phase 3c – Client-Modus v1: 3c-0 Server-Vorbereitung (#13), 3c-1 Verbinden und Erfassen
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
-- [ ] **Phase 3d – Standalone** (Plan freigegeben 03.12.2026): 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der
-  App (kaleb233/mcas-app-android#4), 3d-2 Kern für Standalone (ADR 0021, umgesetzt), 3d-3 Standalone mit Backups;
-  danach 3e Sync – `docs/roadmap.md`
+- [x] Phase 3d – Standalone: 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der App (kaleb233/mcas-app-android#4),
+  3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
+- [ ] **Phase 3e – Sync** (Plan folgt) – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
