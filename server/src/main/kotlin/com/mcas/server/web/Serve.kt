@@ -1,5 +1,6 @@
 package com.mcas.server.web
 
+import com.mcas.core.service.Params
 import com.mcas.core.api.Access
 import com.mcas.core.api.Body
 import com.mcas.core.api.Endpoint
@@ -28,10 +29,10 @@ import kotlinx.serialization.SerializationException
 import com.mcas.core.api.Protocol
 
 /** What a handler sees: the decoded body, path and query parameters, and the raw call for headers and files. */
-class ApiCall<I>(val call: ApplicationCall, val input: I) {
-    fun path(name: String): String = call.parameters[name] ?: badRequest(ErrorCodes.VALIDATION, "$name is required")
+class ApiCall<I>(val call: ApplicationCall, val input: I) : Params {
+    override fun path(name: String): String = call.parameters[name] ?: badRequest(ErrorCodes.VALIDATION, "$name is required")
 
-    fun query(name: String): String? = call.request.queryParameters[name]
+    override fun query(name: String): String? = call.request.queryParameters[name]
 
     /**
      * Runs blocking JDBC work off the request thread, inside the request's [WriteContext]; fields a merge decided

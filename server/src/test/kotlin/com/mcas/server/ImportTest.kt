@@ -245,7 +245,7 @@ class ImportTest {
             }
             services.imports.import(Fixtures.appBackup, ImportMode.REPLACE)
             assertEquals(listOf(challenge.id), services.challenges.list().map { it.id })
-            assertEquals(listOf(phase.id), services.schedules.list().map { it.id })
+            assertEquals(listOf(phase.id), services.entries.schedules().map { it.id })
         }
     }
 

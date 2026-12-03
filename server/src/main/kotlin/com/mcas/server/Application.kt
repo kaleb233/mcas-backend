@@ -1,5 +1,6 @@
 package com.mcas.server
 
+import com.mcas.core.service.Operations
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.core.api.ApiException
 import com.mcas.server.api.ChallengeService
@@ -96,6 +97,8 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
     val profile = ProfileService(db, store, config.zone)
     val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile)
+    /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
+    val operations = Operations(entries, days, profile, vitals, clock, config.zone)
 
     fun start(): Services {
         db.start()

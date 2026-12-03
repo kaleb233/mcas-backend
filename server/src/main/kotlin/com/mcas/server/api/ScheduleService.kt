@@ -30,10 +30,6 @@ import com.mcas.core.api.ScheduleSuggestionDto
 /** Therapy phases: one row per stretch of a regular medication with a fixed dose. */
 class ScheduleService(private val db: Database, private val store: RowStore, private val entries: EntryService) {
 
-    fun list(): List<ScheduleDto> = db.read { conn ->
-        store.list(conn, Tables.medicationSchedules, "deleted = 0", orderBy = "startDate, rowid").map { it.toScheduleDto() }
-    }
-
     fun create(input: ScheduleInput): ScheduleDto {
         val values = values(input)
         return entries.create(Tables.medicationSchedules, values, prepare = { conn, _ ->

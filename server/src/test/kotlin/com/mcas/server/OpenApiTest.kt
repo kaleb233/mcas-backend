@@ -78,16 +78,19 @@ class OpenApiTest {
     }
 
     @Test
-    fun `every error code the server answers with is documented`() {
+    fun `every error code server and core answer with is documented`() {
         val literal = Regex("""(?:badRequest|conflict|notFound|ApiException\([^,()]+,)\s*\(?\s*"([a-z_]+)"""")
         val constant = Regex("""ErrorCodes\.([A-Z_]+)""")
         val used = sortedSetOf<String>()
-        Files.walk(repoRoot.resolve("server/src/main/kotlin")).use { files ->
-            files.filter { it.toString().endsWith(".kt") }.forEach { file ->
-                val text = Files.readString(file)
-                literal.findAll(text).forEach { used += it.groupValues[1] }
-                constant.findAll(text).forEach { match ->
-                    used += ErrorCodes::class.java.getField(match.groupValues[1]).get(null) as String
+        // The shared services in core answer on the server too (and on the phone with the same codes).
+        for (sources in listOf("server/src/main/kotlin", "core/src/main/kotlin")) {
+            Files.walk(repoRoot.resolve(sources)).use { files ->
+                files.filter { it.toString().endsWith(".kt") }.forEach { file ->
+                    val text = Files.readString(file)
+                    literal.findAll(text).forEach { used += it.groupValues[1] }
+                    constant.findAll(text).forEach { match ->
+                        used += ErrorCodes::class.java.getField(match.groupValues[1]).get(null) as String
+                    }
                 }
             }
         }

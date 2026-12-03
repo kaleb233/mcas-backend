@@ -78,7 +78,7 @@ class TherapyTest {
 
         assertApiError(400, "validation") { services.schedules.change(phase.id, ScheduleChangeInput("2026-09-22", baseRev = phase.rev)) }
         val next = services.schedules.change(phase.id, ScheduleChangeInput("2026-10-20", 200.0, 2, 0, baseRev = phase.rev))
-        val cromoPhases = services.schedules.list().filter { it.medicationDefId == cromo }.sortedBy { it.startDate }
+        val cromoPhases = services.entries.schedules().filter { it.medicationDefId == cromo }.sortedBy { it.startDate }
         assertEquals(listOf("2026-09-22" to "2026-10-19", "2026-10-20" to null), cromoPhases.map { it.startDate to it.endDate })
         assertEquals(2, next.timesPerDay)
         assertEquals(28, cromoPhases.first().rampUpDays)

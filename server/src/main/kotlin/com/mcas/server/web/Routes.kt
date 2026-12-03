@@ -1,5 +1,7 @@
 package com.mcas.server.web
 
+import com.mcas.core.api.Endpoint
+import com.mcas.core.service.Operations
 import com.mcas.core.store.query
 import com.mcas.core.api.API_VERSION
 import com.mcas.core.api.Crud
@@ -13,7 +15,6 @@ import com.mcas.core.api.ApiException
 import com.mcas.server.api.AttachmentService
 import com.mcas.core.service.EntryService
 import com.mcas.server.api.UploadParams
-import com.mcas.core.service.Validation
 import com.mcas.core.api.badRequest
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
@@ -109,35 +110,8 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
 
     serve(Endpoints.events) { liveEvents(s) }
 
-    serve(Endpoints.days) {
-        val today = LocalDate.now(s.config.zone)
-        val to = query("to")?.let { Validation.date(it, "to") } ?: today.toString()
-        val from = query("from")?.let { Validation.date(it, "from") } ?: LocalDate.parse(to).minusDays(30).toString()
-        io { s.days.summaries(from, to) }
-    }
-    serve(Endpoints.day) { io { s.days.detail(Validation.date(path("date"))) } }
-    serve(Endpoints.patchDailyLog) { io { s.entries.patchDailyLog(path("date"), input) } }
-
-    crud(Endpoints.drinks, Tables.drinkEntries, s.entries, s.entries::createDrink, s.entries::updateDrink)
-    crud(Endpoints.meals, Tables.mealEntries, s.entries, s.entries::createMeal, s.entries::updateMeal)
-    crud(Endpoints.medicationEntries, Tables.medicationEntries, s.entries, s.entries::createMedicationEntry, s.entries::updateMedicationEntry)
-    crud(Endpoints.dayTags, Tables.dayTags, s.entries, s.entries::createDayTag, s.entries::updateDayTag)
-    crud(Endpoints.nightEntries, Tables.nightEntries, s.entries, s.entries::createNightEntry, s.entries::updateNightEntry)
-    crud(Endpoints.symptomEntries, Tables.symptomEntries, s.entries, s.entries::createSymptomEntry, s.entries::updateSymptomEntry)
-    crud(Endpoints.episodes, Tables.episodes, s.entries, s.entries::createEpisode, s.entries::updateEpisode)
-
-    serve(Endpoints.episodeList) {
-        val today = LocalDate.now(s.config.zone)
-        val to = query("to")?.let { Validation.date(it, "to") } ?: today.toString()
-        val from = query("from")?.let { Validation.date(it, "from") } ?: LocalDate.parse(to).minusDays(365).toString()
-        io { s.days.episodes(from, to) }
-    }
-
-    serve(Endpoints.timeline) {
-        val from = query("from")?.toLongOrNull() ?: badRequest("validation", "from (epoch ms) is required")
-        val to = query("to")?.toLongOrNull() ?: badRequest("validation", "to (epoch ms) is required")
-        io { s.days.timeline(from, to) }
-    }
+    // Journal, days, catalogues, profile and vitals: the same code answers on the phone (core).
+    for (endpoint in s.operations.endpoints) answer(s.operations, endpoint)
 
     fun ApiCall<*>.analysisParams() = s.analysis.params(query("from"), query("to"), query("window"), query("sources"), query("minSeverity"), query("days"))
     serve(Endpoints.triggers) { io { s.analysis.triggers(analysisParams()) } }
@@ -165,14 +139,6 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.challengeEvaluation) { io { s.challenges.evaluation(path("id")) } }
     serve(Endpoints.applyVerdict) { io { s.challenges.applyVerdict(path("id"), input) } }
 
-    serve(Endpoints.catalog) { io { s.entries.catalog() } }
-    crud(Endpoints.containers, Tables.containers, s.entries, s.entries::createContainer, s.entries::updateContainer)
-    crud(Endpoints.foods, Tables.foodItems, s.entries, s.entries::createFood, s.entries::updateFood)
-    crud(Endpoints.tags, Tables.tags, s.entries, s.entries::createTag, s.entries::updateTag)
-    crud(Endpoints.medications, Tables.medicationDefs, s.entries, s.entries::createMedicationDef, s.entries::updateMedicationDef)
-    crud(Endpoints.symptoms, Tables.symptomDefs, s.entries, s.entries::createSymptomDef, s.entries::updateSymptomDef)
-
-    serve(Endpoints.scheduleList) { io { s.schedules.list() } }
     serve(Endpoints.scheduleSuggestions) { io { s.schedules.suggestions() } }
     crud(Endpoints.schedules, Tables.medicationSchedules, s.entries, s.schedules::create, s.schedules::update)
     serve(Endpoints.changeSchedule) { io { s.schedules.change(path("id"), input) } }
@@ -183,8 +149,6 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     crud(Endpoints.labResults, Tables.labResults, s.entries, s.labs::createResult, s.labs::updateResult)
     serve(Endpoints.labReport) { io { s.labs.report() } }
 
-    crud(Endpoints.vitals, Tables.vitalEntries, s.entries, s.vitals::create, s.vitals::update)
-    serve(Endpoints.vitalsReport) { io { s.vitals.report(query("from"), query("to")) } }
     serve(Endpoints.standTestList) { io { s.standTests.list(query("from"), query("to")) } }
     serve(Endpoints.standTestPrecheck) { io { s.standTests.precheck() } }
     crud(Endpoints.standTests, Tables.standTests, s.entries, s.standTests::create, s.standTests::update)
@@ -225,11 +189,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.fileStats) { io { s.attachments.stats() } }
     serve(Endpoints.fileCleanup) { io { s.attachments.cleanup() } }
 
-    serve(Endpoints.profile) { io { s.profile.get() } }
-    serve(Endpoints.saveProfile) { io { s.profile.put(input) } }
     serve(Endpoints.doctorReport) { io { s.reports.doctor(query("from"), query("to")) } }
-
-    serve(Endpoints.history) { io { s.entries.history(path("table"), path("id")) } }
 
     serve(Endpoints.importFile) {
         val mode = when (query("mode") ?: "merge") {
@@ -279,6 +239,10 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     route("/api/{...}") {
         handle { throw ApiException(HttpStatusCode.NotFound.value, "not_found") }
     }
+}
+
+private fun <I, O> Route.answer(operations: Operations, endpoint: Endpoint<I, O>) {
+    serve(endpoint) { io { operations.handle(endpoint, input, this) } }
 }
 
 private fun <I, D> Route.crud(

@@ -381,11 +381,11 @@ class ClientWritesTest {
         val next = phone.send("POST", "/api/medication-schedules/${phase.id}/change", change).body<ScheduleDto>()
         assertEquals(newId, next.id)
         assertEquals(next.rev, phone.send("POST", "/api/medication-schedules/${phase.id}/change", change).body<ScheduleDto>().rev)
-        assertEquals(2, services.schedules.list().size)
+        assertEquals(2, services.entries.schedules().size)
         // The same id for another change is not a repeat.
         val other: JsonObjectBuilder.() -> Unit = { put("date", "2026-10-01"); put("dose", 60.0); put("baseRev", phase.rev); put("newId", newId) }
         assertEquals("id_conflict", phone.send("POST", "/api/medication-schedules/${phase.id}/change", other).error())
-        assertEquals(2, services.schedules.list().size)
+        assertEquals(2, services.entries.schedules().size)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.mcas.core.service
 
+import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.api.notFound
 import com.mcas.core.api.conflict
@@ -177,6 +178,11 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
             labTests = store.list(conn, Tables.labTests, "deleted = 0", orderBy = "category, sortOrder, COALESCE(name, seedKey) COLLATE NOCASE")
                 .map { it.toLabTestDto() },
         )
+    }
+
+    /** Therapy phases; only the server creates and changes them (they need its analysis). */
+    fun schedules(): List<ScheduleDto> = db.read { conn ->
+        store.list(conn, Tables.medicationSchedules, "deleted = 0", orderBy = "startDate, rowid").map { it.toScheduleDto() }
     }
 
     fun createContainer(input: ContainerInput) = create(Tables.containers, containerValues(input), id = input.id, createdAt = input.createdAt) { it.toContainerDto() }
