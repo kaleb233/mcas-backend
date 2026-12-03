@@ -43,6 +43,13 @@ class SchemaRunnerTest {
         val phone = withFile { file -> open(file) { sql -> Migrations.migrate(sql); schema(sql) } }
         assertTrue(server.size > 40, "too few objects: ${server.size}")
         assertEquals(server, phone)
+        // Also catches a script that changes only data, which the schema would not show.
+        val applied = open(services.config.dbFile) { sql ->
+            sql.query("SELECT script FROM flyway_schema_history WHERE type = 'SQL' AND success = 1 ORDER BY installed_rank") {
+                it.getString(1)
+            }
+        }
+        assertEquals(Migrations.SCRIPTS, applied, "Flyway and Migrations.SCRIPTS run the same scripts in the same order")
     }
 
     @Test
