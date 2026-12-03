@@ -230,8 +230,8 @@ object StandTestEvaluator {
         val heartRate = reading.heartRate
         val hrIncrease = if (standing && heartRate != null && baseHr != null) heartRate - baseHr else null
         val hasBp = reading.systolic != null && reading.diastolic != null
-        val systolicDrop = if (standing && hasBp && baseSys != null) baseSys - reading.systolic!! else null
-        val diastolicDrop = if (standing && hasBp && baseDia != null) baseDia - reading.diastolic!! else null
+        val systolicDrop = if (standing && hasBp && baseSys != null) baseSys - reading.systolic else null
+        val diastolicDrop = if (standing && hasBp && baseDia != null) baseDia - reading.diastolic else null
         return StandTestPointDto(
             phase = reading.phase,
             minute = reading.minute,
@@ -239,7 +239,7 @@ object StandTestEvaluator {
             systolic = reading.systolic,
             diastolic = reading.diastolic,
             spo2 = reading.spo2,
-            pulsePressure = if (hasBp) reading.systolic!! - reading.diastolic!! else null,
+            pulsePressure = if (hasBp) reading.systolic - reading.diastolic else null,
             hrIncrease = hrIncrease?.let(::round1),
             systolicDrop = systolicDrop?.let(::round1),
             diastolicDrop = diastolicDrop?.let(::round1),

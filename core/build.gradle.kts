@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.animalsniffer)
     `java-library`
 }
 
@@ -24,10 +25,17 @@ java {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    signature(libs.android.api29.signature) { artifact { type = "signature" } }
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// -Xjdk-release=17 still lets through Java APIs that Android 10 lacks (List.of, readAllBytes, …); they would only fail
+// on the phone. animal-sniffer checks the compiled classes against the app's minSdk.
+animalsniffer {
+    sourceSets = listOf(project.sourceSets.main.get())
 }
 
 tasks.test {

@@ -94,7 +94,7 @@ object Reactions {
         for (event in events.filter { it !in absorbed }.sortedBy { it.time }) {
             val joins = current != null && event.time - last <= LINK_GAP_MS && event.time - clusterStart <= MAX_SPAN_MS
             if (joins) {
-                current!!.add(event)
+                current.add(event)
                 last = event.time
             } else {
                 current?.let { reactions += Reaction(clusterStart, it.first().date, it, null, null) }
