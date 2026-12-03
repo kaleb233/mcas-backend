@@ -13,9 +13,10 @@ flowchart LR
     Api -- "Server-Sent Events" --> Browser
     Api -- "Server-Sent Events" --> Mobile
     subgraph Server["Ktor-Server – ein Container"]
-        Import["ImportService<br/>3-Wege-Abgleich"] --> Store["RowStore<br/>change_log / rev"]
-        Api["REST /api"] --> Store
-        Api --> Read["DayService<br/>EntryService"]
+        Import["ImportService<br/>3-Wege-Abgleich"] --> Store["RowStore (core)<br/>change_log / rev"]
+        Api["REST /api"] --> Ops["Operations (core)<br/>Einträge · Tage · Profil"]
+        Ops --> Store
+        Ops --> Read["DayService (core)<br/>Lese-Sichten"]
         Api --> Analysis["AnalysisService<br/>Auslöser · Tage · Zusammenhänge"]
         Api --> Report["ReportService<br/>Arztbericht"]
         Report --> Analysis
@@ -36,7 +37,7 @@ Anfragen zur Laufzeit.
 
 | Modul | Inhalt |
 |---|---|
-| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Reines Kotlin/JVM mit Java-17-APIs, nur kotlinx.serialization |
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`) und die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) |
 | `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
 | `web/` | React-Web-App |
 
@@ -44,6 +45,13 @@ Der Vertrag zwischen Server und Clients ist die REST-API: Der Server registriert
 Endpunkt-Beschreibung (`web/Serve.kt`, `serve(endpoint) { input -> … }`), der mobile Client baut seine Aufrufe aus
 denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das OpenAPI-Dokument
 (`/api/openapi.json`, `docs/openapi.json`). Die TypeScript-Typen der Web-App kommen wie bisher aus den DTOs.
+
+Was das Handy im Standalone-Modus selbst beantwortet ([ADR 0021](adr/0021-standalone-core.md)) – Einträge, Kataloge,
+Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Liste der Therapiephasen –, ordnet `Operations` in
+`core` den Dienst-Funktionen zu, samt Standard-Zeiträumen und Parameter-Prüfung. Der Server registriert für jeden
+dieser Endpunkte eine Route (`web/Routes.kt`), das Handy ruft `Operations.handle` direkt auf. Die Dienste sehen die
+Datenbank nur über `Sql`/`SqlDatabase`: auf dem Server JDBC (`db/Jdbc.kt`, `Database`), auf dem Handy das gebündelte
+SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr.
 
 ## Server
 
@@ -53,14 +61,14 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 |---|---|
 | `Application.kt` | `Services` verdrahtet alle Dienste; `mcasModule()` installiert Plugins, Fehlerbehandlung und Routen |
 | `config/` | Umgebungsvariablen (`MCAS_*`, `TZ`); `PUID`/`PGID` wertet nur das Entrypoint-Skript aus |
-| `db/` | Datenbankzugriff, Tabellen-Registry, Schreibpfad, Seeds, Einstellungen |
+| `db/` | Datenbankzugriff (`Database` als `SqlDatabase` über JDBC, `JdbcSql`), `ChangeBus` (Live-Ereignisse), Einstellungen; Tabellen-Registry, Schreibpfad und Seeds kommen aus `core` |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | DTOs, Validierung, Fehler, Lese-Sichten (`DayService`), Schreib-Endpunkte (`EntryService`), Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Vitals (`VitalService`), Stehtest (`StandTestService`), Profil (`ProfileService`), Arztbericht (`ReportService`) |
-| `analysis/` | Reaktionen, Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung, Sicherheitsprüfung; Labor-Einheiten und Tryptase-Regel; Ruhewerte und Stehtest-Auswertung |
+| `api/` | Dienste nur des Servers: Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Stehtest (`StandTestService`), Arztbericht (`ReportService`); Einträge, Tage, Vitals und Profil kommen aus `core` |
+| `analysis/` | Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung; Labor-Einheiten und Tryptase-Regel (Reaktionen, Ruhewerte, Stehtest-Auswertung und Sicherheitsprüfung liegen in `core`) |
 | `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
 | `auth/` | Setup, Login, Sessions, Rate-Limit; gekoppelte Geräte (`DeviceService`, `PairingQr`) |
 | `backup/` | Backups, Aufbewahrung, Wiederherstellung, nächtlicher Zeitplan |
-| `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen (Session oder Geräte-Token), `serve(endpoint)`, Live-Ereignisse, Auslieferung der SPA |
+| `web/` | Sicherheits-Header, CSRF, `authenticated {}`-Routen (Session oder Geräte-Token), `serve(endpoint)` (auch für jeden Endpunkt aus `Operations`), Live-Ereignisse, Auslieferung der SPA |
 | `typegen/` | erzeugt `web/src/api/types.gen.ts` und `docs/openapi.json` |
 
 ### Datenhaltung
@@ -69,15 +77,18 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
   Lesen-dann-Schreiben) und ein Lese-Pool mit vier `query_only`-Verbindungen. Ein Read/Write-Gate erlaubt der
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
-- **Migrationen:** Flyway mit SQL-Dateien (`V1__core.sql`, `V2__symptoms_episodes.sql`, `V3__challenges_schedules.sql`,
-  `V4__labs_attachments.sql`, `V5__vitals_stand_tests.sql`, `V6__profile.sql`), WAL und Fremdschlüssel an.
-- **Tabellen-Registry** (`db/Tables.kt`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
+- **Migrationen:** SQL-Dateien in `core` (`core/src/main/resources/db/migration/`: `V1__core.sql` bis
+  `V7__devices.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
+  Fremdschlüssel an. Das Handy nutzt `core`s `Migrations` mit derselben Skriptliste: Stand in `PRAGMA user_version`,
+  Kennung `PRAGMA application_id` „MCAS“, Fremdschlüssel je Skript aus und vor dessen Commit geprüft. Ein Test belegt,
+  dass beide dasselbe Schema bauen. Neue Migrationen nur als SQL ([ADR 0021](adr/0021-standalone-core.md)).
+- **Tabellen-Registry** (`store/Tables.kt` in `core`): Spalten, Typen (`JSON_LIST` = Menge von IDs, `JSON` = geordnetes Dokument
   wie die Austest-Stufen, als ein Feld verglichen), Nullbarkeit, Fremdschlüssel und für App-Tabellen der CSV-Header. `Tables.app` = Tabellen aus der App (Import, App-CSV-Export), `Tables.all` = alle (in
   Fremdschlüssel-Reihenfolge).
 - **Schreibpfad:** `RowStore.put` innerhalb `db.write { }` schreibt die Zeile und einen `change_log`-Eintrag mit dem
   kompletten Stand; der AUTOINCREMENT-Schlüssel des `change_log` ist die neue `rev`. Löschen ist immer ein Tombstone
   (`RowStore.tombstone`). Siehe [ADR 0004](adr/0004-tombstones-changelog-baserev.md). Quelle jedes Writes ist `web`,
-  `device:<id>`, `import` oder `seed` (`change_log.source`, `updatedBy`, `origin`).
+  `device:<id>`, `import` oder `seed` (`change_log.source`, `updatedBy`, `origin`); auf dem Handy `local`.
 - **Konflikte im Web:** PUT/DELETE senden `baseRev`; weicht die gespeicherte `rev` ab, antwortet der Server mit 409
   `stale` und die Web-App lädt neu.
 - **Writes für Clients** ([ADR 0018](adr/0018-client-writes.md)): Die Route setzt je Anfrage einen `WriteContext`
@@ -88,11 +99,11 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
     dieser `rev`) feldweise gemergt (`EntryService.update`): ID-Listen als Menge, Regeln zwischen Feldern geprüft,
     beidseitig geänderte Felder in `X-Mcas-Conflicts`. Tabellen mit `prepare`-Hook (Phasen, Austeste) mergen nie.
   - Unveränderte Writes schreiben im Merge-Modus nichts; Löschen ist endgültig (`EntryService.startDelete`).
-- **Live-Ereignisse:** `RowStore.put` meldet jede geschriebene Zeile an den `ChangeBus`, `Database.write` gibt sie erst
+- **Live-Ereignisse:** `RowStore.put` meldet jede geschriebene Zeile an seinen `ChangeRecorder` (auf dem Server der `ChangeBus`), `Database.write` gibt sie erst
   nach dem Commit frei (Rollback verwirft sie). `GET /api/events` (`web/LiveEvents.kt`) streamt `ready`, `change`
   (300 ms gebündelt), `reset` (nach Wiederherstellen) und `ping`; der Stream ist von der Kompression ausgenommen und
   prüft vor jedem Ereignis, ob Session bzw. Gerät noch gelten (`Caller.stillValid`, verlängert die Session nicht).
-- **Seeds** (`db/Seeds.kt`): Symptom- und Labortest-Katalog mit festen UUIDv5-IDs, beim Start und nach jedem
+- **Seeds** (`store/Seeds.kt` in `core`): Symptom- und Labortest-Katalog mit festen UUIDv5-IDs, beim Start und nach jedem
   Wiederherstellen nur eingefügt, wenn die ID fehlt.
 - **Löschen durch den Nutzer** (`EntryService.delete`): optionale Verweise lebender Zeilen auf die gelöschte Zeile
   werden auf `null` gesetzt (Symptome, Laborwerte und Dateien einer Reaktion, Dateien eines Austests, Laborwerte eines
@@ -110,7 +121,7 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 
 ### Lese-Sichten
 
-`api/DayService`:
+`service/DayService` (in `core`):
 
 | Sicht | Inhalt |
 |---|---|
@@ -125,13 +136,13 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 
 | Teil | Aufgabe |
 |---|---|
-| `db/Tables.medicationSchedules` | Phase eines Medikaments: Start, Ende (offen), Dosis, Einnahmen pro Tag, Anlaufzeit |
-| `db/Tables.foodChallenges` | Austest: Lebensmittel, Start, Status, Beobachtungszeit, Stufen (`JSON`), Urteil, Sicherheitsbestätigung |
+| `store/Tables.medicationSchedules` | Phase eines Medikaments: Start, Ende (offen), Dosis, Einnahmen pro Tag, Anlaufzeit |
+| `store/Tables.foodChallenges` | Austest: Lebensmittel, Start, Status, Beobachtungszeit, Stufen (`JSON`), Urteil, Sicherheitsbestätigung |
 | `api/ScheduleService` | CRUD ohne Überlappung je Medikament, atomarer Dosiswechsel, Vorschläge aus den Einnahmen (`analysis/Regimens`) |
 | `api/ChallengeService` | CRUD (ein aktiver Austest, frische Sicherheitsbestätigung zum Starten, Mahlzeit-Links geprüft), Auswertung, Vorabprüfung, Status übernehmen, Übersichtskarte |
 | `analysis/TherapyChanges` | gemeinsame Quelle der Medikamentenänderungen (Phasen, sonst geschätzte Regime) für Blöcke, Vorher/Nachher und Austest-Prüfungen |
 | `analysis/Therapy`, `BeforeAfter` | Adhärenz; Vorher/Nachher je Änderung – Entscheidungsregel als reine Funktion über Tages-Arrays |
-| `analysis/ChallengeEvaluator`, `Safety` | Exposition, Fenster, Vorschlag, Zufallsrate, Störfaktoren, Vorbedingungen je Stufe; „nur nach ärztlicher Rücksprache“ ohne Permutations-Engine |
+| `analysis/ChallengeEvaluator`, `Safety` (in `core`) | Exposition, Fenster, Vorschlag, Zufallsrate, Störfaktoren, Vorbedingungen je Stufe; „nur nach ärztlicher Rücksprache“ ohne Permutations-Engine |
 
 Beide Tabellen sind server-eigen (kein `appCsvHeader`): Import und App-Export fassen sie nie an, Gesamtexport und
 Backups enthalten sie. Ein auf dem Handy gelöschtes Lebensmittel bzw. Medikament, das ein Austest bzw. eine Phase noch
@@ -143,8 +154,8 @@ Begründungen in [ADR 0013](adr/0013-labs-files.md), Rechenregeln in [analysis.m
 
 | Teil | Aufgabe |
 |---|---|
-| `db/Tables.labTests`, `labResults` | Katalog (Seeds, Art, Material, Vorbelegung der Einheit) und Werte wie im Befund: Zahl mit Vergleichszeichen oder Text, Einheit, Referenz, Kontext Basis/akut/Routine, Reaktion, Befund-Datei |
-| `db/Tables.attachments` | Foto oder Dokument: Art, mime, Größe, SHA-256, Dateiname, Titel, Dokumenttyp, Tag und Uhrzeit, Reaktion, Austest |
+| `store/Tables.labTests`, `labResults` | Katalog (Seeds, Art, Material, Vorbelegung der Einheit) und Werte wie im Befund: Zahl mit Vergleichszeichen oder Text, Einheit, Referenz, Kontext Basis/akut/Routine, Reaktion, Befund-Datei |
+| `store/Tables.attachments` | Foto oder Dokument: Art, mime, Größe, SHA-256, Dateiname, Titel, Dokumenttyp, Tag und Uhrzeit, Reaktion, Austest |
 | `api/LabService` | CRUD, ganzer Befund in einer Transaktion (`/batch`), Bericht |
 | `analysis/LabUnits`, `LabReport` | Einheiten-Arten mit exakten Zehnerpotenz-Faktoren; Reihen je Test, Referenz-Markierung, Tryptase-Regel |
 | `api/AttachmentService` | Upload, Metadaten, Löschen, Ausliefern, Statistik und Aufräumen |
@@ -173,13 +184,13 @@ Begründungen in [ADR 0014](adr/0014-vitals-stand-test.md), Rechenregeln in
 
 | Teil | Aufgabe |
 |---|---|
-| `db/Tables.vitalEntries` | eine Messung: Datum, Zeit, Lage, Puls, Blutdruck (nur als Paar), SpO2, Notiz |
-| `db/Tables.standTests` | Protokoll, Modus, Status mit Abbruchminute und Grund, Messwerte als JSON-Dokument (`readings`), Notiz |
-| `api/VitalService` | CRUD (Eintragsart `vital`), `/api/vitals/report` (Messungen, „während Reaktion“, Ruhewerte je Tag und Lage, Hauptlage) |
+| `store/Tables.vitalEntries` | eine Messung: Datum, Zeit, Lage, Puls, Blutdruck (nur als Paar), SpO2, Notiz |
+| `store/Tables.standTests` | Protokoll, Modus, Status mit Abbruchminute und Grund, Messwerte als JSON-Dokument (`readings`), Notiz |
+| `service/VitalService` (`core`) | CRUD (Eintragsart `vital`), `/api/vitals/report` (Messungen, „während Reaktion“, Ruhewerte je Tag und Lage, Hauptlage) |
 | `api/StandTestService` | CRUD mit Prüfung des Dokuments, Liste mit Kurzergebnis, `/{id}/evaluation` mit Rahmenbedingungen aus dem Tagebuch, `/precheck` |
-| `analysis/RestingVitals` | Median je Tag und Lage ohne Messungen während Reaktionen, Hauptlage; genutzt von `DayService` und `AnalysisData` |
-| `analysis/StandTestEvaluator` | Basis, Puls- und Blutdruck-Befund, Gesamtergebnis, Hinweise, Gründe für „mit Ärztin/Arzt besprechen“ |
-| `analysis/Reactions.windows` | Reaktionsfenster (Episode bis Ende, Ereignis plus Dauer) für Labor-Basis, Ruhewerte und Rahmenbedingungen |
+| `analysis/RestingVitals` (`core`) | Median je Tag und Lage ohne Messungen während Reaktionen, Hauptlage; genutzt von `DayService` und `AnalysisData` |
+| `analysis/StandTestEvaluator` (`core`) | Basis, Puls- und Blutdruck-Befund, Gesamtergebnis, Hinweise, Gründe für „mit Ärztin/Arzt besprechen“ |
+| `analysis/Reactions.windows` (`core`) | Reaktionsfenster (Episode bis Ende, Ereignis plus Dauer) für Labor-Basis, Ruhewerte und Rahmenbedingungen |
 
 - Der geführte Test läuft ganz im Browser (Uhr aus `Date.now()`, Ton per Web Audio, Wake Lock, Entwurf in
   `localStorage`); der Server bekommt das fertige Dokument und wertet es bei jedem Lesen aus.
@@ -194,8 +205,8 @@ Begründungen in [ADR 0015](adr/0015-doctor-report-emergency-card.md).
 
 | Teil | Aufgabe |
 |---|---|
-| `db/Tables.profile` | genau eine Zeile mit fester ID (`UUIDv5(Seeds.NAMESPACE, "profile:singleton")`): Person, Diagnosen, Unverträglichkeiten, Notfallmedikation, Kontakte, Ärztinnen/Ärzte (JSON-Dokumente), Notfallplan mit „von“ und „Stand“, Narkose-Hinweise, Notizen |
-| `api/ProfileService` | `GET /api/profile` (ohne Zeile ein leeres Profil mit `rev = 0`), `PUT /api/profile` als Upsert mit `baseRev` – eigener Schreibweg wie `patchDailyLog`, weil `create()` zufällige IDs vergibt |
+| `store/Tables.profile` | genau eine Zeile mit fester ID (`UUIDv5(Seeds.NAMESPACE, "profile:singleton")`): Person, Diagnosen, Unverträglichkeiten, Notfallmedikation, Kontakte, Ärztinnen/Ärzte (JSON-Dokumente), Notfallplan mit „von“ und „Stand“, Narkose-Hinweise, Notizen |
+| `service/ProfileService` (`core`) | `GET /api/profile` (ohne Zeile ein leeres Profil mit `rev = 0`), `PUT /api/profile` als Upsert mit `baseRev` – eigener Schreibweg wie `patchDailyLog`, weil `create()` zufällige IDs vergibt |
 | `api/ReportService` | `GET /api/reports/doctor?from&to` → `DoctorReportDto`; liest, schreibt nie. Nutzt `AnalysisData`, `Reactions.cluster`, `Safety.critical`, `Adherence`, `RestingVitals`, `LabService`, `StandTestEvaluator` und die Auslöser-Analyse des Standard-Zeitraums |
 
 - Dienste mit eigenem Lesezugriff (Profil, Auslöser-Analyse, Labor, Stehtests, Fotos) laufen vor dem gemeinsamen

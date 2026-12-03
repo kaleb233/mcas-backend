@@ -40,16 +40,21 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 
 - **Server:** Kotlin 2.4, Ktor 3.6 (Netty), JVM 21, kotlinx.serialization, Gradle 9.9 (Kotlin DSL + Version Catalog);
   QR-Codes mit `io.nayuki:qrcodegen`
-- **Kern (`core`):** reines Kotlin/JVM, `-Xjdk-release=17` (Android-tauglich), nur kotlinx.serialization – kein Ktor,
-  kein JDBC, keine Java-APIs, die Android fehlen (z. B. `HexFormat`, `URLEncoder.encode(s, Charset)` erst ab API 33 –
-  den Charset-Namen nehmen); geteilt mit der Android-App
-- **DB:** SQLite (xerial sqlite-jdbc) über **schlanke JDBC-Schicht + Tabellen-Registry** (bewusst kein Exposed: Import/Merge/Sync laufen generisch über Tabellen-Metadaten), Flyway-SQL-Migrationen
+- **Kern (`core`):** reines Kotlin/JVM, `-Xjdk-release=17`, nur kotlinx.serialization – kein Ktor, kein JDBC, keine
+  Systemuhr/-zeitzone (wird übergeben); geteilt mit der Android-App, die damit auch im Standalone-Modus speichert
+  ([ADR 0021](docs/adr/0021-standalone-core.md)). Nur Java-APIs von Android 10: animal-sniffer prüft `main` und die
+  Test-Fixtures gegen die Signaturen von API 29 (`./gradlew :core:check`; fällt z. B. bei `List.of`, `readAllBytes`,
+  `HexFormat`, `URLEncoder.encode(s, Charset)` – den Charset-Namen nehmen)
+- **DB:** SQLite über die SQL-Schnittstelle `core/store/Sql` + **Tabellen-Registry** (bewusst kein Exposed:
+  Import/Merge/Sync laufen generisch über Tabellen-Metadaten); Server: xerial sqlite-jdbc (`JdbcSql`), Flyway;
+  Handy: gebündeltes SQLite und der Ausführer `store/Migrations`. Die SQL-Migrationen liegen in `core`.
 - **Auth:** Argon2id (password4j), Session-Cookie `mcas_session` (HttpOnly, SameSite=Strict) oder Geräte-Token
   (`Authorization: Bearer mcas_…`), CSRF-Header `X-Requested-With: mcas` Pflicht bei schreibenden `/api`-Aufrufen
   (auch für Geräte), Login-Rate-Limit (gilt auch für Kopplungscodes)
 - **Web:** React 19, TypeScript 7, Vite 8, Mantine 9, TanStack Query 5 / Router 1 / Table **8** (v9 hat neue API), ECharts 6 (eigener Wrapper `components/EChart.tsx`), react-i18next, Figtree
-- **Tests:** JUnit 5 + Ktor `testApplication`, Vitest, Playwright 1.63 (passt zum vorinstallierten Chromium der Cloud-Umgebung)
-- **CI:** `.github/workflows/ci.yml` – `core`- und Server-Tests + e2e, Docker-Smoke-Test; auf `main`: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` (`latest` + `v0.0.N`), Tag + GitHub Release
+- **Tests:** JUnit 5 + Ktor `testApplication`, Vitest, Playwright 1.63 (passt zum vorinstallierten Chromium der
+  Cloud-Umgebung); `core` liefert Test-Fixtures mit kotlin.test (Vertrag für jede SQL-Umsetzung, läuft hier und in der App)
+- **CI:** `.github/workflows/ci.yml` – `:core:check` (Tests + Android-API-Prüfung), Server-Tests + e2e, Docker-Smoke-Test; auf `main`: Multi-Arch-Image nach `ghcr.io/kaleb233/mcas-backend` (`latest` + `v0.0.N`), Tag + GitHub Release
 
 ## Struktur
 
@@ -63,39 +68,44 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 ├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben und des Profils (`Rules.Profile`; Server
 │                         prüft, Clients spiegeln), discussWithDoctor (Grad ≥ 3, Atemwege, Kreislauf)
 ├── PairingLink.kt, NightTime.kt  Kopplungs-Link mcas://pair (erzeugen, lesen, Code normalisieren); Nacht-Regel
-└── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
+├── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
+├── store/                Sql/Cursor/SqlDatabase (Schnittstelle, Spalten ab 1 wie JDBC) + ChangeRecorder, Tables (Registry,
+│                         ColType JSON_LIST/JSON, prepare-Hooks), Values (Typ-Konvertierung, JSON), RowStore (Writes +
+│                         change_log, snapshotAt, Merge), Seeds (ensure), Migrations (Ausführer fürs Handy, SchemaException)
+├── service/              Operations (Endpunkt-Verzeichnis: Server-Routen und LocalApi der App), EntryService (CRUD,
+│                         Kataloge, PATCH, Verwendung), DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-
+│                         Timeline), ProfileService (Singleton, Upsert mit baseRev), VitalService (Messungen, Bericht),
+│                         WriteContext (Quelle, Merge-Modus), Validation, DtoMapping + VitalDtoMapping (Stored → DTO)
+└── analysis/             Reactions (Ereignisse → Reaktions-Cluster) + NightNormalization (Alt-Aufwachzeiten +24 h),
+                          Safety, RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund)
+core/src/main/resources/db/migration/V1__core.sql … V7__devices.sql   (Flyway und Migrations.SCRIPTS)
+core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt
 server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
 ├── config/AppConfig.kt   Umgebungsvariablen (MCAS_*, TZ, PUID/PGID nur im Entrypoint)
-├── db/                   Database (1 Writer IMMEDIATE + Reader-Pool, meldet Commits), Tables (Registry, ColType JSON_LIST/JSON),
-│                         RowStore (Writes + change_log, snapshotAt), ChangeBus (Live-Ereignisse), Values (Typ-Konvertierung,
-│                         JSON), Ids (Tokens, Hashes; geteilte IDs aus core), Seeds (ensure), SettingsStore, Jdbc-Helfer
-├── analysis/             Reactions (Ereignisse → Reaktions-Cluster), NightNormalization (Alt-Aufwachzeiten +24 h),
-│                         AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
+├── db/                   Database (SqlDatabase: 1 Writer IMMEDIATE + Reader-Pool, Flyway, meldet Commits), JdbcSql (Sql über
+│                         JDBC), ChangeBus (ChangeRecorder → Live-Ereignisse), Ids (Tokens, Hashes; geteilte IDs aus core),
+│                         SettingsStore
+├── analysis/             AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
 │                         Regimens + TherapyChanges (Medikamentenänderungen), Therapy + BeforeAfter (Adhärenz, Vorher/Nachher),
-│                         ChallengeEvaluator + Safety (Austest-Auswertung, „nur nach ärztlicher Rücksprache“),
-│                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel),
-│                         RestingVitals (Ruhewerte je Tag/Lage, Hauptlage) + StandTestEvaluator (Puls-/Blutdruck-Befund)
+│                         ChallengeEvaluator (Austest-Auswertung, „nur nach ärztlicher Rücksprache“, mit core-Safety),
+│                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
-├── api/                  DtoMapping (Stored → DTO), Validation, Errors, WriteContext (Quelle, Merge-Modus je Anfrage),
-│                         DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-Timeline),
-│                         EntryService (CRUD, Kataloge, PATCH, prepare-Hook), ScheduleService (Therapiephasen),
+├── api/                  nur Server-Funktionen: ScheduleService (Therapiephasen anlegen/ändern; die Liste ist in core),
 │                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
 │                         LabService (Labortests, Werte, Befund als Batch, Bericht),
 │                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen),
-│                         VitalService (Messungen, Bericht), StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung),
-│                         ProfileService (Singleton-Profil, Upsert mit baseRev), ReportService (Arztbericht)
+│                         StandTestService (Stehtest: CRUD, Auswertung, Vorabprüfung), ReportService (Arztbericht)
 ├── files/                FileStore (content-adressiert, Staging, Hash-Prüfung), FileTypes (Erkennung am Inhalt),
 │                         Exif (JPEG-Kopf), Thumbnails (ImageIO, abgesichert)
 ├── auth/                 AuthService (Setup/Login/Sessions/Rate-Limit), DeviceService (Kopplungscodes, Geräte-Token,
 │                         Widerruf, Erhalt beim Wiederherstellen), PairingQr (Link + QR-Matrix)
 ├── backup/               BackupService (VACUUM INTO, Aufbewahrung, Restore), BackupScheduler
 ├── web/                  Plugins (Security-Header, CSRF, authenticated{} mit Session oder Bearer → Caller), Serve
-│                         (serve(endpoint), ApiCall.io setzt WriteContext), Routes (/api), LiveEvents (/api/events), WebRoutes (SPA)
+│                         (serve(endpoint), ApiCall.io setzt WriteContext), Routes (/api; Operations-Endpunkte in einer
+│                         Schleife, dazu die Server-Routen), LiveEvents (/api/events), WebRoutes (SPA)
 └── typegen/              TypeScriptGenerator → web/src/api/types.gen.ts, OpenApiGenerator → docs/openapi.json
-server/src/main/resources/db/migration/V1__core.sql, V2__symptoms_episodes.sql, V3__challenges_schedules.sql,
-                                     V4__labs_attachments.sql, V5__vitals_stand_tests.sql, V6__profile.sql, V7__devices.sql
 web/src/{api, components, features/<bereich>, i18n/{de,en}.ts, lib, router.tsx, theme.ts}
 fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Schema v1, 120 Tage, eingebaute Trigger)
 ```
@@ -130,7 +140,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Import „Nur ergänzen“ (`mode=add`): fügt nur unbekannte Zeilen ein, ändert/löscht nie, ordnet Kataloge über den Namen
   zu (Behälter: Name + Volumen) und fasst `import_base` und das Backup-Wasserzeichen nicht an – sonst hielte der nächste
   Handy-Abgleich die ergänzten Zeilen für „auf dem Handy gelöscht“.
-- Neue Migration = neue Datei `V<n>__name.sql`; bestehende nie ändern. Tabellen-Umbau nur als Java-Migration ohne Transaktion.
+- Neue Migration = neue Datei `core/src/main/resources/db/migration/V<n>__name.sql` **und** Eintrag in
+  `Migrations.SCRIPTS` (sonst scheitert `SchemaRunnerTest`); bestehende nie ändern. Nur SQL, keine Java-Migrationen
+  (das Handy hat kein Flyway). Tabellen-Umbau nach dem SQLite-Verfahren (neue Tabelle, kopieren, alte löschen,
+  umbenennen); beide Ausführer schalten die Fremdschlüssel dabei ab und prüfen sie vor dem Commit (ADR 0021).
 - Austeste ([ADR 0012](docs/adr/0012-challenges-therapy-phases.md)): Urteil und Verträglichkeit setzt **nur** der Mensch
   (`apply-verdict`), „im Austest“ wird abgeleitet; `status` ≠ `verdict` (UNCLEAR übernimmt nichts); höchstens ein ACTIVE;
   Starten im Sicherheitsfall nur mit frischer Bestätigung (`safetyConfirmedAt`, Server erzwingt 409). Die Auswertung
@@ -164,6 +177,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - **API-Vertrag** ([ADR 0016](docs/adr/0016-mobile-client.md)): DTOs und Endpunkt-Beschreibungen nur in `core`; jede Route
   über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
+- **Gemeinsamer Kern** ([ADR 0021](docs/adr/0021-standalone-core.md)): Endpunkte, die auch das Handy beantwortet
+  (Tagebuch, Tage, Reaktionen, Kataloge, Profil, Vitals, Liste der Therapiephasen), gehören in `service/Operations`
+  – der Server registriert sie von dort, die App ruft sie lokal; das Client-Szenario in den Test-Fixtures muss jeden
+  aufrufen. Regeln, die beide brauchen, nur in `core`; `core` bekommt Uhr und Zeitzone übergeben. Nur der Server:
+  Konto, Geräte, Live-Ereignisse, Analyse, Austeste, Labor, Dateien, Stehtest, Berichte, Import/Export, Backups,
+  Therapiephasen anlegen/ändern.
 - **Versionen** ([ADR 0020](docs/adr/0020-api-revisions.md)): `API_VERSION` nur bei Bruch erhöhen, `API_REVISION` bei jeder
   Ergänzung, die ein Client merken kann (mit Zeile im Kommentar). Neue Eingabefelder optional, fehlend = gespeicherten
   Wert behalten; neue Prüfregeln lehnen nichts ab, was vorher galt. Header, Token-Präfix, Ereignisnamen und
@@ -177,8 +196,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `X-Mcas-Merge: fields` → veraltetes `baseRev` wird gegen `RowStore.snapshotAt` feldweise gemergt (Listen als Menge,
   JSON als Ganzes, `checkMergedRow` für Regeln zwischen Feldern, Konflikte in `X-Mcas-Conflicts`); Tabellen mit
   `prepare`-Hook (Phasen, Austeste) mergen nie; Löschen endgültig. Schreibquelle immer `WriteContext.current.source`
-  (`web`, `device:<id>`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
-- **Live-Ereignisse:** `RowStore.put` → `ChangeBus.record`, `Database.write` meldet nach COMMIT; `/api/events` streamt
+  (`web`, `device:<id>`, auf dem Handy im Standalone-Modus `WriteContext.LOCAL`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
+- **Live-Ereignisse:** `RowStore.put` → `ChangeRecorder.record` (Server: `ChangeBus`), `Database.write` meldet nach COMMIT; `/api/events` streamt
   `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
   (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
 - Nacht-Normalisierung (+24 h) nur für Zeilen mit `origin = import` (Alt-Fehler der App).
@@ -225,8 +244,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Kommentare nur für nicht-offensichtliches „Warum“.
 - DTO geändert → `UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'`; DTO oder Endpunkt geändert →
   `UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'` (CI schlägt sonst fehl).
+- Verhalten der Client-Endpunkte geändert (gewollt) → `UPDATE_GOLDEN=1 ./gradlew :server:test --tests '*GoldenTest*'
+  --tests '*CoreContractTest*'` schreibt beide Golden-Dateien neu (HTTP-Szenario des Servers und das Transkript in
+  `core/src/testFixtures/resources/contract/`); den Diff im PR erklären.
 - Blockierendes JDBC in Routen immer in `withContext(Dispatchers.IO)`.
-- Fehler als `ApiException(status, code)`; Codes werden im Web unter `errors.<code>` übersetzt.
+- Fehler als `ApiException(status, code)` (Status als Zahl, Helfer `badRequest`/`conflict`/… in `core`); Codes werden im
+  Web unter `errors.<code>` übersetzt.
 
 ## Arbeiten in der Cloud-Session
 
@@ -254,8 +277,13 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Backtick-Testnamen in Kotlin dürfen kein `:` enthalten (JVM).
 - Ein `@Test` mit Ausdruck-Rumpf (`= withServices { … }`) darf keinen Wert liefern – JUnit überspringt ihn sonst; der
   Build bricht dann ab (`junit.platform.discovery.issue.severity.critical=WARNING`). Abhilfe: `(): Unit = …`.
-- DTO-Felder aus `core` sind modulfremd: Kotlin castet sie nicht smart (`if (x.value != null) f(x.value)` scheitert) –
-  erst in eine lokale `val` holen. `import` ist ein hartes Schlüsselwort (Endpunkt heißt `importFile`).
+- DTO-Felder aus `core` sind im Server modulfremd: Kotlin castet sie nicht smart (`if (x.value != null) f(x.value)`
+  scheitert) – erst in eine lokale `val` holen. `import` ist ein hartes Schlüsselwort (Endpunkt heißt `importFile`).
+- `Cursor.getString` liefert `String?` (anders als der Java-Typ in JDBC): für Pflichtspalten `string(i)`, Zahlen mit
+  NULL über `longOrNull`/`intOrNull`/`doubleOrNull`. Spalten zählen ab 1. Eine Fremdschlüssel-Verletzung fällt erst
+  beim COMMIT auf (`DEFERRABLE`); `SqlDatabase.write` rollt dann zurück.
+- animal-sniffer hängt nur `main` an `check`; die Test-Fixtures stehen per `dependsOn` in `core/build.gradle.kts`.
+  Seine Deprecation-Warnungen (Gradle 10/11) sind bekannt.
 - Server-Sent Events: neue Streams in `Compression` ausnehmen (`excludeContentType`), sonst puffert gzip den Stream.
 - `apiTest`-Anfragen mit Geräte-Token brauchen weiter `X-Requested-With: mcas`; der Merge-Header ist `X-Mcas-Merge: fields`.
 - i18n-Schlüssel wiederholen sich in verschiedenen Bereichen (`profile.severe`, `card.severe`) – bei Skript-Änderungen
@@ -295,7 +323,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   freigegeben)
 - [x] Phase 3c – Client-Modus v1: 3c-0 Server-Vorbereitung (#13), 3c-1 Verbinden und Erfassen
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
-- [ ] **Phase 3d – Standalone** (Plan freigegeben 03.12.2026): 3d-0 Profilregeln in `core`, 3d-1 Profil in der App,
-  3d-2 Kern für Standalone, 3d-3 Standalone mit Backups; danach 3e Sync – `docs/roadmap.md`
+- [ ] **Phase 3d – Standalone** (Plan freigegeben 03.12.2026): 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der
+  App (kaleb233/mcas-app-android#4), 3d-2 Kern für Standalone (ADR 0021, umgesetzt), 3d-3 Standalone mit Backups;
+  danach 3e Sync – `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

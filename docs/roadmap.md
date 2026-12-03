@@ -71,7 +71,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3b | App: Gerüst, CI, Design-System (Freigabe per Screenshots) | ✓ [kaleb233/mcas-app-android#1](https://github.com/kaleb233/mcas-app-android/pull/1) |
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
-| **3d** | **Standalone** – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone, 3d-3 Standalone mit Backups | **in Arbeit** (Plan freigegeben 03.12.2026) |
+| **3d** | **Standalone** – 3d-0 Profilregeln in `core` ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), 3d-1 Profil in der App ✓ [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), 3d-2 Kern für Standalone (umgesetzt, [ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | **in Arbeit** (Plan freigegeben 03.12.2026) |
 | 3e ff. | Sync, weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -297,6 +297,33 @@ Datum); der Server prüft damit, die App spiegelt sie. Keine API-Änderung.
   `user_version` und Kennung `application_id`. Server-eigene Tabellen entstehen auch auf dem Handy und bleiben leer.
 - `core` wird gegen die Signaturen von Android API 29 geprüft.
 
+**Umgesetzt (3d-2, [ADR 0021](adr/0021-standalone-core.md)):**
+- Golden-Test über HTTP zuerst; er blieb nach jedem Schritt unverändert.
+- `Sql`, `Cursor`, `SqlDatabase`, `ChangeRecorder` in `core/store`; der Server liest und schreibt nur noch darüber
+  (`JdbcSql`, `Database`).
+- In `core`: Registry, `Values`, `RowStore`, `Seeds`, `Validation`, `DtoMapping`, `WriteContext`, `EntryService`,
+  `DayService`, `ProfileService`, `VitalService`, `Reactions` samt Nacht-Normalisierung, `RestingVitals`,
+  `StandTestEvaluator`, `Safety`, `ApiException` mit Zahl-Status.
+- `Operations`: das Endpunkt-Verzeichnis für Einträge, Kataloge, Tage, Reaktionen, Zeitleiste, Vitals, Profil, Verlauf
+  und die Liste der Therapiephasen; der Server registriert daraus seine Routen.
+- Migrationen in `core` (Flyway liest sie aus dem `core.jar`), Ausführer `Migrations` fürs Handy; Paritätstest mit
+  Flyway, Upgrade von jeder Version, Ablehnung neuerer und fremder Dateien.
+- animal-sniffer prüft `core` und seine Test-Fixtures gegen Android 10 (`:core:check`, CI).
+- Vertrag als Test-Fixtures (`CoreContract`): Fälle zu Werten, Parametern, `json_each`, Rollback und Fremdschlüsseln,
+  dazu das Client-Szenario auf `Operations` mit jedem Endpunkt; für die Schritte des Golden-Tests byte-gleich mit den
+  Antworten über HTTP. API unverändert (Revision 2, OpenAPI und TS-Typen gleich).
+
+**Abweichungen vom Plan (3d-2):**
+- Standard-Zeiträume (`/api/days` 30 Tage, `/api/episodes` 365 Tage) rechnet `Operations` mit der Uhr der Dienste
+  statt mit `LocalDate.now(zone)`. Im Betrieb ist das dieselbe Systemuhr; nur Tests mit fester Uhr merken es.
+- Der Ausführer prüft die Fremdschlüssel vor dem Commit jedes Skripts statt einmal am Ende: Ein Verstoß lässt die
+  Datei auf ihrer bisherigen Version, statt sie als aktuell zu markieren.
+- Statt einer „Meldung, welche Tabellen ein Commit geändert hat“ an `SqlDatabase` meldet `RowStore` jede Zeile an einen
+  `ChangeRecorder`; die Datenbank gibt sie nach dem Commit weiter (Server: `ChangeBus`, unverändert).
+- Die Schreibquelle `local` (`WriteContext.LOCAL`) kommt schon jetzt nach `core`, damit 3d-3 kein weiteres Backend
+  braucht.
+- Die Test-Fixtures werden ebenfalls gegen Android 10 geprüft, damit 3d-3 sie auch auf einem Gerät laufen lassen kann.
+
 **3d-3 – Standalone mit Backups** (`mcas-app-android`):
 - Neues JVM-Modul `:local` (`LocalApi`, Datenbank-Datei, Backup-Prüfung); der Modus ist „Datenbank-Datei vorhanden“.
 - Einrichtung: neu beginnen oder Backup einspielen, dann Ordner für automatische Backups wählen. Verlassen: Backup
@@ -466,6 +493,8 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Auslöser-Hinweise im Bericht** stammen aus dem Analysezeitraum (bis 2 Jahre), nicht aus dem Berichtszeitraum, und
   können sich für einen vergangenen Bericht mit neuen Daten ändern.
 - **Fotos im Bericht** nur als JPEG/PNG (die Vorschaubilder); WebP und HEIC fehlen in der Auswahl.
+- **Android-Prüfung von `core`:** Das animal-sniffer-Plugin (2.0.1) nutzt Gradle-APIs, die Gradle 10 und 11
+  entfernen; vor dem Gradle-Wechsel aktualisieren oder durch eine eigene Prüfung ersetzen.
 
 ## Bewusst nicht geplant
 
