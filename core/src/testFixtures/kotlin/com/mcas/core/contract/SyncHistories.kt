@@ -561,8 +561,14 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 val loading = phone.isLoading()
                 val changedHere = past == null || !before.sameAs(past)
                 val changedThere = past == null || !server.sameAs(past)
-                // Deleted on both sides before: somebody brought the row back, and the phone simply gets it.
-                if (before.deleted && past?.deleted == true && !server.deleted) return if (after.sameAs(server)) Unit else fail("is not what the server sent")
+                // Deleted on both sides before: somebody brought the row back, and the phone simply gets it – unless it does
+                // not know yet that its own deletion had arrived.
+                if (before.deleted && past?.deleted == true && !server.deleted) {
+                    if (after.sameAs(server)) return
+                    if (issue?.question != SyncQuestion.DELETED_ON_PHONE) fail("is not what the server sent")
+                    unneeded++
+                    return
+                }
                 when {
                     before.deleted && server.deleted -> if (!after.deleted && !archived) fail("came back")
                     server.deleted -> when {
