@@ -58,6 +58,7 @@ object SyncContract {
         case("deleted on the phone and changed on the server is asked") { deletedOnPhone() },
         case("a deletion that meets no change is no question") { plainDeletions() },
         case("deleting a row with an open question asks about the deletion") { deletedWhileOpen() },
+        case("the entries of a reaction keep their link while its deletion is a question") { reactionLinks() },
         case("an entry the server still uses is archived or kept") { inUse() },
         case("an entry deleted on the phone that the server starts to use is asked") { inUseByNews() },
         case("an entry deleted on the server but used on the phone comes back archived") { comesBackArchived() },
@@ -69,6 +70,7 @@ object SyncContract {
         case("a change after a lost answer is never undone silently") { afterLostAnswer() },
         case("a change taken back while it is still under way") { takenBack() },
         case("an earlier change arrives while a later one is sent") { overtaken() },
+        case("an answer is about the phone's change, whatever happened since") { answerInTime() },
         case("a form open while the server's change arrives") { openForm() },
         case("a form open while the server deletes the row") { openFormDeleted() },
         case("the first contact of two filled databases") { firstContact() },
@@ -474,6 +476,29 @@ object SyncContract {
         assertInStep()
     }
 
+    private fun SyncWorld.reactionLinks() {
+        val symptom = server.create(Tables.symptomDefs)
+        val reactions = List(2) { server.create(Tables.episodes) }
+        phone.sync()
+        val added = reactions.map { reaction ->
+            phone.delete(Tables.episodes, reaction)
+            server.edit(Tables.episodes, reaction, "comment" to "Web")
+            server.create(Tables.symptomEntries, "symptomDefId" to symptom, "episodeId" to reaction)
+        }
+        phone.sync()
+        for ((reaction, entry) in reactions.zip(added)) assertEquals(reaction, phone.value(Tables.symptomEntries, entry, "episodeId"))
+        // Until the person decides, the entry can be edited like any other.
+        phone.edit(Tables.symptomEntries, added[0], "comment" to "Handy")
+        phone.sync()
+        assertEquals("Handy", server.value(Tables.symptomEntries, added[0], "comment"))
+        phone.sync.answer("episodes", reactions[0], SyncAnswer.Keep)
+        phone.sync.answer("episodes", reactions[1], SyncAnswer.Delete)
+        phone.sync()
+        assertEquals(reactions[0], server.value(Tables.symptomEntries, added[0], "episodeId"))
+        assertNull(server.value(Tables.symptomEntries, added[1], "episodeId"))
+        assertInStep()
+    }
+
     // ---- Catalogues ----------------------------------------------------------------------
 
     private fun SyncWorld.inUse() {
@@ -801,6 +826,33 @@ object SyncContract {
         // The phone recognises its own earlier versions, so there is nothing to ask.
         assertEquals(listOf(200L, "Tee"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, new, it) })
         assertEquals(listOf("LEFTOVER", "Mittag"), listOf("preparation", "comment").map { server.value(Tables.mealEntries, known, it) })
+        assertInStep()
+    }
+
+    private fun SyncWorld.answerInTime() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        var glass = ""
+        phone.sync(object : Net() {
+            override fun sending(input: SyncPushInput) {
+                if (glass.isNotEmpty()) return
+                // Between storing the phone's change and answering, the web app links the row to an entry the phone
+                // does not have yet.
+                server.gap.afterWrite = {
+                    glass = server.create(Tables.containers)
+                    server.edit(Tables.drinkEntries, drink, "containerId" to glass, "comment" to "Web")
+                }
+            }
+
+            override fun answering(answer: SyncPushResultDto) {
+                if (phone.value(Tables.drinkEntries, drink, "isNight") == true) return
+                val sent = SyncWorld.table(Tables.drinkEntries).content(answer.results.single().row!!).fields
+                assertEquals(listOf(300L, null), listOf(sent["volumeMl"], sent["containerId"]))
+                phone.edit(Tables.drinkEntries, drink, "isNight" to true)
+            }
+        })
+        assertEquals(listOf(300L, glass, "Web", true), listOf("volumeMl", "containerId", "comment", "isNight").map { server.value(Tables.drinkEntries, drink, it) })
         assertInStep()
     }
 

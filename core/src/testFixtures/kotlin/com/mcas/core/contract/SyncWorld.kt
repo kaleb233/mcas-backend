@@ -79,7 +79,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
 
     private var ids = 0
 
-    val server = Server(databases[0])
+    val server = Server(Gap(databases[0]))
     val phones = List(phones) { Phone(it + 1, databases[it + 1], skew(it + 1)) }
     val phone: Phone get() = phones[0]
 
@@ -191,8 +191,20 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
     /** A row as someone sees it in an open form. */
     class Form(val spec: TableSpec, val id: String, val fields: Row, val rev: Long)
 
+    /** A database that lets a test act right after a write, where on the server another request may come in. */
+    class Gap(private val db: SqlDatabase) : SqlDatabase by db {
+        var afterWrite: (() -> Unit)? = null
+
+        override fun <T> write(block: (Sql) -> T): T = db.write(block).also {
+            afterWrite?.let { act ->
+                afterWrite = null
+                act()
+            }
+        }
+    }
+
     /** The server; edits made here are the web app's. */
-    inner class Server(db: SqlDatabase) : Side(db, 0) {
+    inner class Server(val gap: Gap) : Side(gap, 0) {
         private var epoch = 1
         val sync = SyncService(db, store, entries, operations) { "epoch-$epoch" }
 
