@@ -54,7 +54,7 @@ class SyncService(
     /**
      * Up to [limit] rows of [tables] written after [since], in the order of their revs, and the rows they point to as
      * far as those were written after [since] too: a phone can store every page on its own. [mark] is the one of the
-     * phone's last answer, null before the first.
+     * phone's last answer, null before the first. The caller is the source of the current [WriteContext].
      */
     fun changes(since: Long, mark: String?, tables: Collection<String>, limit: Int = PAGE): SyncPageDto {
         val wanted = tables.distinct().associateWith { SyncTables.byName(it) ?: badRequest(ErrorCodes.VALIDATION, "unknown table $it") }
@@ -79,7 +79,7 @@ class SyncService(
             val remaining = if (!more) 0 else wanted.values.sumOf { table ->
                 sql.queryOne("SELECT COUNT(*) FROM ${table.name} WHERE rev > ? AND rev <= ?", cursor, newest) { it.getInt(1) } ?: 0
             }
-            SyncPageDto(mark(sql, newest), cursor, more, remaining, rows.values.sortedBy { it.rev })
+            SyncPageDto(mark(sql, newest), cursor, more, remaining, WriteContext.current.source, rows.values.sortedBy { it.rev })
         }
     }
 

@@ -76,7 +76,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
     /** Takes a page over; true if it had anything new. */
     fun take(page: SyncPageDto): Boolean = db.write { sql ->
         val again = memory.state(sql, LOADED) != SyncTables.signature
-        val news = page.rows.count { take(sql, it, again = again) } > 0
+        val news = page.rows.count { take(sql, it, again = again, mine = it.updatedBy == page.source) } > 0
         memory.setState(sql, MARK, page.mark)
         memory.setState(sql, CURSOR, page.cursor.toString())
         memory.setState(sql, PARTIAL, YES.takeIf { page.more })
@@ -91,8 +91,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
 
     /**
      * Takes one row over: with [again] also a known one, with [own] as what the server made of the phone's last change.
+     * [mine] says that this phone wrote it last.
      */
-    private fun take(sql: Sql, dto: SyncRowDto, again: Boolean = false, own: Boolean = false): Boolean {
+    private fun take(sql: Sql, dto: SyncRowDto, again: Boolean = false, own: Boolean = false, mine: Boolean = own): Boolean {
         val table = SyncTables.byName(dto.table) ?: return false
         val known = memory.known(sql, table, dto.id)
         if (known?.base != null && (dto.rev < known.serverRev || dto.rev == known.serverRev && !again)) return false
@@ -106,7 +107,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         val pasts = when {
             !changedHere -> emptyList()
             answered != null -> listOf(table.blank + answered.fields)
-            else -> pasts(table, dto.id, known, server)
+            else -> pasts(table, dto.id, known, server, mine)
         }
         // Deleted on the server: nothing to ask if the phone has nothing that the server did not have before.
         val nothingNew = phone != null && server.deleted &&
@@ -124,7 +125,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         // it is not: someone brought the row back.
         val sent = known?.sent.orEmpty()
         val stillDeleted = answered != null || sent.none { it.deleted } &&
-            (sent.any { it.sameAs(server) } || known?.base?.deleted != true && pasts.any { it != null && SyncContent(it, false).sameFields(server) })
+            (mine && sent.any { it.sameAs(server) } || known?.base?.deleted != true && pasts.any { it != null && SyncContent(it, false).sameFields(server) })
         val question = when {
             server.deleted -> SyncQuestion.DELETED_ON_SERVER
             !phone.deleted -> null
@@ -144,10 +145,10 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
      * The states from which the phone's and the server's version of a row may have started. Fields that a state lacks,
      * because an older version of the app stored it, count as never filled in.
      */
-    private fun pasts(table: SyncTable, id: String, known: Known?, server: SyncContent): List<Row?> {
+    private fun pasts(table: SyncTable, id: String, known: Known?, server: SyncContent, mine: Boolean): List<Row?> {
         val sent = known?.sent.orEmpty()
-        // The phone's own change arrived, only the answer got lost.
-        if (sent.any { it.sameAs(server) }) return listOf(table.blank + server.fields)
+        // The phone's own change arrived, only the answer got lost. (Somebody else may choose the same value, too.)
+        if (mine && sent.any { it.sameAs(server) }) return listOf(table.blank + server.fields)
         val base = known?.base?.let { table.blank + table.content(it).fields }
         // One of the versions sent may have arrived, and someone changed the row after that – or none did.
         val arrived = sent.map { table.blank + it.fields }

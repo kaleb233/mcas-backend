@@ -70,6 +70,7 @@ object SyncContract {
         case("a change after a lost answer is never undone silently") { afterLostAnswer() },
         case("a change taken back while it is still under way") { takenBack() },
         case("an earlier change arrives while a later one is sent") { overtaken() },
+        case("the web makes the very change that the phone took back") { sameChange() },
         case("an answer is about the phone's change, whatever happened since") { answerInTime() },
         case("a form open while the server's change arrives") { openForm() },
         case("a form open while the server deletes the row") { openFormDeleted() },
@@ -97,6 +98,7 @@ object SyncContract {
         SyncHistory("two phones that make entries of the same name", phones = 2, sameNames = true, ownData = true),
         SyncHistory("a server restored from a backup", phones = 2, restore = true),
         SyncHistory("a phone and a server that both have data", ownData = true, loss = 0.1),
+        SyncHistory("a bad connection and always the same rows", phones = 2, loss = 0.5, fewRows = true),
     )
 
     /** Plays [runs] random histories, the first with [seed]; the same seed gives the same history. */
@@ -826,6 +828,22 @@ object SyncContract {
         // The phone recognises its own earlier versions, so there is nothing to ask.
         assertEquals(listOf(200L, "Tee"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, new, it) })
         assertEquals(listOf("LEFTOVER", "Mittag"), listOf("preparation", "comment").map { server.value(Tables.mealEntries, known, it) })
+        assertInStep()
+    }
+
+    private fun SyncWorld.sameChange() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        assertFalse(phone.sync(Breaking(answer = false)))
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 200)
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        // It looks like the phone's own change, but somebody else made it.
+        phone.sync()
+        assertEquals(setOf("volumeMl"), phone.question().fields)
+        phone.sync.answerAll(SERVER)
+        phone.sync()
+        assertEquals(300L, phone.value(Tables.drinkEntries, drink, "volumeMl"))
         assertInStep()
     }
 

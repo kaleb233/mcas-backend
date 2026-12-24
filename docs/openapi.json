@@ -11762,6 +11762,9 @@
             "type": "integer",
             "format": "int32"
           },
+          "source": {
+            "type": "string"
+          },
           "rows": {
             "type": "array",
             "items": {
@@ -11774,6 +11777,7 @@
           "cursor",
           "more",
           "remaining",
+          "source",
           "rows"
         ]
       },

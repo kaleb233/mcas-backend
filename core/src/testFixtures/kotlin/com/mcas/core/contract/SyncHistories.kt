@@ -36,6 +36,8 @@ class SyncHistory(
     val restore: Boolean = false,
     /** Phones and server have data of their own before they meet. */
     val ownData: Boolean = false,
+    /** Everyone keeps editing the same few rows. */
+    val fewRows: Boolean = false,
     val steps: Int = 60,
 ) {
     override fun toString(): String = name
@@ -74,6 +76,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         private set
     val joined: Int get() = ledger.joined
 
+    /** The kinds of rows people create here. */
+    private val kinds = if (history.fewRows) listOf(Tables.foodItems, Tables.dailyLogs, Tables.mealEntries, Tables.episodes, Tables.symptomEntries) else EDITED
+
     /** What happened, one line per row and event. */
     private val log = ArrayList<String>()
 
@@ -102,7 +107,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         val rows = rows(side)
         if (side is SyncWorld.Phone && chance(0.15)) return useForm(side, rows)
         if (side is SyncWorld.Server && chance(0.08)) return plan(side, rows)
-        if (rows.size < 5 || chance(0.25)) return create(side, rows)
+        if (rows.size < 5 || chance(if (history.fewRows) 0.06 else 0.25)) return create(side, rows)
         // Mostly what was touched last, so the sides meet.
         val (spec, id) = if (chance(0.7)) pick(rows.takeLast(6)) else pick(rows)
         finish(side, side.open(spec, id), rows)
@@ -133,7 +138,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
     }
 
     private fun create(side: SyncWorld.Side, rows: List<Pair<TableSpec, String>>) {
-        val spec = pick(EDITED)
+        val spec = pick(kinds)
         val table = SyncWorld.table(spec)
         val fields = HashMap<String, Any?>()
         val id = when (spec) {
@@ -547,7 +552,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 for ((group, fields) in table.groups) {
                     if (!same(fields, before, after) && !unlinked(fields) && !(group == "isActive" && used)) fail("$group changed without a reason")
                 }
-                if (open[key] != null && issue == null && !after.deleted && !(used && after.fields["isActive"] == false)) fail("lost its question")
+                val question = open[key]
+                // The reaction it was about is gone, or the entry is archived because it is used here.
+                val answered = question?.question == null && question?.fields.orEmpty().all { unlinked(table.groups.getValue(it)) } || used && after.fields["isActive"] == false
+                if (question != null && issue == null && !after.deleted && !answered) fail("lost its question")
             }
 
             fun taken() {
@@ -564,7 +572,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 // Deleted on both sides before: somebody brought the row back, and the phone simply gets it – unless it does
                 // not know yet that its own deletion had arrived.
                 if (before.deleted && past?.deleted == true && !server.deleted) {
-                    if (after.sameAs(server)) return
+                    if (!after.deleted && table.groups.values.all { same(it, after, server) || unlinked(it) }) return
                     if (issue?.question != SyncQuestion.DELETED_ON_PHONE) fail("is not what the server sent")
                     unneeded++
                     return

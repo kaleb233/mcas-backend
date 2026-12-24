@@ -212,14 +212,16 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
 
         override fun toString() = "the server"
 
-        fun changes(position: PhoneSync.Position, limit: Int): SyncPageDto =
-            wire(SyncPageDto.serializer(), sync.changes(position.since, position.mark, SyncTables.all.map { it.name }, limit))
+        fun changes(phone: Int, position: PhoneSync.Position, limit: Int): SyncPageDto =
+            wire(SyncPageDto.serializer(), from(phone) { sync.changes(position.since, position.mark, SyncTables.all.map { it.name }, limit) })
 
         fun push(phone: Int, input: SyncPushInput): SyncPushResultDto {
             val received = wire(SyncPushInput.serializer(), input)
             now += 1000
-            return wire(SyncPushResultDto.serializer(), WriteContext.within(WriteContext("device:phone-$phone")) { sync.push(received) })
+            return wire(SyncPushResultDto.serializer(), from(phone) { sync.push(received) })
         }
+
+        private fun <T> from(phone: Int, block: () -> T): T = WriteContext.within(WriteContext("device:phone-$phone"), block)
 
         /** Restores a backup, as the server does it: its data gets a new epoch. */
         fun restore(backup: Dump) {
@@ -252,7 +254,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             sync.run(
                 changes = { position ->
                     net.loading()
-                    server.changes(position, net.pageSize).also(net::loaded)
+                    server.changes(number, position, net.pageSize).also(net::loaded)
                 },
                 push = { input ->
                     net.sending(input)

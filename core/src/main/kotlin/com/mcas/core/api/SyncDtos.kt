@@ -39,6 +39,8 @@ data class SyncPageDto(
     val more: Boolean,
     /** How many rows follow after this page. */
     val remaining: Int,
+    /** The calling device as `updatedBy` names it, so it recognises its own changes. */
+    val source: String,
     val rows: List<SyncRowDto>,
 )
 
