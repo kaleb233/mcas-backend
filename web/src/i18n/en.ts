@@ -431,7 +431,7 @@ export const en: Dictionary = {
     restored: 'Restored. Safety backup: {{name}}',
     upload: 'Upload a backup file and restore it',
     empty: 'No backups yet.',
-    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore' },
+    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore', 'pre-sync': 'before sync' },
     size: 'Size',
   },
   account: {
@@ -471,10 +471,11 @@ export const en: Dictionary = {
     app: 'App',
     pairedAt: 'Paired',
     lastSeen: 'Last active',
+    lastSync: 'Last synced',
     revoke: 'Disconnect',
     revokeConfirm: 'Really disconnect?',
     revoked: 'Device disconnected.',
-    rights: 'Paired devices can log and view entries, but cannot import, restore backups, change the password or manage devices.',
+    rights: 'Paired devices can log and view entries, but cannot import, restore backups, change the password or manage devices. A phone that syncs keeps the data as well: disconnecting ends the sync but does not delete them there.',
   },
   errors: {
     generic: 'Something went wrong.',
@@ -505,6 +506,7 @@ export const en: Dictionary = {
     device_only: 'Only for paired devices.',
     id_conflict: 'Another entry already has this id.',
     deleted: 'The entry has been deleted in the meantime.',
+    epoch_changed: 'The server has different data by now (a backup was restored).',
   },
   analysis: {
     title: 'Analysis',

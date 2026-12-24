@@ -47,7 +47,7 @@ function DeviceTable({ devices }: { devices: DeviceDto[] }) {
   const { t } = useTranslation();
   const locale = currentLocale();
   return (
-    <Table.ScrollContainer minWidth={560}>
+    <Table.ScrollContainer minWidth={700}>
       <Table>
         <Table.Thead>
           <Table.Tr>
@@ -55,6 +55,7 @@ function DeviceTable({ devices }: { devices: DeviceDto[] }) {
             <Table.Th>{t('devices.app')}</Table.Th>
             <Table.Th>{t('devices.pairedAt')}</Table.Th>
             <Table.Th>{t('devices.lastSeen')}</Table.Th>
+            <Table.Th>{t('devices.lastSync')}</Table.Th>
             <Table.Th />
           </Table.Tr>
         </Table.Thead>
@@ -77,6 +78,9 @@ function DeviceTable({ devices }: { devices: DeviceDto[] }) {
               </Table.Td>
               <Table.Td>
                 <Text size="sm">{device.lastSeenAt ? formatDateTime(device.lastSeenAt, locale) : '–'}</Text>
+              </Table.Td>
+              <Table.Td>
+                <Text size="sm">{device.lastSyncAt ? formatDateTime(device.lastSyncAt, locale) : '–'}</Text>
               </Table.Td>
               <Table.Td>
                 <RevokeButton device={device} />

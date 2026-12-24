@@ -8,6 +8,7 @@ import com.mcas.core.api.TableImportStatsDto
 import com.mcas.server.backup.BackupService
 import com.mcas.server.db.Database
 import com.mcas.server.db.Ids
+import com.mcas.core.store.References
 import com.mcas.core.store.Row
 import com.mcas.core.store.RowStore
 import com.mcas.server.db.SettingsStore
@@ -353,30 +354,9 @@ class ImportService(
 
     /** A child that stays alive keeps its catalog parent: tombstoned parents come back archived. */
     private fun resurrectReferencedParents(conn: Sql, warnings: MutableList<String>) {
-        val refs = listOf(
-            Triple(Tables.containers, "SELECT DISTINCT containerId FROM drink_entries WHERE deleted = 0 AND containerId IS NOT NULL", true),
-            Triple(Tables.tags, "SELECT DISTINCT tagId FROM day_tags WHERE deleted = 0", true),
-            Triple(Tables.medicationDefs, "SELECT DISTINCT medicationDefId FROM medication_entries WHERE deleted = 0", true),
-            Triple(
-                Tables.foodItems,
-                "SELECT DISTINCT x.foodItemId FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0",
-                true,
-            ),
-            Triple(Tables.medicationDefs, "SELECT DISTINCT medicationDefId FROM medication_schedules WHERE deleted = 0", true),
-            Triple(Tables.foodItems, "SELECT DISTINCT foodItemId FROM food_challenges WHERE deleted = 0", true),
-            Triple(Tables.foodItems, "SELECT DISTINCT j.value FROM episodes e, json_each(e.suspectedFoodIds) j WHERE e.deleted = 0", true),
-            Triple(Tables.tags, "SELECT DISTINCT j.value FROM episodes e, json_each(e.suspectedTagIds) j WHERE e.deleted = 0", true),
-        )
-        for ((parent, sql, _) in refs) {
-            for (parentId in conn.query(sql) { it.string(1) }) {
-                val stored = store.get(conn, parent, parentId) ?: continue
-                if (!stored.deleted) continue
-                val data = LinkedHashMap(stored.data)
-                if (parent.colByName.containsKey("isActive")) data["isActive"] = false
-                data["updatedAt"] = store.now()
-                store.put(conn, parent, data, SOURCE, deleted = false)
-                if (warnings.size < MAX_WARNINGS) warnings += "${parent.name}/$parentId restored as archived (still referenced)"
-            }
+        for ((parent, id) in References.deletedButUsed(conn)) {
+            References.restoreArchived(conn, store, parent, id, SOURCE)
+            if (warnings.size < MAX_WARNINGS) warnings += "${parent.name}/$id restored as archived (still referenced)"
         }
     }
 

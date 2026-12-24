@@ -30,6 +30,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Verbindung der App | HTTP und HTTPS frei wählbar, Schalter „Zertifikat nicht prüfen“ für selbst signierte Zertifikate | 29.11.2026 | [ADR 0017](adr/0017-device-pairing.md) |
 | Build & Release der App | Vorschau-APK je PR (eigener Schlüssel), signiertes Release bei Merge; Schlüssel nur als CI-Secrets | 29.11.2026 | Phase 3b |
 | Gestaltung der App | Design-System aus der Web-App, Freigabe per Screenshots vor allen Funktionen | 29.11.2026 | [ADR 0019](adr/0019-mobile-design.md) |
+| Abgleich | Bei Widersprüchen fragt die App immer; abgeglichen wird nur bei geöffneter App; aufs Handy kommt nur, was die App zeigt (kein Labor, keine Austeste, Stehtests, Fotos und Dokumente) | 24.12.2026 | [ADR 0022](adr/0022-sync.md) |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -72,7 +73,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
-| **3e** | **Sync** – Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel mit Datenübernahme (App) | **nächster Schritt** (Plan folgt) |
+| **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 fertig, **nächster Schritt: 3e-2** |
 | 3f ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -184,7 +185,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
-| 3e | beide | Sync: Änderungs-Feed und Sammel-Push (Server), Warteschlange, Moduswechsel (App) |
+| 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server, 3e-3 Standalone-Daten mitnehmen |
 | 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
@@ -260,13 +261,67 @@ App-Repo.
   EOF
   ```
 
-### Nächster Schritt: Phase 3e – Sync
+### Phase 3e – Abgleich zwischen Handy und Server
 
-Noch nicht geplant; wie bei 3d kommt zuerst ein Plan zur Freigabe. Skizze: Änderungs-Feed und Sammel-Push im Server,
-Warteschlange und Moduswechsel mit Datenübernahme in der App („Standalone + Sync“,
-[ADR 0016](adr/0016-mobile-client.md)). Offen aus 3d: Ein Handy im Standalone-Modus lässt sich noch nicht mit einem
-Server verbinden (ein Link `mcas://pair` zeigt dort nur einen Hinweis); bis dahin heißt Wechseln: erst Backup, dann
-neu beginnen.
+Der dritte Modus aus [ADR 0016](adr/0016-mobile-client.md): Das Handy hat eine eigene Datenbank, funktioniert offline und
+gleicht mit dem Server ab. Beim Wechsel zwischen den Modi bleiben die Daten erhalten. Regeln und Gründe stehen in
+[ADR 0022](adr/0022-sync.md); die Entscheidungen des Nutzers vom 24.12.2026 oben in der Tabelle.
+
+**Drei PRs**, jeder nach dem Merge des vorigen: 3e-1 (dieses Repo), dann aktualisiert der Nutzer den Server; 3e-2 und 3e-3
+in der App, je mit Kontaktbögen zur Freigabe.
+
+**Umgesetzt (3e-1 – Server und `core`):**
+- `GET /api/sync/changes` und `POST /api/sync/push` (nur Geräte, API-Revision 3); beide Hälften des Abgleichs in
+  `core/sync`, Migration `V8__sync.sql`.
+- Backup `pre-sync` vor dem ersten Senden eines Geräts, „Zuletzt abgeglichen“ in der Geräteliste.
+- `SyncContract` als Test-Fixture: jeder Fall einzeln und Zufallsverläufe auf echten Datenbanken; `SyncTest` über HTTP.
+
+**Abweichungen vom Plan (3e-1):**
+- Statt der reinen Epoche kennzeichnet `mark` den Datenstand (Epoche, höchste `rev`, deren Zeitpunkt). So fällt auch ein
+  Server auf, dessen Datenbank-Datei von außen zurückgesetzt wurde; die Epoche bliebe dabei gleich.
+- Weitere Felder gelten nur gemeinsam: Marke und Hilfsstoffe, Tag-Kategorie und Symptom, die Lage einer Messung,
+  „nachts“ beim Getränk.
+- Gleiche Namen: Medikamente verschiedener Marke bleiben zwei, ebenso Einträge, die auf dem Handy schon nebeneinander
+  standen. Schreibweise und Reihenfolge kommen ohne Frage vom Server.
+- Das Handy merkt sich alle unbeantworteten Sendungen einer Zeile, nicht nur die letzte: Eine ältere kann verspätet
+  ankommen, auch nachdem die Person die Änderung zurückgenommen hat. Verweise prüft es erst, wenn alles geladen ist. Das
+  fand erst der Zufallstest am echten Code, nicht das Modell aus der Planung.
+- Der Check-in (`PATCH /api/daily-logs/{date}`) nimmt ein optionales `baseRev`, damit auch dort ein offenes Formular nichts
+  ungesehen überschreibt.
+- Scheitert das Backup vor dem ersten Senden, nimmt der Server nichts an.
+- Nebenbei: Die Laufzeit des Session-Cookies rechnet der Server jetzt mit seiner eigenen Uhr; mit der Systemuhr wären
+  die Tests mit fester Uhr Ende Dezember gescheitert.
+
+**3e-2 – App: Abgleich mit Daten vom Server** (nächster Schritt):
+- *Modus:* Datenbank und Kopplung zusammen heißen Abgleich. Ein Vermerk in der Datenbank (`PhoneSync.isActive`) sorgt
+  dafür, dass eine verlorene Kopplung als „neu koppeln“ erscheint und nicht still zu Standalone wird.
+- *`SyncEngine` in `:local`:* ein Durchgang zur Zeit, Status als Flow (lädt n von m, wartet, offline, Fragen, zuletzt).
+  Auslöser: App-Start, etwa 1 s nach dem Speichern, Live-Ereignis, Netz wieder da, Verlassen der App, „Jetzt abgleichen“.
+  `LocalApi` schreibt mit `WriteContext(clash = PhoneSync)`; alle Ansichten lesen weiter über `LocalApi`.
+- *Erstes Laden* in eine neue Datei, umbenannt erst, wenn alles da ist; bricht es ab, bleibt der bisherige Modus. Der
+  Abgleich verlangt Server-Revision 3, sonst „Server aktualisieren“; der Client-Modus braucht weiter nur 2.
+- *Ansichten:* dritte Karte in der Einrichtung, dann koppeln und Laden mit Fortschritt; „Mehr“ → „Abgleich“ (Stand,
+  Wartendes, „Jetzt abgleichen“, Fragen, beenden; im Client-Modus „Daten auch auf dem Handy speichern“); „Abgleich
+  klären“ mit beiden Werten samt Zeit und Quelle und „Alle vom Handy“/„Alle vom Server“; in „Heute“ ein Hinweis nur, wenn
+  etwas zu tun ist: offene Fragen, Änderungen warten länger als 3 Tage, Kopplung ungültig.
+- *Server wiederhergestellt* (`epoch_changed`): anhalten, dann „Stand des Servers übernehmen“ (neu laden, der bisherige
+  Stand bleibt als „vorheriger Stand“) oder „Zusammenführen“ (`startOver`).
+- *Beenden:* „Nur noch online“ löscht die Daten auf dem Handy (zweistufig, mit der Zahl wartender Änderungen und Fragen);
+  „Ohne Server weiter“ trennt die Kopplung und behält die Daten, späteres Verbinden mit demselben Server macht dort weiter.
+- *Backups* von Hand und täglich wie bisher, ohne die 72-h-Warnung; „Einspielen“ gibt es im Abgleich nicht.
+- *Nebenbei:* Die Auswahlkarten der Einrichtung sagen dem Screenreader, welcher Modus gewählt ist (`ChoiceCard`).
+  `gradle.properties` der App nennt für Wiederholungen bei 429 die falschen Eigenschaften (`…network.retry.*` wirkt beim
+  Herunterladen nicht): `org.gradle.internal.repository.max.tentatives` und `.initial.backoff` wie hier.
+- *Tests:* `SyncContract` auf dem gebündelten SQLite, `:local:integrationTest` gegen den echten Server (zwei Handys und
+  Web, Abbruch beim Senden, Wiederherstellung), Moduswechsel samt Abbruch, Screenshot-Matrix, Emulator mit Android 10.
+
+**3e-3 – App: Standalone-Daten mitnehmen:**
+- „Mehr“ → „Mit Server abgleichen“ oder der Link `mcas://pair`, der im Standalone-Modus bisher nur einen Hinweis zeigt.
+- Vor dem Start zeigt eine Seite, was passiert: Einträge auf dem Handy und auf dem Server, beide werden vereint, gleich
+  benannte Katalog-Einträge zusammengelegt. Erst das Tippen startet. Der Stand davor bleibt als „vorheriger Stand“.
+- Bricht der Vorgang ab, macht der nächste Durchgang weiter, ohne Doppel.
+- *Tests:* ein Standalone-Bestand gegen einen gefüllten Server, Abbruch nach jeder Seite, Wiederverbinden mit demselben
+  und mit einem anderen Server, Screenshots.
 
 ### Erledigt: Phase 3d – Standalone ([#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5))
 
@@ -489,8 +544,12 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Bundle-Größe:** ECharts-Chunk ~640 kB, Haupt-Chunk ~1,2 MB – Code-Splitting bei Gelegenheit.
 - **Analyse-Cache:** pro Parameter und Datenstand, 10 Minuten; die erste Rechnung nach einer Änderung dauert bei langen
   Zeiträumen spürbar.
-- **Merge-Modus:** Haben beide Seiten dasselbe Feld geändert, gewinnt die neuere Änderung, die andere geht verloren
-  (der Client sieht das Feld in `X-Mcas-Conflicts`). Therapiephasen und Austeste mergen nie.
+- **Merge-Modus** (Client-Modus): Haben beide Seiten dasselbe Feld geändert, gewinnt die neuere Änderung, die andere geht
+  verloren (der Client sieht das Feld in `X-Mcas-Conflicts`). Therapiephasen und Austeste mergen nie.
+- **Abgleich:** Dieselbe Mahlzeit, in Web und Handy getrennt erfasst, bleibt doppelt; Einträge werden nie nach
+  Ähnlichkeit vereint. Behält man eine auf dem Server gelöschte Reaktion, fehlt danach die ausdrückliche Zuordnung ihrer
+  Symptome (über die Zeit gehören sie weiter dazu). Nach einer verlorenen Antwort oder einer Wiederherstellung kann das
+  Handy mehr fragen als nötig. Ein abgleichendes Handy behält seine Daten, auch wenn man es im Web trennt.
 - **Geräte:** Ein Token gilt bis zum Widerruf; „zuletzt aktiv“ ist auf 5 Minuten genau. Über HTTP oder mit
   „Zertifikat nicht prüfen“ in der App ist die Verbindung nicht gegen Abfangen geschützt (Entscheidung des Nutzers).
 - **Live-Aktualisierung** braucht einen Reverse Proxy, der Server-Sent Events nicht puffert (siehe
@@ -534,8 +593,8 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
   unterschiedlich, manche Cloud-Apps bieten keine Ordner an – das Backup von Hand geht immer.
 - **Standalone ohne Server-Funktionen:** keine Therapiephasen (der Notfallausweis zeigt dort keine Dauermedikation,
   sie gehört vorerst unter „Weitere Hinweise“), keine Analyse, Austeste, Labor, Dateien, Stehtest und Berichte.
-- **Emulator-Test** nur mit Android 10 (x86_64); andere Android-Versionen und ARM-Geräte prüft die CI nur über die
-  APK (Bibliothek je ABI, 16-KB-Ausrichtung).
+- **Emulator-Tests** nur mit Android 10 (Datenbank) und Android 16 (Update von der vorigen Version), beide x86_64; andere
+  Versionen und ARM-Geräte prüft die CI nur über die APK (Bibliothek je ABI, 16-KB-Ausrichtung).
 
 ## Bewusst nicht geplant
 

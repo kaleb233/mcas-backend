@@ -9,6 +9,7 @@ Was wo getestet wird, mit welchen Daten, und welche Tests man bei welcher Änder
 UPDATE_GOLDEN=1 ./gradlew :server:test --tests '*GoldenTest*' --tests '*CoreContractTest*'   # beide Golden-Dateien nach gewollter Änderung
 UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'   # TS-Typen nach DTO-Änderung neu erzeugen
 UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'    # docs/openapi.json nach API-Änderung neu erzeugen
+SYNC_RUNS=2000 SYNC_SEED=50000 ./gradlew :server:test --tests '*SyncContractTest*' -i   # viele Zufallsverläufe des Abgleichs
 cd web && npm run typecheck && npm test                  # Web: Typecheck und Vitest
 ./gradlew :server:installDist && cd web && npm run build && npx playwright test   # Ende-zu-Ende
 ```
@@ -28,6 +29,7 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `MigrationsTest` | Zerleger des Schema-Ausführers: `;` in Kommentaren, Zeichenketten und Bezeichnern in Anführungszeichen trennt nicht, Trigger-Rümpfe bleiben eine Anweisung; jedes Skript der Liste ist da und zerfällt in Anweisungen |
 | `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20 – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
 | `ThreeWayMergeTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen) |
+| `SyncTablesTest` | die abgeglichenen Felder sind genau die der API-Eingaben; jedes Feld steht in genau einer Gruppe; Einträge kommen vor den Zeilen, die sie benutzen; gleiche Namen |
 | `SharedRulesTest` | Regeln, die Server und App gleich anwenden: Kopplungs-Link (Hin und zurück, Code-Normalisierung wie der Server, andere Versionen und Adressen ohne http(s) abgelehnt), Nacht-Regel (23:15 gleicher Tag, 00:30 und 11:59 nächster Tag, 12:00 gleicher Tag), „mit Ärztin/Arzt besprechen“ (Grad 3/4, Atemwege, Kreislauf, sonst nicht) |
 
 ## Server (JUnit 5 + Ktor `testApplication`)
@@ -56,6 +58,8 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; `/api/info` nennt `apiVersion` |
 | `ReactionRulesTest` | Lebensmittel und Tags, die nur als Verdacht einer Reaktion vorkommen, sind nicht löschbar (409 `in_use`), nach dem Entfernen des Verdachts schon; schon verwaiste Verdachts-IDs blockieren das Speichern nicht, neu hinzugefügte gelöschte schon (400); der Import holt ein gelöschtes, verdächtigtes Lebensmittel archiviert zurück; `critical` je Reaktion nach dem Cluster (Grad 1 + Flush nein, Grad 1 + Atemnot ja, Grad 3 ja); `/api/info` nennt `apiRevision` |
 
+| `SyncTest` | der Abgleich über HTTP mit einem echten `PhoneSync`: nur für gekoppelte Geräte, falsche Parameter; laden, senden, zusammenführen, fragen; verlorene Antwort ohne Duplikat; Backup vor dem ersten Senden je Gerät, ohne Backup wird nichts angenommen; `epoch_changed` nach einer Wiederherstellung und Zusammenführen; Live-Ereignis nach dem Senden |
+| `SyncContractTest` | der Vertrag des Abgleichs (siehe unten) auf vier Server-Datenbanken; 60 Zufallsverläufe je Art auf Datenbanken im Speicher (`SYNC_RUNS`, `SYNC_SEED`) |
 | `GoldenTest` | das Client-Szenario über HTTP (gekoppeltes Gerät mit Merge und Web-App ohne, feste Uhr und IDs): Anlegen und Wiederholen, Merge mit und ohne Konflikt, Check-in, Kataloge mit `in_use`, Verdacht, Löschen, Profil, Tage, Zeitleiste; die Golden-Datei `server/src/test/resources/golden/client-scenario.txt` hält jede Antwort mit Konflikt-Header, dann `change_log` und alle Zeilen fest |
 | `CoreContractTest` | der Vertrag von `core` (siehe unten) auf der Server-Datenbank: JDBC und Flyway-Schema, je Fall eine frische Datenbank; das Transkript des Client-Szenarios auf `Operations` |
 | `SchemaRunnerTest` | der Schema-Ausführer des Handys baut genau das Schema, das Flyway baut; jede ältere Version steigt mit ihren Zeilen auf die neueste; neue Datei bekommt Kennung und Version, Fremdschlüssel-Einstellung wie vorher; neuere Version, Server-Datenbank, fremde Kennung und unmarkierte Datei mit Tabellen abgelehnt; Fremdschlüssel-Verstoß rollt das Skript zurück und lässt die Version |
@@ -78,6 +82,23 @@ ohne Zeilen; geschrieben mit kotlin.test, damit JUnit 4 (App) und JUnit 5 (Serve
   Transkript liegt in `core/src/testFixtures/resources/contract/client-scenario.txt`; für die Schritte des Golden-Tests
   sind die Antworten byte-gleich mit denen über HTTP.
 - Server: `CoreContractTest` (JDBC). App: `:local` mit dem gebündelten SQLite (`CoreContract.all`, Phase 3d-3).
+
+`contract/SyncContract` ([ADR 0022](adr/0022-sync.md)) prüft beide Hälften des Abgleichs zusammen: ein Server und bis zu
+drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steuert; jede Nachricht reist als JSON.
+
+- `SyncContract.cases`: jeder Fall aus dem Plan einzeln – einseitige Änderungen, Listen, Fragen und Antworten,
+  Löschungen, `in_use`, archivierte Rückkehr, gleiche Namen, Reihenfolge, verlorene und verspätete Nachrichten, offene Formulare, erster
+  Kontakt, Wiederherstellung (auch einer Datei von außen), neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
+  Therapiephasen – und jedes Feld jeder Tabelle in beide Richtungen.
+- `SyncContract.histories`: Zufallsverläufe. Im Web und auf den Handys wird angelegt, geändert, gelöscht und geantwortet,
+  Formulare bleiben offen, Nachrichten gehen verloren oder kommen zu spät, der Server wird wiederhergestellt. Zwei Prüfer
+  laufen mit: Nach jeder Nachricht muss jede Zeile dem entsprechen, was aus dem letzten wirklich gemeinsamen Stand folgt –
+  den kennt der Test auch dann, wenn die Antwort verloren ging. Am Ende sind alle Seiten gleich, und kein Wert ist
+  verschwunden, den niemand ersetzt, gelöscht oder abgewählt hat. Geht keine Nachricht verloren, darf es auch keine
+  unnötige Frage geben.
+- Ein Fehler nennt Art und Startwert (`seed`) und erzählt, was mit der Zeile geschah; mit `SYNC_SEED=<seed> SYNC_RUNS=1`
+  läuft der Verlauf noch einmal.
+- Dass der Test kaputte Regeln bemerkt, wurde mit absichtlich falschem Code geprüft (16 Regeln einzeln abgeschaltet).
 
 ## Testdaten (`fixtures/`)
 

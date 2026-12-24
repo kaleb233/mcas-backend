@@ -41,9 +41,10 @@ class BackupService(
 ) {
     private val log = LoggerFactory.getLogger(BackupService::class.java)
     private val stampFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
-    private val namePattern = Regex("""^mcas-(\d{8}-\d{6})-(auto|manual|pre-import|pre-restore)\.db$""")
+    private val namePattern = Regex("""^mcas-(\d{8}-\d{6})-(auto|manual|pre-import|pre-restore|pre-sync)\.db$""")
 
-    val kinds = setOf("auto", "manual", "pre-import", "pre-restore")
+    /** `pre-sync`: before a phone with its own database sends its data for the first time (ADR 0022). */
+    val kinds = setOf("auto", "manual", "pre-import", "pre-restore", "pre-sync")
 
     @Synchronized
     fun create(kind: String): BackupDto {

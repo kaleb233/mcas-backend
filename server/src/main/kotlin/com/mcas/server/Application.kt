@@ -25,6 +25,7 @@ import com.mcas.core.store.RowStore
 import com.mcas.core.store.Seeds
 import com.mcas.server.db.SettingsStore
 import com.mcas.core.store.ValueException
+import com.mcas.core.sync.SyncService
 import com.mcas.server.files.FileStore
 import com.mcas.server.files.Thumbnails
 import com.mcas.server.importexport.ExportService
@@ -65,7 +66,7 @@ import com.mcas.core.api.McasJson
 val AppJson: Json = McasJson
 
 /** Wires all services; one instance per running server (tests create their own). */
-class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMillis) {
+class Services(val config: AppConfig, val clock: () -> Long = System::currentTimeMillis) {
     init {
         // Thumbnails use AWT image classes; the server never has a display.
         System.setProperty("java.awt.headless", "true")
@@ -99,6 +100,7 @@ class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMil
     val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile)
     /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
     val operations = Operations(entries, days, profile, vitals, clock, config.zone)
+    val sync = SyncService(db, store, entries, operations) { conn -> SettingsStore.get(conn, SettingsStore.SERVER_EPOCH).orEmpty() }
 
     fun start(): Services {
         db.start()

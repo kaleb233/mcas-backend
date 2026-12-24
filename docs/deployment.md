@@ -79,7 +79,7 @@ Running with `user: "1000:1000"` in the compose file also works; then `./data` m
 ## Data, backups, restore
 
 - `data/mcas.db` – SQLite database (WAL mode; `-wal`/`-shm` files next to it are normal)
-- `data/backups/` – `mcas-YYYYMMDD-HHMMSS-<kind>.db`, kinds: `auto` (nightly), `manual`, `pre-import`, `pre-restore`
+- `data/backups/` – `mcas-YYYYMMDD-HHMMSS-<kind>.db`, kinds: `auto` (nightly), `manual`, `pre-import`, `pre-restore`, `pre-sync` (before a phone with its own database sends its data for the first time)
 - `data/files/<aa>/<sha256>` – photos and documents, stored once per content and never changed
 - `data/cache/` – thumbnails; derived data, safe to delete (they are made again on demand)
 - Retention for `auto`: 14 daily, 8 weekly, 12 monthly; the newest 20 other backups are kept.

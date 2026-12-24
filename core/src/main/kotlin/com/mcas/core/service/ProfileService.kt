@@ -51,9 +51,15 @@ class ProfileService(private val db: SqlDatabase, private val store: RowStore, p
                 val base = if (input.baseRev == 0L) EMPTY_VALUES else {
                     store.snapshotAt(conn, Tables.profile.name, ID, input.baseRev) ?: conflict("stale", "unknown baseRev, reload")
                 }
-                val result = ThreeWayMerge.merge(base, live?.data.orEmpty(), values, context.editedAt(store.now()), live?.updatedAt ?: 0L)
-                values = values.keys.associateWith { result.merged[it] }
-                context.conflicts += result.conflicts
+                val clash = context.clash
+                if (clash != null && live != null) {
+                    val merged = clash.merge(conn, Tables.profile, base, live, values)
+                    values = values.keys.associateWith { merged[it] }
+                } else {
+                    val result = ThreeWayMerge.merge(base, live?.data.orEmpty(), values, context.editedAt(store.now()), live?.updatedAt ?: 0L)
+                    values = values.keys.associateWith { result.merged[it] }
+                    context.conflicts += result.conflicts
+                }
             }
             if (context.merge && live != null && values.all { (field, value) -> Values.same(value, live.data[field]) }) return@write read(conn)
             // Only newly set links must point to a live medication; a deleted one never makes the profile unsavable.

@@ -21,7 +21,6 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
 | `docs/openapi.json` | die REST-API als OpenAPI 3.1, erzeugt aus den Endpunkt-Beschreibungen in `core` |
-| `docs/sync-protocol.md` | früherer Sync-Entwurf, überholt – gültig sind ADR 0004, ADR 0016–0018 und die Roadmap |
 | `CONTRIBUTING.md`, `SECURITY.md` | für das öffentliche Repo |
 
 ## Arbeitsweise
@@ -64,6 +63,9 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 │                         ErrorCodes), Endpoint<I, O> + Endpoints (jede Operation: Methode, Pfad, Parameter, Body,
 │                         Antwort, Access PUBLIC/USER/SESSION/DEVICE), API_VERSION + API_REVISION (ADR 0020),
 │                         Protocol (Header, Token-Präfix, Ereignisse, Tagesprotokoll-Felder), McasJson
+├── sync/                 Abgleich (ADR 0022): SyncTables (Umfang, Feldgruppen, Verweise, gleiche Namen), SyncService (Server:
+│                         changes, push), PhoneSync + run (Handy: übernehmen, fragen, antworten, senden, startOver, Clash),
+│                         GroupMerge, PhoneRepair (Namen, Verweise), PhoneRows, SyncMemory (sync_*-Tabellen), SyncIssues
 ├── Ids.kt, SeedCatalog.kt UUIDv5 (Tagesprotokoll, Seeds, Profil), Client-ID-Prüfung; Symptom- und Labortest-Seeds
 ├── Rules.kt              erlaubte Werte und Grenzen der Tagebuch-Eingaben und des Profils (`Rules.Profile`; Server
 │                         prüft, Clients spiegeln), discussWithDoctor (Grad ≥ 3, Atemwege, Kreislauf)
@@ -71,15 +73,17 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 ├── merge/                ThreeWayMerge, FieldValues (Vergleich wie gespeichert)
 ├── store/                Sql/Cursor/SqlDatabase (Schnittstelle, Spalten ab 1 wie JDBC) + ChangeRecorder, Tables (Registry,
 │                         ColType JSON_LIST/JSON, prepare-Hooks), Values (Typ-Konvertierung, JSON), RowStore (Writes +
-│                         change_log, snapshotAt, Merge), Seeds (ensure), Migrations (Ausführer fürs Handy, SchemaException)
+│                         change_log, snapshotAt, Merge), References (wer einen Katalog-Eintrag benutzt), Seeds (ensure),
+│                         Migrations (Ausführer fürs Handy, SchemaException)
 ├── service/              Operations (Endpunkt-Verzeichnis: Server-Routen und LocalApi der App), EntryService (CRUD,
 │                         Kataloge, PATCH, Verwendung), DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-
 │                         Timeline), ProfileService (Singleton, Upsert mit baseRev), VitalService (Messungen, Bericht),
 │                         WriteContext (Quelle, Merge-Modus), Validation, DtoMapping + VitalDtoMapping (Stored → DTO)
 └── analysis/             Reactions (Ereignisse → Reaktions-Cluster) + NightNormalization (Alt-Aufwachzeiten +24 h),
                           Safety, RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund)
-core/src/main/resources/db/migration/V1__core.sql … V7__devices.sql   (Flyway und Migrations.SCRIPTS)
-core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt
+core/src/main/resources/db/migration/V1__core.sql … V8__sync.sql   (Flyway und Migrations.SCRIPTS)
+core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt,
+                          contract/SyncContract (Fälle des Abgleichs), SyncHistories (Zufallsverläufe), SyncWorld (Testwelt)
 server/src/main/kotlin/com/mcas/server/
 ├── Application.kt        Services (Verdrahtung), main(), mcasModule() (Plugins, StatusPages, Routing)
 ├── config/AppConfig.kt   Umgebungsvariablen (MCAS_*, TZ, PUID/PGID nur im Entrypoint)
@@ -128,7 +132,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   Labortest-Seeds genauso mit `"labtest:<seedKey>"` und `labTests.<seedKey>`; `Seeds.ensure` läuft beim Start und
   nach jedem Wiederherstellen.
 - **Nie hart löschen** – immer `RowStore.tombstone`. Kataloge: archivieren (`isActive=false`); Löschen nur wenn unbenutzt
-  (`usageCount` je Katalog pflegen – auch die Verdachtslisten der Reaktionen –, sonst ist ein benutzter Eintrag
+  (neue Verweise in `References` eintragen – auch Listen wie den Verdacht der Reaktionen –, sonst ist ein benutzter Eintrag
   löschbar; beim Ändern einer Reaktion prüft der Server nur neu hinzugekommene Verdachts-IDs). `EntryService.delete` setzt optionale
   Verweise lebender Zeilen auf die gelöschte Zeile auf `null` (generisch über `TableSpec.fks`); der Import nicht.
 - **Jeder Schreibzugriff über `RowStore.put`** innerhalb `db.write { }` → schreibt `change_log` (dessen Key = neue `rev`).
@@ -197,6 +201,12 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   JSON als Ganzes, `checkMergedRow` für Regeln zwischen Feldern, Konflikte in `X-Mcas-Conflicts`); Tabellen mit
   `prepare`-Hook (Phasen, Austeste) mergen nie; Löschen endgültig. Schreibquelle immer `WriteContext.current.source`
   (`web`, `device:<id>`, auf dem Handy im Standalone-Modus `WriteContext.LOCAL`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
+- **Abgleich** ([ADR 0022](docs/adr/0022-sync.md)): Der Server mergt nie, ein Push gilt nur auf der aktuellen `rev`; über
+  Widersprüche entscheidet die Person am Handy, nie Uhr oder `updatedAt`. Zeilen reisen mit den Feldern der Eingabe-DTOs
+  (`SyncTablesTest`), fehlend = unverändert. Neue Tabelle oder neues Feld, das die App zeigt → `SyncTables`
+  (Feldgruppe? Verweis?), `SyncContract.allFields` und die verlangte API-Revision der App. Regeln nur ändern, wenn
+  `SyncContractTest` mit vielen Verläufen besteht (`SYNC_RUNS=2000`). Auf dem Server kommt eine gelöschte Zeile nur über
+  `WriteContext.revive` zurück. `mark` (Epoche + höchste `rev`) erkennt auch von außen zurückgesetzte Dateien.
 - **Live-Ereignisse:** `RowStore.put` → `ChangeRecorder.record` (Server: `ChangeBus`), `Database.write` meldet nach COMMIT; `/api/events` streamt
   `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
   (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
@@ -327,6 +337,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
 - [x] Phase 3d – Standalone: 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der App (kaleb233/mcas-app-android#4),
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
-- [ ] **Phase 3e – Sync** (Plan folgt) – `docs/roadmap.md`
+- [ ] **Phase 3e – Abgleich** (Plan freigegeben 24.12.2026, ADR 0022): 3e-1 Server und `core` ✓, dann 3e-2 und 3e-3 in der
+  App – Spezifikation in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

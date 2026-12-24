@@ -69,6 +69,8 @@ tasks.test {
     systemProperty("mcas.repoRoot", rootDir.absolutePath)
     environment("UPDATE_TS_TYPES", System.getenv("UPDATE_TS_TYPES") ?: "")
     environment("UPDATE_GOLDEN", System.getenv("UPDATE_GOLDEN") ?: "")
+    // The random histories of the sync (SyncContractTest): with another seed or number they are not up to date.
+    for (name in listOf("SYNC_RUNS", "SYNC_SEED")) inputs.property(name, System.getenv(name) ?: "")
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

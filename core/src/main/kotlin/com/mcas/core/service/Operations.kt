@@ -71,7 +71,7 @@ class Operations(
             days.summaries(from, to)
         }
         on(Endpoints.day) { _, p -> days.detail(Validation.date(p.path("date"))) }
-        on(Endpoints.patchDailyLog) { input, p -> entries.patchDailyLog(p.path("date"), input) }
+        on(Endpoints.patchDailyLog) { input, p -> entries.patchDailyLog(p.path("date"), input, p.query("baseRev")?.toLongOrNull()) }
 
         crud(Endpoints.drinks, Tables.drinkEntries, entries::createDrink, entries::updateDrink)
         crud(Endpoints.meals, Tables.mealEntries, entries::createMeal, entries::updateMeal)

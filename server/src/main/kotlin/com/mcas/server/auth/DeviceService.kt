@@ -147,6 +147,20 @@ class DeviceService(
         if (changed == 0) notFound("device $id")
     }
 
+    /** The device has loaded everything there is. */
+    fun synced(id: String) {
+        db.write { it.exec("UPDATE devices SET lastSyncAt = ? WHERE id = ?", clock(), id) }
+    }
+
+    /** Runs [backup] before a device sends its own data for the first time. If that fails, the device's request fails too. */
+    @Synchronized
+    fun beforeFirstPush(id: String, backup: () -> Unit) {
+        val known = db.read { conn -> conn.queryOne("SELECT 1 FROM devices WHERE id = ? AND firstPushAt IS NOT NULL", id) { true } } == true
+        if (known) return
+        backup()
+        db.write { it.exec("UPDATE devices SET firstPushAt = ? WHERE id = ?", clock(), id) }
+    }
+
     /**
      * The device rows as they are now. A backup restore puts them back afterwards, so a disconnected device does not
      * come back and a newly paired one keeps working.
@@ -173,5 +187,6 @@ class DeviceService(
         appVersion = getString("appVersion"),
         createdAt = getLong("createdAt"),
         lastSeenAt = longOrNull("lastSeenAt"),
+        lastSyncAt = longOrNull("lastSyncAt"),
     )
 }

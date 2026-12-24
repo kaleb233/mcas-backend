@@ -1,6 +1,6 @@
 # 0018 – Writes für Clients: Client-IDs, Idempotenz, feldweiser Merge, Live-Aktualisierung
 
-- **Status:** angenommen (ersetzt den Sync-Entwurf in `sync-protocol.md` für Identität und Merge)
+- **Status:** angenommen; für Handys mit eigener Datenbank ergänzt durch [ADR 0022](0022-sync.md)
 - **Datum:** 29.11.2026
 
 ## Kontext
@@ -31,7 +31,9 @@ streng mit 409 `stale` neu laden. Neue Einträge vom Handy sollen ohne Neuladen 
   - Das Profil (`baseRev` 0 = noch keins) mergt gegen das leere Profil: Leere Listen eines Clients, der nur das leere
     Profil kennt, zählen nicht als Änderung.
   - **Löschen ist endgültig:** Ein schon gelöschter Eintrag ergibt 204, ein Löschen gewinnt über inzwischen gemachte
-    Änderungen (`deleted-after-change`), Änderungen an gelöschten Zeilen → 409 `deleted`.
+    Änderungen (`deleted-after-change`), Änderungen an gelöschten Zeilen → 409 `deleted`. Einzige Ausnahme: Ein Handy,
+    das abgleicht, holt eine Zeile zurück, wenn es genau diese Löschung kennt und die Person sich dagegen entschieden hat
+    ([ADR 0022](0022-sync.md)).
 - **Quelle:** Jeder Write trägt `web` oder `device:<id>` in `change_log.source`, `updatedBy` und `origin`.
 - **Live-Aktualisierung:** `GET /api/events` (Server-Sent Events) meldet `ready`, `change` (Tabellen und Quellen nach
   jedem Commit, 300 ms gebündelt), `reset` nach einer Wiederherstellung und `ping` alle 25 Sekunden. Ein `ChangeBus`
@@ -43,8 +45,8 @@ streng mit 409 `stale` neu laden. Neue Einträge vom Handy sollen ohne Neuladen 
 
 ## Konsequenzen
 
-- Wiederholen ist immer sicher; eine spätere Warteschlange (Sync-Modus) kann die Einzel-Endpunkte unverändert nutzen.
-  Änderungs-Feed und Sammel-Push kommen erst mit dem Sync-Modus (Phase 3e).
+- Wiederholen ist immer sicher. Der Sync-Modus (Phase 3e) bekommt trotzdem eigene Endpunkte: Dort darf der Server nicht
+  mergen, weil die Person jeden Widerspruch selbst entscheidet ([ADR 0022](0022-sync.md)).
 - Die Web-App ändert ihr Verhalten nicht; sie bekommt Änderungen anderer Geräte live.
 - Beim Merge kann eine Änderung verloren gehen, wenn beide Seiten dasselbe Feld geändert haben – die neuere gewinnt,
   der Client sieht das Feld in `X-Mcas-Conflicts`.

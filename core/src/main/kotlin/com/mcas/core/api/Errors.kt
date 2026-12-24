@@ -53,6 +53,8 @@ object ErrorCodes {
     const val ID_CONFLICT = "id_conflict"
     /** 409: the row was deleted; deletions are final. */
     const val DELETED = "deleted"
+    /** 409: the server's data was replaced by a backup since the phone last synced; the person decides how to go on. */
+    const val EPOCH_CHANGED = "epoch_changed"
     const val SCHEDULE_OVERLAP = "schedule_overlap"
     const val CHALLENGE_ACTIVE = "challenge_active"
     const val SAFETY_CONFIRMATION_REQUIRED = "safety_confirmation_required"
@@ -70,8 +72,8 @@ object ErrorCodes {
     val all: List<String> = listOf(
         VALIDATION, BAD_REQUEST, BASE_REV_REQUIRED, PASSWORD_TOO_SHORT, INVALID_BACKUP, INVALID_IMPORT, INVALID_CODE,
         UNAUTHORIZED, INVALID_CREDENTIALS, DEVICE_REVOKED, CSRF, DEVICE_FORBIDDEN, DEVICE_ONLY,
-        NOT_FOUND, FILE_MISSING, NO_THUMBNAIL, STALE, IN_USE, ID_CONFLICT, DELETED, SCHEDULE_OVERLAP, CHALLENGE_ACTIVE,
-        SAFETY_CONFIRMATION_REQUIRED, NO_VERDICT, SETUP_DONE, BACKUP_OLDER, TOO_LARGE, FILE_TOO_LARGE,
+        NOT_FOUND, FILE_MISSING, NO_THUMBNAIL, STALE, IN_USE, ID_CONFLICT, DELETED, EPOCH_CHANGED, SCHEDULE_OVERLAP,
+        CHALLENGE_ACTIVE, SAFETY_CONFIRMATION_REQUIRED, NO_VERDICT, SETUP_DONE, BACKUP_OLDER, TOO_LARGE, FILE_TOO_LARGE,
         UNSUPPORTED_FILE_TYPE, RATE_LIMITED, STORAGE_FULL, INTERNAL,
     )
 }

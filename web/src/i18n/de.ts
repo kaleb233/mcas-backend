@@ -429,7 +429,7 @@ export const de = {
     restored: 'Wiederhergestellt. Sicherheits-Backup: {{name}}',
     upload: 'Backup-Datei hochladen und wiederherstellen',
     empty: 'Noch keine Backups.',
-    kinds: { auto: 'automatisch', manual: 'manuell', 'pre-import': 'vor Import', 'pre-restore': 'vor Wiederherstellung' },
+    kinds: { auto: 'automatisch', manual: 'manuell', 'pre-import': 'vor Import', 'pre-restore': 'vor Wiederherstellung', 'pre-sync': 'vor Abgleich' },
     size: 'Größe',
   },
   account: {
@@ -469,10 +469,11 @@ export const de = {
     app: 'App',
     pairedAt: 'Gekoppelt',
     lastSeen: 'Zuletzt aktiv',
+    lastSync: 'Zuletzt abgeglichen',
     revoke: 'Trennen',
     revokeConfirm: 'Wirklich trennen?',
     revoked: 'Gerät getrennt.',
-    rights: 'Gekoppelte Geräte können erfassen und ansehen, aber nicht importieren, keine Backups wiederherstellen, nicht das Passwort ändern und keine Geräte verwalten.',
+    rights: 'Gekoppelte Geräte können erfassen und ansehen, aber nicht importieren, keine Backups wiederherstellen, nicht das Passwort ändern und keine Geräte verwalten. Ein Handy, das abgleicht, hat die Daten auch bei sich: Trennen beendet den Abgleich, löscht sie dort aber nicht.',
   },
   errors: {
     generic: 'Etwas ist schiefgelaufen.',
@@ -503,6 +504,7 @@ export const de = {
     device_only: 'Nur für gekoppelte Geräte.',
     id_conflict: 'Unter dieser ID gibt es schon einen anderen Eintrag.',
     deleted: 'Der Eintrag wurde inzwischen gelöscht.',
+    epoch_changed: 'Der Server hat inzwischen einen anderen Datenstand (Backup wiederhergestellt).',
   },
   analysis: {
     title: 'Analyse',

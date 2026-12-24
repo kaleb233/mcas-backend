@@ -10,11 +10,14 @@ flowchart LR
     App["Alte Android-App<br/>(Room-Schema v1)"] -- "Backup .db / CSV-ZIP" --> Import
     Browser["Web-App<br/>React + Mantine"] -- "JSON, Session-Cookie,<br/>X-Requested-With: mcas" --> Api
     Mobile["Neuer mobiler Client<br/>(mcas-app-android)"] -- "JSON, Geräte-Token,<br/>X-Mcas-Merge: fields" --> Api
+    Own["Handy mit eigener Datenbank<br/>PhoneSync (core)"] -- "/api/sync/changes, /push" --> Api
     Api -- "Server-Sent Events" --> Browser
     Api -- "Server-Sent Events" --> Mobile
     subgraph Server["Ktor-Server – ein Container"]
         Import["ImportService<br/>3-Wege-Abgleich"] --> Store["RowStore (core)<br/>change_log / rev"]
         Api["REST /api"] --> Ops["Operations (core)<br/>Einträge · Tage · Profil"]
+        Api --> Sync["SyncService (core)<br/>Abgleich"]
+        Sync --> Ops
         Ops --> Store
         Ops --> Read["DayService (core)<br/>Lese-Sichten"]
         Api --> Analysis["AnalysisService<br/>Auslöser · Tage · Zusammenhänge"]
@@ -37,7 +40,7 @@ Anfragen zur Laufzeit.
 
 | Modul | Inhalt |
 |---|---|
-| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`) und die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) |
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`) die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`) und beide Hälften des Abgleichs (`sync/`, [ADR 0022](adr/0022-sync.md)). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) und der des Abgleichs (`contract/SyncContract`) |
 | `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
 | `web/` | React-Web-App |
 
@@ -78,7 +81,7 @@ SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
 - **Migrationen:** SQL-Dateien in `core` (`core/src/main/resources/db/migration/`: `V1__core.sql` bis
-  `V7__devices.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
+  `V8__sync.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
   Fremdschlüssel an. Das Handy nutzt `core`s `Migrations` mit derselben Skriptliste: Stand in `PRAGMA user_version`,
   Kennung `PRAGMA application_id` „MCAS“, Fremdschlüssel je Skript aus und vor dessen Commit geprüft. Ein Test belegt,
   dass beide dasselbe Schema bauen. Neue Migrationen nur als SQL ([ADR 0021](adr/0021-standalone-core.md)).
@@ -109,6 +112,29 @@ SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr
   werden auf `null` gesetzt (Symptome, Laborwerte und Dateien einer Reaktion, Dateien eines Austests, Laborwerte eines
   Befunds); Kataloge sind nur löschbar, solange sie unbenutzt sind – ein Verdacht in einer Reaktion zählt als
   Verwendung. Der Import tombstonet ohne dieses Lösen.
+
+### Abgleich mit dem Handy
+
+Für Handys mit eigener Datenbank; Regeln und Gründe in [ADR 0022](adr/0022-sync.md). Beide Hälften liegen in
+`core/sync`, der Server steuert nur Routen, Backup und Geräteliste bei.
+
+| Teil | Aufgabe |
+|---|---|
+| `SyncTables` | die abgeglichenen Tabellen mit ihren Feldern (Namen der API), zusammengehörigen Feldgruppen, Verweisen und dem, was zwei Katalog-Einträge zum selben macht |
+| `SyncService` (Server) | `changes`: Zeilen ab einer `rev` samt den Zeilen, auf die sie verweisen; `push`: jede Änderung einzeln über `Operations`, nur auf der aktuellen `rev`; `mark` kennzeichnet den Datenstand |
+| `PhoneSync` (Handy) | übernehmen, zusammenführen (`GroupMerge`), Fragen (`SyncIssue`, `SyncAnswer`), senden, Neuanfang nach einer Wiederherstellung; `run` setzt daraus einen Durchgang zusammen |
+| `PhoneRepair` | gleiche Namen und Verweise auf Gelöschtes, sobald alles geladen ist |
+| `SyncMemory`, `PhoneRows` | die Notizen des Handys (`sync_rows`, `sync_issues`, `sync_state`) und seine Zeilen |
+| `Clash` (`WriteContext`) | Änderungen aus einem Formular, das offen war, als etwas vom Server kam |
+
+- Ein Durchgang: Seiten holen, bis nichts mehr kommt → Änderungen senden → wieder holen, bis nichts mehr wartet. Jeder
+  Schritt ist auf dem Handy eine Transaktion; bricht die Verbindung ab, macht der nächste Durchgang weiter.
+- Jeder Push läuft als `device:<id>` durch dieselben Prüfregeln wie ein einzelner Aufruf und löst dieselben
+  Live-Ereignisse aus. `Database.steady` hält den Datenstand fest: Während ein Push läuft, wird kein Backup eingespielt.
+- Vor dem ersten Push eines Geräts entsteht das Backup `pre-sync` (`devices.firstPushAt`); nach jedem vollständigen
+  Laden merkt sich der Server `devices.lastSyncAt`.
+- `store/References` zählt an einer Stelle, wodurch ein Katalog-Eintrag benutzt wird – für `in_use` beim Löschen und für
+  Einträge, die beim Import oder Abgleich archiviert zurückkommen.
 
 ### Import und Export
 

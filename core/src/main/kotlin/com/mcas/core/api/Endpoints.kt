@@ -133,12 +133,31 @@ object Endpoints {
         "Devices", "text/event-stream",
     )
 
+    // ---- Sync ----------------------------------------------------------------------------
+
+    val syncChanges = get<SyncPageDto>(
+        "/api/sync/changes", "Rows written since a cursor, for a phone that keeps its own database", "Sync", Access.DEVICE,
+        query = listOf(
+            QueryParam("since", ParamType.LONG, required = true, description = "Cursor of the last page; 0 loads everything"),
+            QueryParam("mark", description = "Mark of the last answer; left out only before the first one"),
+            QueryParam("tables", required = true, description = "Comma-separated kinds of rows the phone keeps, e.g. drink_entries"),
+            QueryParam("limit", ParamType.INT, description = "Rows per page (1-1000, default 500)"),
+        ),
+        errors = listOf(ErrorCodes.EPOCH_CHANGED),
+    )
+    val syncPush = send<SyncPushInput, SyncPushResultDto>(
+        Method.POST, "/api/sync/push", "Changes made on a phone; each one counts only if it is based on the row's current rev", "Sync",
+        access = Access.DEVICE, errors = listOf(ErrorCodes.EPOCH_CHANGED),
+    )
+
     // ---- Journal -------------------------------------------------------------------------
 
     val days = get<List<DaySummaryDto>>("/api/days", "One summary per day with data (default: the last 30 days)", "Journal", query = listOf(FROM, TO))
     val day = get<DayDetailDto>("/api/days/{date}", "All entries of one day", "Journal")
     val patchDailyLog = send<JsonObject, DailyLogDto>(
         Method.PATCH, "/api/daily-logs/{date}", "Set single check-in fields of a day (JSON null clears a field)", "Journal",
+        query = listOf(QueryParam("baseRev", ParamType.LONG, description = "Rev the change is based on (0: no check-in yet); without the merge header a newer check-in is refused as stale")),
+        errors = listOf(ErrorCodes.STALE),
     )
     val drinks = crud<DrinkInput, DrinkDto>("/api/drinks", "drink", "Journal")
     val meals = crud<MealInput, MealDto>("/api/meals", "meal", "Journal")

@@ -118,6 +118,8 @@ class Database(
         }
     }
 
+    override fun <T> steady(block: () -> T): T = gate.read(block)
+
     suspend fun <T> readAsync(block: (Sql) -> T): T = withContext(Dispatchers.IO) { read(block) }
 
     suspend fun <T> writeAsync(block: (Sql) -> T): T = withContext(Dispatchers.IO) { write(block) }

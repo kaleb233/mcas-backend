@@ -631,8 +631,6 @@ test('pair a device with the QR code and disconnect it', async ({ page, playwrig
   await expect(page.getByText('android · 0.1.0')).toBeVisible();
   expect((await phone.get('/api/days', { headers: auth })).status()).toBe(200);
   expect((await phone.get('/api/backups', { headers: auth })).status()).toBe(403);
-  await withoutToasts(page);
-  await shot(page, '41-devices');
 
   // Live update: what the phone writes shows up in the open journal without a reload.
   await page.goto('/journal?date=2026-11-20');
@@ -646,7 +644,26 @@ test('pair a device with the QR code and disconnect it', async ({ page, playwrig
   expect((await phone.post('/api/drinks', { data: drink, headers: { ...auth, 'X-Mcas-Merge': 'fields' } })).status()).toBe(201);
   await expect(page.getByText('vom Handy')).toHaveCount(1);
 
+  // A phone with its own database loads what it keeps and sends what it has; the open journal shows it at once.
+  let position = { cursor: 0, mark: undefined as string | undefined, more: true };
+  while (position.more) {
+    const { cursor: since, mark } = position;
+    const loaded = await phone.get('/api/sync/changes', { headers: auth, params: { since, tables: 'containers,drink_entries', ...(mark ? { mark } : {}) } });
+    expect(loaded.status()).toBe(200);
+    position = (await loaded.json()) as typeof position;
+  }
+  const own = { date: '2026-11-20', timestamp: Date.parse('2026-11-20T11:30:00+01:00'), volumeMl: 200, comment: 'offline erfasst' };
+  const items = [{ table: 'drink_entries', id: '7f1c2b8e-3d4a-4b5c-9d6e-7f8a9b0c1d2e', baseRev: 0, data: own }];
+  const pushed = await phone.post('/api/sync/push', { data: { mark: position.mark, items }, headers: auth });
+  expect(((await pushed.json()) as { results: { status: string }[] }).results.map((result) => result.status)).toEqual(['ok']);
+  await expect(page.getByText('offline erfasst')).toBeVisible({ timeout: 10_000 });
+  await page.goto('/settings?tab=backups');
+  await expect(page.getByText('vor Abgleich')).toBeVisible();
+
   await page.goto('/settings?tab=devices');
+  await expect(page.getByRole('columnheader', { name: 'Zuletzt abgeglichen' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Testhandy/ }).getByRole('cell', { name: '–', exact: true })).toHaveCount(0);
+  await shot(page, '41-devices');
   await page.getByRole('button', { name: 'Trennen' }).click();
   await page.getByRole('button', { name: 'Wirklich trennen?' }).click();
   await expect(page.getByText('Noch kein Gerät gekoppelt.')).toBeVisible();
