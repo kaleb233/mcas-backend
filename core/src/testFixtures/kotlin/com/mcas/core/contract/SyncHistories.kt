@@ -570,10 +570,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 val changedHere = past == null || !before.sameAs(past)
                 val changedThere = past == null || !server.sameAs(past)
                 // Deleted on both sides before: somebody brought the row back, and the phone simply gets it – unless it does
-                // not know yet that its own deletion had arrived.
+                // not know yet that its own deletion had arrived. Then it asks, also if the row is in use again.
                 if (before.deleted && past?.deleted == true && !server.deleted) {
                     if (!after.deleted && table.groups.values.all { same(it, after, server) || unlinked(it) }) return
-                    if (issue?.question != SyncQuestion.DELETED_ON_PHONE) fail("is not what the server sent")
+                    if (issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE) fail("is not what the server sent")
                     unneeded++
                     return
                 }
