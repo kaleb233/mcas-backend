@@ -3,7 +3,7 @@
   "info": {
     "title": "MCAS Tracker Server API",
     "version": "1",
-    "description": "REST API of the self-hosted MCAS Tracker Server – the contract for the web app and the mobile client.\n\n- Errors come as `ErrorDto` with a stable code in `error`: `validation`, `bad_request`, `base_rev_required`, `password_too_short`, `invalid_backup`, `invalid_import`, `invalid_code`, `unauthorized`, `invalid_credentials`, `device_revoked`, `csrf`, `device_forbidden`, `device_only`, `not_found`, `file_missing`, `no_thumbnail`, `stale`, `in_use`, `id_conflict`, `deleted`, `schedule_overlap`, `challenge_active`, `safety_confirmation_required`, `no_verdict`, `setup_done`, `backup_older`, `too_large`, `file_too_large`, `unsupported_file_type`, `rate_limited`, `storage_full`, `internal`.\n- Writes need the header `X-Requested-With: mcas`. Updates and deletes send the `rev` the client last saw as `baseRev`.\n- Clients may create rows with their own UUID (`id`) and send `X-Mcas-Merge: fields`, so a repeated request or a\n  stale `baseRev` is merged field by field instead of failing.\n- Timestamps are epoch milliseconds, dates `YYYY-MM-DD`; responses always contain every field, including nulls.",
+    "description": "REST API of the self-hosted MCAS Tracker Server – the contract for the web app and the mobile client.\n\n- Errors come as `ErrorDto` with a stable code in `error`: `validation`, `bad_request`, `base_rev_required`, `password_too_short`, `invalid_backup`, `invalid_import`, `invalid_code`, `unauthorized`, `invalid_credentials`, `device_revoked`, `csrf`, `device_forbidden`, `device_only`, `not_found`, `file_missing`, `no_thumbnail`, `stale`, `in_use`, `id_conflict`, `deleted`, `epoch_changed`, `schedule_overlap`, `challenge_active`, `safety_confirmation_required`, `no_verdict`, `setup_done`, `backup_older`, `too_large`, `file_too_large`, `unsupported_file_type`, `rate_limited`, `storage_full`, `internal`.\n- Writes need the header `X-Requested-With: mcas`. Updates and deletes send the `rev` the client last saw as `baseRev`.\n- Clients may create rows with their own UUID (`id`) and send `X-Mcas-Merge: fields`, so a repeated request or a\n  stale `baseRev` is merged field by field instead of failing.\n- Timestamps are epoch milliseconds, dates `YYYY-MM-DD`; responses always contain every field, including nulls.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -23,6 +23,9 @@
     },
     {
       "name": "Devices"
+    },
+    {
+      "name": "Sync"
     },
     {
       "name": "Journal"
@@ -517,6 +520,125 @@
         }
       }
     },
+    "/api/sync/changes": {
+      "get": {
+        "operationId": "getSyncChanges",
+        "summary": "Rows written since a cursor, for a phone that keeps its own database",
+        "tags": [
+          "Sync"
+        ],
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "description": "Cursor of the last page; 0 loads everything",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "description": "Mark of the last answer; left out only before the first one",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tables",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated kinds of rows the phone keeps, e.g. drink_entries",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page (1-1000, default 500)",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "epoch_changed"
+        ]
+      }
+    },
+    "/api/sync/push": {
+      "post": {
+        "operationId": "postSyncPush",
+        "summary": "Changes made on a phone; each one counts only if it is based on the row's current rev",
+        "tags": [
+          "Sync"
+        ],
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPushInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncPushResultDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "epoch_changed"
+        ]
+      }
+    },
     "/api/days": {
       "get": {
         "operationId": "getDays",
@@ -619,6 +741,16 @@
             }
           },
           {
+            "name": "baseRev",
+            "in": "query",
+            "required": false,
+            "description": "Rev the change is based on (0: no check-in yet); without the merge header a newer check-in is refused as stale",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
             "$ref": "#/components/parameters/csrf"
           }
         ],
@@ -646,7 +778,10 @@
           "default": {
             "$ref": "#/components/responses/Error"
           }
-        }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
       }
     },
     "/api/drinks": {
@@ -7311,6 +7446,13 @@
               "null"
             ],
             "format": "int64"
+          },
+          "lastSyncAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         },
         "required": [
@@ -11601,6 +11743,200 @@
           "date",
           "timestamp",
           "symptomDefId"
+        ]
+      },
+      "SyncPageDto": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "remaining": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncRowDto"
+            }
+          }
+        },
+        "required": [
+          "mark",
+          "cursor",
+          "more",
+          "remaining",
+          "rows"
+        ]
+      },
+      "SyncPushInput": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncWriteDto"
+            }
+          }
+        },
+        "required": [
+          "mark",
+          "items"
+        ]
+      },
+      "SyncPushResultDto": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncResultDto"
+            }
+          }
+        },
+        "required": [
+          "mark",
+          "results"
+        ]
+      },
+      "SyncResultDto": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "row": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncRowDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "table",
+          "id",
+          "status"
+        ]
+      },
+      "SyncRowDto": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "table",
+          "id",
+          "rev",
+          "deleted",
+          "createdAt",
+          "updatedAt",
+          "updatedBy",
+          "origin",
+          "data"
+        ]
+      },
+      "SyncWriteDto": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "baseRev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "table",
+          "id",
+          "baseRev"
         ]
       },
       "TableImportStatsDto": {

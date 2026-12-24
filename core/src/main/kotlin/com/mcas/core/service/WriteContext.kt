@@ -1,5 +1,26 @@
 package com.mcas.core.service
 
+import com.mcas.core.store.Row
+import com.mcas.core.store.Sql
+import com.mcas.core.store.Stored
+import com.mcas.core.store.TableSpec
+
+/**
+ * What becomes of a change to a row that has changed since the person opened it. Without a [Clash] the newer edit wins
+ * ([com.mcas.core.merge.ThreeWayMerge]); a phone that syncs asks the person instead (ADR 0022). Called inside the
+ * write transaction.
+ */
+interface Clash {
+    /** The fields to store for [incoming], an edit made on top of [base], while the row is now [current]. */
+    fun merge(sql: Sql, spec: TableSpec, base: Row, current: Stored, incoming: Row): Row
+
+    /** [current] was deleted while someone was editing it: whether it comes back with the edit. */
+    fun returns(sql: Sql, spec: TableSpec, current: Stored): Boolean
+
+    /** [current] is about to be deleted by someone who last saw it as [base] (null if that is not known). */
+    fun deleting(sql: Sql, spec: TableSpec, base: Row?, current: Stored)
+}
+
 /**
  * How the current request writes (ADR 0018): who writes – the source recorded in `change_log`, `updatedBy` and
  * `origin` – and whether a stale `baseRev` is merged field by field (clients sending `X-Mcas-Merge: fields`) instead
@@ -13,6 +34,10 @@ class WriteContext(
     private val clientEditedAt: Long? = null,
     /** The client's clock when it sent the request (`X-Mcas-Client-Time`), to correct a wrong phone clock. */
     private val clientTime: Long? = null,
+    /** Only for changes sent by the sync: a deleted row may come back if the client names the rev of its deletion. */
+    val revive: Boolean = false,
+    /** Set on a phone that syncs: it asks where [merge] alone would let the newer edit win. */
+    val clash: Clash? = null,
 ) {
     /** Fields that both sides had changed; the newer change won. Sent back in `X-Mcas-Conflicts`. */
     val conflicts = mutableListOf<String>()

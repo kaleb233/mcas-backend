@@ -66,6 +66,7 @@ class RowStore(
 
     /**
      * Inserts or updates a row with the complete column set [data] (see [Values.complete]).
+     * [origin] says who created a new row; it differs from [source] for rows taken over from another database.
      * Returns the new rev.
      */
     fun put(
@@ -75,6 +76,7 @@ class RowStore(
         source: String,
         deleted: Boolean = false,
         foodIds: List<String>? = null,
+        origin: String = source,
     ): Long {
         val id = data["id"] as? String ?: throw ValueException("id is required")
         val existing = conn.queryOne("SELECT origin FROM ${spec.name} WHERE id = ?", id) { Unit to it.getString(1) }
@@ -100,7 +102,7 @@ class RowStore(
         } else {
             val allColumns = columns + listOf(Meta.REV, Meta.DELETED, Meta.UPDATED_BY, Meta.ORIGIN)
             val placeholders = allColumns.joinToString(", ") { "?" }
-            val args = values + listOf(rev, deleted, source, source)
+            val args = values + listOf(rev, deleted, source, origin)
             conn.exec("INSERT INTO ${spec.name} (${allColumns.joinToString(", ")}) VALUES ($placeholders)", *args.toTypedArray())
         }
 

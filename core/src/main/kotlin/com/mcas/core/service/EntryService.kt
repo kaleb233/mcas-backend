@@ -9,6 +9,7 @@ import com.mcas.core.Rules
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.merge.ThreeWayMerge
 import com.mcas.core.store.ColType
+import com.mcas.core.store.References
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.Row
 import com.mcas.core.store.RowStore
@@ -87,7 +88,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         db.write { conn ->
             if (!startDelete(conn, spec, id, baseRev)) return@write
             if (spec.isCatalog) {
-                val uses = usageCount(conn, spec, id)
+                val uses = References.count(conn, spec, id)
                 if (uses > 0) conflict("in_use", "still used by $uses entries; archive it instead")
             }
             detachChildren(conn, spec, id)
@@ -132,8 +133,12 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         check(dailyLogFields.keys == DailyLog.ALL) { "check-in fields differ from core's Protocol.DailyLogFields" }
     }
 
-    /** Sets only the given fields of the day's check-in (JSON null clears a field). */
-    fun patchDailyLog(dateRaw: String, patch: JsonObject): DailyLogDto {
+    /**
+     * Sets only the given fields of the day's check-in (JSON null clears a field). With [baseRev] (0: no check-in yet)
+     * a check-in changed since then fails with 409, or goes to the context's [Clash]. In merge mode without one the
+     * given fields win, as they do without [baseRev].
+     */
+    fun patchDailyLog(dateRaw: String, patch: JsonObject, baseRev: Long? = null): DailyLogDto {
         val date = Validation.date(dateRaw)
         val values = LinkedHashMap<String, Any?>()
         for ((field, element) in patch) {
@@ -147,18 +152,29 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         return db.write { conn ->
             val id = Ids.dailyLogId(date)
             val current = store.get(conn, Tables.dailyLogs, id)
+            val context = WriteContext.current
+            var changes: Row = values
+            if (baseRev != null && baseRev != (current?.rev ?: 0L)) {
+                if (!context.merge) conflict(ErrorCodes.STALE, "changed in the meantime, reload")
+                if (context.clash != null && current != null && !current.deleted) {
+                    val seen = if (baseRev == 0L) emptyMap() else {
+                        store.snapshotAt(conn, Tables.dailyLogs.name, id, baseRev) ?: conflict(ErrorCodes.STALE, "unknown baseRev, reload")
+                    }
+                    val merged = context.clash.merge(conn, Tables.dailyLogs, seen, current, values)
+                    changes = values.keys.associateWith { merged[it] }
+                }
+            }
             val now = store.now()
             val base: Row = if (current == null || current.deleted) {
                 mapOf("id" to id, "date" to date, "createdAt" to (current?.data?.get("createdAt") ?: now))
             } else {
                 current.data
             }
-            val context = WriteContext.current
-            if (context.merge && current != null && !current.deleted && sameContent(Tables.dailyLogs, values, null, current)) {
+            if (context.merge && current != null && !current.deleted && sameContent(Tables.dailyLogs, changes, null, current)) {
                 return@write current.toDailyLogDto()
             }
             val updatedAt = maxOf(now, (current?.updatedAt ?: 0L) + 1)
-            val data = Values.complete(Tables.dailyLogs, values + mapOf("updatedAt" to updatedAt), base, now)
+            val data = Values.complete(Tables.dailyLogs, changes + mapOf("updatedAt" to updatedAt), base, now)
             store.put(conn, Tables.dailyLogs, data, context.source)
             store.get(conn, Tables.dailyLogs, id)!!.toDailyLogDto()
         }
@@ -396,8 +412,9 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
     /**
      * Updates a row. A stale [baseRev] fails with 409, except in merge mode (ADR 0018): then the request is merged
      * field by field with the changes made since [baseRev] – one-sided changes win, changes on both sides go to the
-     * newer edit, id lists merge as sets. Tables with rules across rows ([prepare]) never merge. In merge mode an
-     * update that changes nothing writes nothing.
+     * newer edit (or to the context's [Clash]), id lists merge as sets. Tables with rules across rows ([prepare])
+     * never merge. In merge mode an update that changes nothing writes nothing. A deleted row stays deleted, except
+     * in the sync ([comesBack]).
      */
     fun <T> update(
         spec: TableSpec,
@@ -410,7 +427,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
     ): T = db.write { conn ->
         val context = WriteContext.current
         val current = store.get(conn, spec, id)
-        if (current == null || current.deleted) {
+        if (current == null || (current.deleted && !comesBack(conn, spec, current, baseRev))) {
             if (context.merge && current != null) conflict(ErrorCodes.DELETED, "${spec.name}/$id was deleted")
             notFound("${spec.name}/$id")
         }
@@ -420,19 +437,29 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         if (current.rev != baseRev) {
             if (!context.merge || prepare != null) conflict(ErrorCodes.STALE, "changed in the meantime, reload")
             val base = store.snapshotAt(conn, spec.name, id, baseRev) ?: conflict(ErrorCodes.STALE, "unknown baseRev, reload")
-            val (merged, mergedFoods) = merge(spec, base, current, values, foodIds, context.editedAt(store.now()))
+            val (merged, mergedFoods) = context.clash?.let { ask(conn, it, spec, base, current, values, foodIds) }
+                ?: merge(spec, base, current, values, foodIds, context.editedAt(store.now()))
             checkMergedRow(spec, current.data + merged)
             target = merged
             targetFoods = mergedFoods
         }
         val all = target + prepare?.invoke(conn, current).orEmpty()
         if (context.merge && sameContent(spec, all, targetFoods, current)) return@write map(current)
-        checkReferences(conn, spec, all, targetFoods, previous = current.data)
+        checkReferences(conn, spec, all, targetFoods, previous = current.data.takeUnless { current.deleted })
         val now = store.now()
         val updatedAt = maxOf(now, current.updatedAt + 1)
         val data = Values.complete(spec, all + mapOf("updatedAt" to updatedAt), current.data, now)
         store.put(conn, spec, data, context.source, foodIds = targetFoods)
         map(store.get(conn, spec, id)!!)
+    }
+
+    /**
+     * Whether an edit brings a deleted row back (ADR 0022): when a syncing phone names the rev of the deletion, because
+     * the person chose to keep the row, or when the server deleted it while the person was editing it on the phone.
+     */
+    private fun comesBack(conn: Sql, spec: TableSpec, current: Stored, baseRev: Long?): Boolean {
+        val context = WriteContext.current
+        return (context.revive && current.rev == baseRev) || context.clash?.returns(conn, spec, current) == true
     }
 
     private fun merge(spec: TableSpec, base: Row, current: Stored, values: Row, foodIds: List<String>?, editedAt: Long): Pair<Row, List<String>?> {
@@ -449,6 +476,14 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         val mergedFoods = foodIds?.let { ThreeWayMerge.mergeSets(base[Tables.FOOD_IDS].asIds(), current.foodIds.orEmpty(), it) }
         WriteContext.current.conflicts += conflicts
         return merged to mergedFoods
+    }
+
+    /** The merge of a phone that syncs: [clash] decides and asks the person where both sides changed the same. */
+    private fun ask(conn: Sql, clash: Clash, spec: TableSpec, base: Row, current: Stored, values: Row, foodIds: List<String>?): Pair<Row, List<String>?> {
+        val incoming = LinkedHashMap(values.mapValues { (field, value) -> coerced(spec, field, value) })
+        if (foodIds != null) incoming[Tables.FOOD_IDS] = foodIds
+        val merged = clash.merge(conn, spec, base, current, incoming)
+        return values.keys.associateWith { merged[it] } to foodIds?.let { merged[Tables.FOOD_IDS].asIds().orEmpty() }
     }
 
     private fun Any?.asIds(): List<String>? = (this as? List<*>)?.map { it.toString() }
@@ -501,14 +536,22 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         val current = store.get(conn, spec, id) ?: notFound("${spec.name}/$id")
         if (current.deleted) return false
         if (baseRev == null) badRequest(ErrorCodes.BASE_REV_REQUIRED, "baseRev is required")
-        if (current.rev != baseRev) context.conflicts += Protocol.DELETED_AFTER_CHANGE
+        if (current.rev != baseRev) {
+            context.conflicts += Protocol.DELETED_AFTER_CHANGE
+            context.clash?.deleting(conn, spec, store.snapshotAt(conn, spec.name, id, baseRev), current)
+        }
         return true
     }
 
-    /** References must point to live rows; of the suspect lists only ids not already in [previous] are checked. */
+    /**
+     * References must point to live rows. Of a live row's suspect lists, and of its link to a reaction, only what is
+     * not already in [previous] is checked: on a phone that syncs the reaction may be deleted while the person still
+     * has to confirm that.
+     */
     private fun checkReferences(conn: Sql, spec: TableSpec, values: Row, foodIds: List<String>?, previous: Row? = null) {
         for (fk in spec.fks) {
             val ref = values[fk.column] as? String ?: continue
+            if (fk.refTable == Tables.episodes.name && ref == previous?.get(fk.column)) continue
             val alive = conn.queryOne("SELECT 1 FROM ${fk.refTable} WHERE id = ? AND deleted = 0", ref) { true } == true
             if (!alive) badRequest("validation", "${fk.column} $ref does not exist")
         }
@@ -526,28 +569,6 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
                 if (!alive) badRequest("validation", "$column: $ref does not exist")
             }
         }
-    }
-
-    private fun usageCount(conn: Sql, spec: TableSpec, id: String): Long {
-        val sql = when (spec) {
-            Tables.containers -> "SELECT COUNT(*) FROM drink_entries WHERE deleted = 0 AND containerId = ?"
-            Tables.tags ->
-                "SELECT (SELECT COUNT(*) FROM day_tags WHERE deleted = 0 AND tagId = ?1) + " +
-                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedTagIds) WHERE value = ?1))"
-            Tables.medicationDefs ->
-                "SELECT (SELECT COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ?1) + " +
-                    "(SELECT COUNT(*) FROM medication_schedules WHERE deleted = 0 AND medicationDefId = ?1)"
-            Tables.foodItems ->
-                "SELECT (SELECT COUNT(*) FROM ${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId " +
-                    "WHERE m.deleted = 0 AND x.foodItemId = ?1) + (SELECT COUNT(*) FROM food_challenges WHERE deleted = 0 AND foodItemId = ?1) + " +
-                    "(SELECT COUNT(*) FROM episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = ?1))"
-            Tables.symptomDefs ->
-                "SELECT (SELECT COUNT(*) FROM symptom_entries WHERE deleted = 0 AND symptomDefId = ?1) + " +
-                    "(SELECT COUNT(*) FROM tags WHERE deleted = 0 AND symptomDefId = ?1)"
-            Tables.labTests -> "SELECT COUNT(*) FROM lab_results WHERE deleted = 0 AND labTestId = ?"
-            else -> return 0
-        }
-        return conn.queryOne(sql, id) { it.getLong(1) } ?: 0L
     }
 
     private fun badType(field: String): Nothing = badRequest("validation", "$field has the wrong type")

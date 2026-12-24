@@ -70,6 +70,9 @@ interface SqlDatabase {
     fun <T> read(block: (Sql) -> T): T
 
     fun <T> write(block: (Sql) -> T): T
+
+    /** Runs [block] while this stays the same database: a backup cannot be restored in between. */
+    fun <T> steady(block: () -> T): T = block()
 }
 
 /** Told about every row [RowStore] writes, inside the transaction; the database announces them after the commit. */

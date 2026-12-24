@@ -1,0 +1,1274 @@
+package com.mcas.core.contract
+
+import com.mcas.core.Ids
+import com.mcas.core.SeedCatalog
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.ErrorCodes
+import com.mcas.core.api.SyncPushInput
+import com.mcas.core.api.SyncPushResultDto
+import com.mcas.core.api.SyncWriteDto
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.TableSpec
+import com.mcas.core.store.Tables
+import com.mcas.core.store.Values
+import com.mcas.core.store.exec
+import com.mcas.core.sync.SyncAnswer
+import com.mcas.core.sync.SyncQuestion
+import com.mcas.core.sync.SyncService
+import com.mcas.core.sync.SyncSide
+import com.mcas.core.sync.SyncSide.PHONE
+import com.mcas.core.sync.SyncSide.SERVER
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** One case of [SyncContract]. [check] gets [SyncContract.DATABASES] databases on the latest schema; it empties them. */
+class SyncCase internal constructor(val name: String, val check: (List<SqlDatabase>) -> Unit) {
+    override fun toString(): String = name
+}
+
+/**
+ * What the sync promises (ADR 0022), with both halves of core on real databases: the cases of the plan one by one,
+ * and [histories], random sequences of everything that can happen. The server runs both with JDBC, the phone with its
+ * bundled SQLite.
+ */
+object SyncContract {
+    /** The server's database and those of up to three phones. */
+    const val DATABASES = 4
+
+    private fun case(name: String, phones: Int = 1, skew: Long = 0, check: SyncWorld.() -> Unit) =
+        SyncCase(name) { databases -> SyncWorld(databases, phones) { skew }.check() }
+
+    val cases: List<SyncCase> = listOf(
+        case("what only one side changed reaches the other") { oneSided() },
+        case("every field of every kind of row travels both ways") { allFields() },
+        case("changes of both sides to a list add up") { lists() },
+        case("the same field changed on both sides is asked") { sameField() },
+        case("fields that belong together are asked together") { together() },
+        case("a row with an open question waits, everything else goes on") { waitingRow() },
+        case("deleted on the server and changed on the phone is asked") { deletedOnServer() },
+        case("deleted on the phone and changed on the server is asked") { deletedOnPhone() },
+        case("a deletion that meets no change is no question") { plainDeletions() },
+        case("deleting a row with an open question asks about the deletion") { deletedWhileOpen() },
+        case("an entry the server still uses is archived or kept") { inUse() },
+        case("an entry deleted on the phone that the server starts to use is asked") { inUseByNews() },
+        case("an entry deleted on the server but used on the phone comes back archived") { comesBackArchived() },
+        case("an entry stays deleted when only an older version of a row used it") { staysDeleted() },
+        case("entries of the same name become one") { sameName() },
+        case("entries of the same name that are different things stay apart") { differentThings() },
+        case("entries go out before the rows that use them, deletions after") { order() },
+        case("a lost message leaves no duplicate and no question") { lostMessages() },
+        case("a change after a lost answer is never undone silently") { afterLostAnswer() },
+        case("a change taken back while it is still under way") { takenBack() },
+        case("an earlier change arrives while a later one is sent") { overtaken() },
+        case("a form open while the server's change arrives") { openForm() },
+        case("a form open while the server deletes the row") { openFormDeleted() },
+        case("the first contact of two filled databases") { firstContact() },
+        case("a restored server gets back what it lost") { restored() },
+        case("a database file put back from outside is noticed") { rolledBack() },
+        case("a new version of the app loads everything once more") { newVersion() },
+        case("the clock of the phone decides nothing", skew = 26 * 3_600_000L) { wrongClock() },
+        case("two phones and the web", phones = 2) { twoPhones() },
+        case("what the server refuses is shown and can be put right") { refused() },
+        case("a built-in symptom the server does not know yet") { unknownSeed() },
+        case("every page can be stored on its own") { pages() },
+        case("an interrupted load goes on where it stopped") { interrupted() },
+        case("therapy phases come from the server only") { schedules() },
+        case("rows keep who created them") { origins() },
+        case("many questions are answered at once") { answerAll() },
+        case("the server takes only what fits") { strictServer() },
+    )
+
+    /** Every kind of history; each finds other mistakes. */
+    val histories: List<SyncHistory> = listOf(
+        SyncHistory("one phone"),
+        SyncHistory("one phone, no message lost", loss = 0.0),
+        SyncHistory("three phones", phones = 3),
+        SyncHistory("two phones that make entries of the same name", phones = 2, sameNames = true, ownData = true),
+        SyncHistory("a server restored from a backup", phones = 2, restore = true),
+        SyncHistory("a phone and a server that both have data", ownData = true, loss = 0.1),
+    )
+
+    /** Plays [runs] random histories, the first with [seed]; the same seed gives the same history. */
+    fun play(databases: List<SqlDatabase>, history: SyncHistory, seed: Long, runs: Int): SyncHistoryResult {
+        var questions = 0
+        var unneeded = 0
+        var joined = 0
+        val failures = ArrayList<String>()
+        for (n in seed until seed + runs) {
+            val run = SyncHistoryRun(databases, history, n)
+            try {
+                run.play()
+            } catch (e: Throwable) {
+                val trace = if (e is IllegalStateException || e is AssertionError) "" else e.stackTrace.take(12).joinToString("\n    at ", "\n    at ")
+                failures += "${history.name}, seed $n: ${e.message ?: e}$trace${run.story(e.message.orEmpty())}"
+            }
+            questions += run.questions
+            unneeded += run.unneeded
+            joined += run.joined
+        }
+        return SyncHistoryResult(runs, questions, unneeded, joined, failures)
+    }
+
+    // ---- Changes -------------------------------------------------------------------------
+
+    private fun SyncWorld.oneSided() {
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        val water = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        assertEquals("Reis", phone.value(Tables.foodItems, rice, "name"))
+        assertInStep()
+
+        val meal = phone.create(Tables.mealEntries, "foodIds" to listOf(rice), "comment" to "Mittag")
+        phone.sync()
+        assertEquals(listOf(rice), server.value(Tables.mealEntries, meal, "foodIds"))
+        assertEquals("device:phone-1", server.stored(Tables.mealEntries, meal)!!.updatedBy)
+        assertInStep()
+
+        // Each side changes something else, partly in the same row.
+        server.edit(Tables.drinkEntries, water, "volumeMl" to 300)
+        phone.edit(Tables.drinkEntries, water, "comment" to "Tee")
+        phone.edit(Tables.mealEntries, meal, "size" to "SMALL")
+        phone.sync()
+        assertEquals(300L, phone.value(Tables.drinkEntries, water, "volumeMl"))
+        assertEquals("Tee", server.value(Tables.drinkEntries, water, "comment"))
+        assertEquals("SMALL", server.value(Tables.mealEntries, meal, "size"))
+        assertInStep()
+
+        // A field emptied on one side is a change like any other.
+        phone.edit(Tables.mealEntries, meal, "comment" to null)
+        server.edit(Tables.drinkEntries, water, "comment" to null)
+        phone.sync()
+        assertNull(server.value(Tables.mealEntries, meal, "comment"))
+        assertNull(phone.value(Tables.drinkEntries, water, "comment"))
+        assertInStep()
+
+        // Changed and changed back: nothing to send.
+        phone.edit(Tables.drinkEntries, water, "volumeMl" to 400)
+        phone.edit(Tables.drinkEntries, water, "volumeMl" to 300)
+        val rev = server.stored(Tables.drinkEntries, water)!!.rev
+        phone.sync()
+        assertEquals(rev, server.stored(Tables.drinkEntries, water)!!.rev)
+        assertInStep()
+    }
+
+    private fun SyncWorld.allFields() {
+        val symptom = server.create(Tables.symptomDefs)
+        val container = server.create(Tables.containers)
+        val food = server.create(Tables.foodItems)
+        val tag = server.create(Tables.tags)
+        val medication = server.create(Tables.medicationDefs)
+        phone.sync()
+        fun documents(name: String) = arrayOf<Pair<String, Any?>>(
+            "diagnoses" to JsonArray(listOf(buildJsonObject { put("text", "MCAS $name"); put("status", "CONFIRMED"); put("since", "2020") })),
+            "intolerances" to JsonArray(listOf(buildJsonObject { put("substance", "Metamizol $name"); put("kind", "DRUG"); put("reaction", "Flush"); put("severe", true) })),
+            "emergencyMeds" to JsonArray(listOf(buildJsonObject { put("medicationDefId", medication); put("name", "Pen $name"); put("dose", "0,3 mg"); put("instructions", "Oberschenkel") })),
+            "contacts" to JsonArray(listOf(buildJsonObject { put("name", "Alex $name"); put("relation", "Familie"); put("phone", "0123") })),
+            "doctors" to JsonArray(listOf(buildJsonObject { put("name", "Praxis $name"); put("specialty", "Allergologie"); put("phone", "0456"); put("address", "Ort") })),
+        )
+        val first = mapOf(
+            Tables.containers to arrayOf("name" to "Becher", "volumeMl" to 300, "sortOrder" to 2, "isActive" to false),
+            Tables.foodItems to arrayOf(
+                "name" to "Lachs", "category" to "FISH", "isProteinRich" to true, "isHistamineRich" to true, "isActive" to false,
+                "histamineLevel" to 2, "isLiberator" to true, "isDaoBlocker" to true, "tolerance" to "AVOID", "notes" to "frisch",
+            ),
+            Tables.symptomDefs to arrayOf("name" to "Schwindel", "organSystem" to "CARDIO", "sortOrder" to 3, "isActive" to false),
+            Tables.tags to arrayOf(
+                "name" to "Hitze", "category" to "SYMPTOM", "color" to "#ff0000", "sortOrder" to 4, "isActive" to false, "symptomDefId" to symptom,
+            ),
+            Tables.medicationDefs to arrayOf(
+                "name" to "Famotidin", "unit" to "Stück", "defaultDose" to 1.5, "sortOrder" to 5, "isActive" to false, "kind" to "H2",
+                "asNeeded" to true, "brand" to "Marke", "excipients" to "Laktose",
+            ),
+            Tables.dailyLogs to arrayOf(
+                "date" to "2026-11-20", "weightMorningKg" to 61.5, "weightEveningKg" to 62.0, "energyLevel" to -2, "sleepStartTime" to 1_795_000_000_000L,
+                "firstDrinkTime" to 1_795_030_000_000L, "urinVolumeMl" to 1500, "urinSG" to 1.01, "comment" to "ruhig", "symptomFree" to false,
+            ),
+            Tables.drinkEntries to arrayOf("containerId" to container, "volumeMl" to 330, "isNight" to true, "comment" to "Wasser"),
+            Tables.mealEntries to arrayOf("size" to "SNACK", "preparation" to "FRESH", "comment" to "Snack", "foodIds" to listOf(food)),
+            Tables.dayTags to arrayOf("tagId" to tag, "timestamp" to now, "comment" to "Termin"),
+            Tables.medicationEntries to arrayOf("medicationDefId" to medication, "dose" to 10.0, "comment" to "morgens"),
+            Tables.nightEntries to arrayOf("drinkVolumeMl" to 100, "comment" to "Durst"),
+            Tables.episodes to arrayOf(
+                "endTime" to now + 3_600_000, "grade" to 3, "suspectedFoodIds" to listOf(food), "suspectedTagIds" to listOf(tag), "comment" to "abends",
+            ),
+            Tables.symptomEntries to arrayOf("timeApprox" to true, "symptomDefId" to symptom, "severity" to 3, "durationMin" to 45, "comment" to "Hände"),
+            Tables.vitalEntries to arrayOf("position" to "SUPINE", "heartRate" to 66, "systolic" to 118, "diastolic" to 76, "spo2" to 98, "comment" to "liegend"),
+            Tables.profile to arrayOf<Pair<String, Any?>>(
+                "name" to "Erika Muster", "birthDate" to "1990-05-01", "bloodType" to "0+", *documents("1"), "emergencyPlan" to "Plan",
+                "emergencyPlanAuthor" to "Praxis", "emergencyPlanDate" to "2026-01-01", "anesthesiaNotes" to "Narkose", "notes" to "Notiz",
+            ),
+        )
+        val second = mapOf(
+            Tables.containers to arrayOf("name" to "Tasse", "volumeMl" to 200, "sortOrder" to 7, "isActive" to true),
+            Tables.foodItems to arrayOf(
+                "name" to "Reis", "category" to "GRAIN", "isProteinRich" to false, "isHistamineRich" to false, "isActive" to true,
+                "histamineLevel" to null, "isLiberator" to false, "isDaoBlocker" to false, "tolerance" to "SAFE", "notes" to null,
+            ),
+            Tables.symptomDefs to arrayOf("name" to "Husten", "organSystem" to "RESPIRATORY", "sortOrder" to 8, "isActive" to true),
+            Tables.tags to arrayOf("name" to "Kälte", "category" to "ENVIRONMENT", "color" to null, "sortOrder" to 9, "isActive" to true, "symptomDefId" to null),
+            Tables.medicationDefs to arrayOf(
+                "name" to "Cromo", "unit" to "ml", "defaultDose" to null, "sortOrder" to 1, "isActive" to true, "kind" to null,
+                "asNeeded" to false, "brand" to null, "excipients" to null,
+            ),
+            Tables.dailyLogs to arrayOf(
+                "weightMorningKg" to 60.0, "weightEveningKg" to null, "energyLevel" to 1, "sleepStartTime" to null,
+                "firstDrinkTime" to null, "urinVolumeMl" to null, "urinSG" to null, "comment" to null, "symptomFree" to true,
+            ),
+            Tables.drinkEntries to arrayOf(
+                "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "containerId" to null, "volumeMl" to 100, "isNight" to false, "comment" to null,
+            ),
+            Tables.mealEntries to arrayOf(
+                "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "size" to "LARGE", "preparation" to null, "comment" to null, "foodIds" to emptyList<String>(),
+            ),
+            Tables.dayTags to arrayOf("date" to "2026-11-21", "timestamp" to null, "comment" to null),
+            Tables.medicationEntries to arrayOf("date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "dose" to null, "comment" to null),
+            Tables.nightEntries to arrayOf("date" to "2026-11-21", "wakeTime" to 1_795_300_000_000L, "drinkVolumeMl" to null, "comment" to null),
+            Tables.episodes to arrayOf(
+                "date" to "2026-11-21", "startTime" to 1_795_300_000_000L, "endTime" to null, "grade" to 1, "suspectedFoodIds" to emptyList<String>(),
+                "suspectedTagIds" to emptyList<String>(), "comment" to null,
+            ),
+            Tables.symptomEntries to arrayOf(
+                "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "timeApprox" to false, "severity" to 1, "durationMin" to null, "comment" to null,
+            ),
+            Tables.vitalEntries to arrayOf(
+                "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "position" to "STANDING", "heartRate" to 90, "systolic" to null,
+                "diastolic" to null, "spo2" to null, "comment" to null,
+            ),
+            Tables.profile to arrayOf<Pair<String, Any?>>(
+                "name" to "Max Muster", "birthDate" to null, "bloodType" to null, *documents("2"), "emergencyPlan" to null,
+                "emergencyPlanAuthor" to null, "emergencyPlanDate" to null, "anesthesiaNotes" to null, "notes" to null,
+            ),
+        )
+        fun assertFields(side: SyncWorld.Side, spec: TableSpec, id: String, fields: Array<out Pair<String, Any?>>) {
+            for ((field, value) in fields) {
+                assertTrue(Values.same(value, side.value(spec, id, field)), "${spec.name}.$field on $side: ${side.value(spec, id, field)} instead of $value")
+            }
+        }
+
+        val ids = first.mapValues { (spec, fields) -> phone.create(spec, *fields) }
+        val episode = ids.getValue(Tables.episodes)
+        phone.edit(Tables.symptomEntries, ids.getValue(Tables.symptomEntries), "episodeId" to episode)
+        phone.sync()
+        assertEquals(episode, server.value(Tables.symptomEntries, ids.getValue(Tables.symptomEntries), "episodeId"))
+        for ((spec, fields) in first) assertFields(server, spec, ids.getValue(spec), fields)
+        assertInStep()
+
+        for ((spec, fields) in second) server.edit(spec, ids.getValue(spec), *fields)
+        server.edit(Tables.symptomEntries, ids.getValue(Tables.symptomEntries), "episodeId" to null)
+        phone.sync()
+        for ((spec, fields) in second) assertFields(phone, spec, ids.getValue(spec), fields)
+        assertInStep()
+
+        // And back, each as a change of a row that both have.
+        for ((spec, fields) in first) phone.edit(spec, ids.getValue(spec), *fields.filter { it.first != "date" || spec != Tables.dailyLogs }.toTypedArray())
+        phone.sync()
+        for ((spec, fields) in first) assertFields(server, spec, ids.getValue(spec), fields)
+        assertInStep()
+    }
+
+    private fun SyncWorld.lists() {
+        val (a, b, c, d) = listOf("A", "B", "C", "D").map { server.create(Tables.foodItems, "name" to it) }
+        val meal = server.create(Tables.mealEntries, "foodIds" to listOf(a, b))
+        val reaction = server.create(Tables.episodes, "suspectedFoodIds" to listOf(a, b))
+        phone.sync()
+        phone.edit(Tables.mealEntries, meal, "foodIds" to listOf(a, b, c))
+        server.edit(Tables.mealEntries, meal, "foodIds" to listOf(b, d))
+        phone.edit(Tables.episodes, reaction, "suspectedFoodIds" to listOf(b))
+        server.edit(Tables.episodes, reaction, "suspectedFoodIds" to listOf(a, b, d))
+        phone.sync()
+        assertEquals(listOf(b, c, d), server.value(Tables.mealEntries, meal, "foodIds"))
+        assertEquals(listOf(b, d), server.value(Tables.episodes, reaction, "suspectedFoodIds"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.sameField() {
+        val (first, second, third) = List(3) { server.create(Tables.drinkEntries, "volumeMl" to 200) }
+        phone.sync()
+        for (id in listOf(first, second)) {
+            phone.edit(Tables.drinkEntries, id, "volumeMl" to 300)
+            server.edit(Tables.drinkEntries, id, "volumeMl" to 400)
+        }
+        // The same change on both sides needs no question.
+        phone.edit(Tables.drinkEntries, third, "volumeMl" to 500)
+        server.edit(Tables.drinkEntries, third, "volumeMl" to 500)
+        phone.sync()
+        val issues = phone.sync.issues()
+        assertEquals(setOf(first, second), issues.map { it.id }.toSet())
+        for (issue in issues) {
+            assertNull(issue.question)
+            assertEquals(setOf("volumeMl"), issue.fields)
+            assertEquals(300L, issue.phone.fields["volumeMl"])
+            assertEquals(400L, issue.server!!.fields["volumeMl"])
+            assertEquals("web", issue.serverUpdatedBy)
+        }
+        // Until then each side shows its own value.
+        assertEquals(300L, phone.value(Tables.drinkEntries, first, "volumeMl"))
+        assertEquals(400L, server.value(Tables.drinkEntries, first, "volumeMl"))
+
+        phone.sync.answer("drink_entries", first, SyncAnswer.Fields(mapOf("volumeMl" to PHONE)))
+        phone.sync.answer("drink_entries", second, SyncAnswer.Fields(mapOf("volumeMl" to SERVER)))
+        phone.sync()
+        assertEquals(300L, server.value(Tables.drinkEntries, first, "volumeMl"))
+        assertEquals(400L, phone.value(Tables.drinkEntries, second, "volumeMl"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.together() {
+        val (cetirizine, famotidine) = listOf("Cetirizin", "Famotidin").map { server.create(Tables.medicationDefs, "name" to it) }
+        val intake = server.create(Tables.medicationEntries, "medicationDefId" to cetirizine, "dose" to 10.0, "comment" to "morgens")
+        phone.sync()
+        phone.edit(Tables.medicationEntries, intake, "medicationDefId" to famotidine, "dose" to 40.0)
+        server.edit(Tables.medicationEntries, intake, "dose" to 20.0, "comment" to "mittags")
+        phone.sync()
+        val issue = phone.question()
+        assertEquals(setOf("medicationDefId"), issue.fields)
+        assertEquals(listOf(famotidine, 40.0), listOf(issue.phone.fields["medicationDefId"], issue.phone.fields["dose"]))
+        assertEquals("mittags", phone.value(Tables.medicationEntries, intake, "comment"), "what only the server changed is taken")
+        phone.sync.answer("medication_entries", intake, SyncAnswer.Fields(mapOf("medicationDefId" to SERVER)))
+        assertEquals(cetirizine, phone.value(Tables.medicationEntries, intake, "medicationDefId"))
+        assertEquals(20.0, phone.value(Tables.medicationEntries, intake, "dose"))
+        phone.sync()
+        assertInStep()
+    }
+
+    private fun SyncWorld.waitingRow() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300, "comment" to "Handy")
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 400)
+        val other = phone.create(Tables.drinkEntries, "volumeMl" to 111)
+        phone.sync()
+        assertEquals(setOf("volumeMl"), phone.question().fields)
+        assertNull(server.value(Tables.drinkEntries, drink, "comment"), "the row waits as a whole")
+        assertEquals(111L, server.value(Tables.drinkEntries, other, "volumeMl"), "other rows do not")
+        assertEquals(0, phone.sync.pending().count)
+
+        // The server changes the row again: the question stays and shows the newer value, the rest is taken.
+        val night = "isNight"
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 450, night to true)
+        phone.sync()
+        val issue = phone.question()
+        assertEquals(setOf("volumeMl"), issue.fields)
+        assertEquals(450L, issue.server!!.fields["volumeMl"])
+        assertEquals(true, phone.value(Tables.drinkEntries, drink, night))
+        // Both now change the comment as well: another field to ask, the first is not forgotten.
+        server.edit(Tables.drinkEntries, drink, "comment" to "Web")
+        phone.sync()
+        assertEquals(setOf("volumeMl", "comment"), phone.question().fields)
+
+        // One answer at a time; then the person types the server's value, which answers the other.
+        phone.sync.answer("drink_entries", drink, SyncAnswer.Fields(mapOf("comment" to PHONE)))
+        assertEquals(setOf("volumeMl"), phone.question().fields)
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 450)
+        phone.assertNoQuestions()
+        phone.sync()
+        assertEquals("Handy", server.value(Tables.drinkEntries, drink, "comment"))
+        assertInStep()
+    }
+
+    // ---- Deletions -----------------------------------------------------------------------
+
+    private fun SyncWorld.deletedOnServer() {
+        val drinks = List(2) { server.create(Tables.drinkEntries, "volumeMl" to 200, "comment" to "Tee", "isNight" to true) }
+        val day = server.create(Tables.dailyLogs, "weightMorningKg" to 60.0, "comment" to "gut")
+        phone.sync()
+        for (id in drinks) {
+            phone.edit(Tables.drinkEntries, id, "volumeMl" to 300)
+            server.delete(Tables.drinkEntries, id)
+        }
+        // A check-in is only deleted by an import.
+        phone.edit(Tables.dailyLogs, day, "energyLevel" to 2)
+        server.put(Tables.dailyLogs, id = day, deleted = true, source = "import")
+        phone.sync()
+        assertEquals(List(3) { SyncQuestion.DELETED_ON_SERVER }, phone.sync.issues().map { it.question })
+        assertTrue(phone.isLive(Tables.drinkEntries, drinks[0]), "still there until the person decides")
+
+        phone.sync.answer("drink_entries", drinks[0], SyncAnswer.Keep)
+        phone.sync.answer("drink_entries", drinks[1], SyncAnswer.Delete)
+        phone.sync.answer("daily_logs", day, SyncAnswer.Keep)
+        phone.sync()
+        assertEquals(listOf(300L, "Tee", true), listOf("volumeMl", "comment", "isNight").map { server.value(Tables.drinkEntries, drinks[0], it) })
+        assertFalse(phone.isLive(Tables.drinkEntries, drinks[1]))
+        assertEquals(listOf(60.0, "gut", 2L), listOf("weightMorningKg", "comment", "energyLevel").map { server.value(Tables.dailyLogs, day, it) })
+        assertInStep()
+    }
+
+    private fun SyncWorld.deletedOnPhone() {
+        val drinks = List(2) { server.create(Tables.drinkEntries, "volumeMl" to 200) }
+        phone.sync()
+        for (id in drinks) {
+            phone.delete(Tables.drinkEntries, id)
+            server.edit(Tables.drinkEntries, id, "volumeMl" to 400)
+        }
+        phone.sync()
+        assertEquals(List(2) { SyncQuestion.DELETED_ON_PHONE }, phone.sync.issues().map { it.question })
+        assertTrue(server.isLive(Tables.drinkEntries, drinks[0]))
+        assertFalse(phone.isLive(Tables.drinkEntries, drinks[0]))
+
+        phone.sync.answer("drink_entries", drinks[0], SyncAnswer.Keep)
+        phone.sync.answer("drink_entries", drinks[1], SyncAnswer.Delete)
+        phone.sync()
+        assertEquals(400L, phone.value(Tables.drinkEntries, drinks[0], "volumeMl"))
+        assertFalse(server.isLive(Tables.drinkEntries, drinks[1]))
+        assertInStep()
+    }
+
+    private fun SyncWorld.plainDeletions() {
+        val (here, there, both, never) = List(4) { server.create(Tables.drinkEntries) }
+        phone.sync()
+        phone.delete(Tables.drinkEntries, here)
+        server.delete(Tables.drinkEntries, there)
+        phone.edit(Tables.drinkEntries, both, "volumeMl" to 999)
+        phone.delete(Tables.drinkEntries, both)
+        server.edit(Tables.drinkEntries, both, "volumeMl" to 111)
+        server.delete(Tables.drinkEntries, both)
+        val unsent = phone.create(Tables.drinkEntries)
+        phone.delete(Tables.drinkEntries, unsent)
+        phone.sync()
+        for (id in listOf(here, there, both)) assertFalse(server.isLive(Tables.drinkEntries, id) || phone.isLive(Tables.drinkEntries, id))
+        assertNull(server.stored(Tables.drinkEntries, unsent), "the server never hears of it")
+        assertTrue(phone.isLive(Tables.drinkEntries, never))
+        assertInStep()
+
+        // The entries of a deleted reaction stay, without the link – also one the phone adds before it knows.
+        val symptom = server.create(Tables.symptomDefs)
+        val reaction = server.create(Tables.episodes)
+        val known = server.create(Tables.symptomEntries, "symptomDefId" to symptom, "episodeId" to reaction)
+        phone.sync()
+        server.delete(Tables.episodes, reaction)
+        val added = phone.create(Tables.symptomEntries, "symptomDefId" to symptom, "episodeId" to reaction)
+        phone.sync()
+        for (id in listOf(known, added)) assertNull(server.value(Tables.symptomEntries, id, "episodeId"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.deletedWhileOpen() {
+        val drinks = List(2) { server.create(Tables.drinkEntries, "volumeMl" to 200) }
+        phone.sync()
+        for (id in drinks) {
+            phone.edit(Tables.drinkEntries, id, "volumeMl" to 300)
+            server.edit(Tables.drinkEntries, id, "volumeMl" to 400)
+        }
+        phone.sync()
+        for (id in drinks) phone.delete(Tables.drinkEntries, id)
+        phone.sync()
+        for (issue in phone.sync.issues()) assertEquals(SyncQuestion.DELETED_ON_PHONE to setOf("volumeMl"), issue.question to issue.fields)
+        for (id in drinks) assertTrue(server.isLive(Tables.drinkEntries, id))
+        phone.sync.answer("drink_entries", drinks[0], SyncAnswer.Delete)
+        phone.sync.answer("drink_entries", drinks[1], SyncAnswer.Keep)
+        // Kept, it still has two values.
+        assertEquals(null to setOf("volumeMl"), phone.question().let { it.question to it.fields })
+        phone.sync.answer("drink_entries", drinks[1], SyncAnswer.Fields(mapOf("volumeMl" to PHONE)))
+        phone.sync()
+        assertFalse(server.isLive(Tables.drinkEntries, drinks[0]))
+        assertEquals(300L, server.value(Tables.drinkEntries, drinks[1], "volumeMl"))
+        assertInStep()
+    }
+
+    // ---- Catalogues ----------------------------------------------------------------------
+
+    private fun SyncWorld.inUse() {
+        val foods = List(3) { server.create(Tables.foodItems, "name" to "Speise $it") }
+        phone.sync()
+        // Food challenges stay on the server; the phone cannot know that they use an entry.
+        for (id in foods) server.put(Tables.foodChallenges, "foodItemId" to id, "startDate" to today, "status" to "PLANNED")
+        for (id in foods) phone.delete(Tables.foodItems, id)
+        phone.sync()
+        assertEquals(List(3) { SyncQuestion.IN_USE }, phone.sync.issues().map { it.question })
+        phone.sync.answer("food_items", foods[0], SyncAnswer.Archive)
+        phone.sync.answer("food_items", foods[1], SyncAnswer.Keep)
+        // It cannot be deleted, so that is no answer.
+        phone.sync.answer("food_items", foods[2], SyncAnswer.Delete)
+        assertEquals(foods[2], phone.question().id)
+        phone.sync.answer("food_items", foods[2], SyncAnswer.Keep)
+        phone.sync()
+        assertEquals(false, server.value(Tables.foodItems, foods[0], "isActive"))
+        assertEquals(true, phone.value(Tables.foodItems, foods[1], "isActive"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.inUseByNews() {
+        val food = server.create(Tables.foodItems)
+        phone.sync()
+        phone.delete(Tables.foodItems, food)
+        val meal = server.create(Tables.mealEntries, "foodIds" to listOf(food))
+        phone.sync()
+        assertEquals(SyncQuestion.IN_USE, phone.question().question)
+        assertEquals(listOf(food), phone.value(Tables.mealEntries, meal, "foodIds"))
+        phone.sync.answer("food_items", food, SyncAnswer.Archive)
+        phone.sync()
+        assertEquals(false, server.value(Tables.foodItems, food, "isActive"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.comesBackArchived() {
+        val (food, changed) = List(2) { server.create(Tables.foodItems, "name" to "Speise $it", "notes" to "frisch") }
+        val tag = server.create(Tables.tags)
+        phone.sync()
+        server.delete(Tables.foodItems, food)
+        server.delete(Tables.foodItems, changed)
+        server.delete(Tables.tags, tag)
+        val meal = phone.create(Tables.mealEntries, "foodIds" to listOf(food, changed))
+        val reaction = phone.create(Tables.episodes, "suspectedTagIds" to listOf(tag))
+        phone.edit(Tables.foodItems, changed, "tolerance" to "SAFE")
+        phone.sync()
+        assertEquals(listOf(food, changed), server.value(Tables.mealEntries, meal, "foodIds"))
+        assertEquals(listOf(tag), server.value(Tables.episodes, reaction, "suspectedTagIds"))
+        assertEquals(listOf(false, "Speise 0", "frisch"), listOf("isActive", "name", "notes").map { server.value(Tables.foodItems, food, it) })
+        assertEquals(listOf(false, "SAFE"), listOf("isActive", "tolerance").map { server.value(Tables.foodItems, changed, it) })
+        assertEquals(false, server.value(Tables.tags, tag, "isActive"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.staysDeleted() {
+        val food = server.create(Tables.foodItems)
+        val meal = server.create(Tables.mealEntries, "foodIds" to listOf(food))
+        val reaction = server.create(Tables.episodes)
+        val other = server.create(Tables.episodes)
+        val symptom = server.create(Tables.symptomDefs)
+        val entry = server.create(Tables.symptomEntries, "symptomDefId" to symptom, "episodeId" to reaction)
+        phone.sync()
+        phone.edit(Tables.mealEntries, meal, "size" to "SMALL")
+        server.edit(Tables.mealEntries, meal, "foodIds" to emptyList<String>())
+        server.edit(Tables.symptomEntries, entry, "episodeId" to other)
+        server.delete(Tables.foodItems, food)
+        server.delete(Tables.episodes, reaction)
+        // The rows change once more, so with small pages the deletions arrive before the rows that no longer point there.
+        server.edit(Tables.mealEntries, meal, "comment" to "ohne")
+        server.edit(Tables.symptomEntries, entry, "comment" to "umgehängt")
+        phone.sync(Net(pageSize = 1))
+        assertFalse(phone.isLive(Tables.foodItems, food))
+        assertEquals(other, phone.value(Tables.symptomEntries, entry, "episodeId"))
+        assertEquals("SMALL", server.value(Tables.mealEntries, meal, "size"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.sameName() {
+        val theirs = server.create(Tables.foodItems, "name" to "Reis", "notes" to "Basmati", "tolerance" to "SAFE")
+        val blank = server.create(Tables.foodItems, "name" to "Apfel")
+        val glass = server.create(Tables.containers, "name" to "Glas", "volumeMl" to 250, "sortOrder" to 3)
+        val stress = server.create(Tables.tags, "name" to "Stress", "category" to "TRIGGER")
+        val pills = server.create(Tables.medicationDefs, "name" to "Cetirizin", "unit" to "mg", "brand" to "Marke")
+
+        val mine = phone.create(Tables.foodItems, "name" to "reis ", "tolerance" to "AVOID")
+        val apple = phone.create(Tables.foodItems, "name" to "apfel", "notes" to "sauer", "category" to "FRUIT")
+        val cup = phone.create(Tables.containers, "name" to "glas", "volumeMl" to 250, "sortOrder" to 9)
+        val myStress = phone.create(Tables.tags, "name" to "STRESS", "category" to "TRIGGER")
+        val myPills = phone.create(Tables.medicationDefs, "name" to "cetirizin", "unit" to "MG", "defaultDose" to 10.0)
+        val meal = phone.create(Tables.mealEntries, "foodIds" to listOf(mine, apple))
+        val drink = phone.create(Tables.drinkEntries, "containerId" to cup)
+        val day = phone.create(Tables.dayTags, "tagId" to myStress)
+        val reaction = phone.create(Tables.episodes, "suspectedFoodIds" to listOf(mine), "suspectedTagIds" to listOf(myStress))
+        val intake = phone.create(Tables.medicationEntries, "medicationDefId" to myPills)
+        val pen = buildJsonObject { put("medicationDefId", myPills); put("name", "Cetirizin"); put("dose", null as String?); put("instructions", null as String?) }
+        phone.create(Tables.profile, "emergencyMeds" to JsonArray(listOf(pen)))
+        phone.sync()
+
+        // Only what differs is asked: here the tolerance. Spelling and order are the server's.
+        val issue = phone.question()
+        assertEquals(theirs to setOf("tolerance"), issue.id to issue.fields)
+        assertEquals("AVOID" to "SAFE", issue.phone.fields["tolerance"] to issue.server!!.fields["tolerance"])
+        assertEquals("Reis", phone.value(Tables.foodItems, theirs, "name"))
+        phone.sync.answer("food_items", theirs, SyncAnswer.Fields(mapOf("tolerance" to PHONE)))
+        phone.sync()
+        assertEquals(listOf(theirs, blank).sorted(), server.value(Tables.mealEntries, meal, "foodIds"))
+        assertEquals(listOf("sauer", "FRUIT", "Apfel"), listOf("notes", "category", "name").map { server.value(Tables.foodItems, blank, it) })
+        assertEquals(listOf("AVOID", "Basmati"), listOf("tolerance", "notes").map { server.value(Tables.foodItems, theirs, it) })
+        assertEquals(glass, server.value(Tables.drinkEntries, drink, "containerId"))
+        assertEquals(3L, server.value(Tables.containers, glass, "sortOrder"))
+        assertEquals(stress, server.value(Tables.dayTags, day, "tagId"))
+        assertEquals(listOf(theirs), server.value(Tables.episodes, reaction, "suspectedFoodIds"))
+        assertEquals(listOf(stress), server.value(Tables.episodes, reaction, "suspectedTagIds"))
+        assertEquals(pills, server.value(Tables.medicationEntries, intake, "medicationDefId"))
+        assertEquals("Marke", server.value(Tables.medicationDefs, pills, "brand"))
+        val saved = (server.value(Tables.profile, Ids.PROFILE_ID, "emergencyMeds") as JsonArray).single() as JsonObject
+        assertEquals(JsonPrimitive(pills), saved["medicationDefId"])
+        for ((spec, id) in listOf(Tables.foodItems to mine, Tables.containers to cup, Tables.tags to myStress, Tables.medicationDefs to myPills)) {
+            assertNull(server.stored(spec, id), "the server never sees the phone's own entry")
+        }
+        assertInStep()
+    }
+
+    private fun SyncWorld.differentThings() {
+        server.create(Tables.containers, "name" to "Glas", "volumeMl" to 250)
+        server.create(Tables.tags, "name" to "Sport", "category" to "TRIGGER")
+        server.create(Tables.medicationDefs, "name" to "Cetirizin", "unit" to "mg", "brand" to "Marke A")
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        val apart = listOf(
+            Tables.containers to phone.create(Tables.containers, "name" to "Glas", "volumeMl" to 300),
+            Tables.tags to phone.create(Tables.tags, "name" to "Sport", "category" to "ACTIVITY"),
+            Tables.medicationDefs to phone.create(Tables.medicationDefs, "name" to "Cetirizin", "unit" to "mg", "brand" to "Marke B"),
+            Tables.medicationDefs to phone.create(Tables.medicationDefs, "name" to "Cetirizin", "unit" to "Stück"),
+        )
+        phone.sync()
+        for ((spec, id) in apart) assertTrue(server.isLive(spec, id), spec.name)
+        assertInStep()
+
+        // The phone had the server's rice when the person made a second one: they want two.
+        val second = phone.create(Tables.foodItems, "name" to "Reis")
+        phone.sync()
+        assertTrue(server.isLive(Tables.foodItems, second) && server.isLive(Tables.foodItems, rice))
+        assertInStep()
+    }
+
+    private fun SyncWorld.order() {
+        val food = server.create(Tables.foodItems)
+        val meal = server.create(Tables.mealEntries, "foodIds" to listOf(food))
+        val open = server.create(Tables.foodItems, "name" to "Milch")
+        val waiting = server.create(Tables.mealEntries, "foodIds" to listOf(open), "comment" to "alt")
+        phone.sync()
+        // One run: a new entry before the meal that uses it, the old one after the meal that no longer does.
+        val sent = ArrayList<List<String>>()
+        val net = object : Net() {
+            override fun sending(input: SyncPushInput) {
+                sent += input.items.map { "${it.table}${if (it.deleted) "-" else ""}" }
+            }
+        }
+        val fresh = phone.create(Tables.foodItems, "name" to "Hafer")
+        phone.edit(Tables.mealEntries, meal, "foodIds" to listOf(fresh))
+        phone.delete(Tables.foodItems, food)
+        phone.sync(net)
+        assertEquals(listOf(listOf("food_items", "meal_entries", "food_items-")), sent)
+        assertInStep()
+
+        // The meal waits for an answer, so the entry it used on the server waits too – without a question of its own.
+        phone.edit(Tables.mealEntries, waiting, "comment" to "Handy", "foodIds" to emptyList<String>())
+        server.edit(Tables.mealEntries, waiting, "comment" to "Web")
+        phone.delete(Tables.foodItems, open)
+        phone.sync()
+        assertEquals(waiting, phone.question().id)
+        assertTrue(server.isLive(Tables.foodItems, open))
+        phone.sync.answer("meal_entries", waiting, SyncAnswer.Fields(mapOf("comment" to PHONE)))
+        phone.sync()
+        assertFalse(server.isLive(Tables.foodItems, open))
+        assertInStep()
+    }
+
+    // ---- A connection that breaks --------------------------------------------------------
+
+    /** Loses the first message of its kind: the phone's changes on the way there, or the server's answer. */
+    private class Breaking(private val answer: Boolean) : Net() {
+        override fun sending(input: SyncPushInput) {
+            if (!answer) throw Lost()
+        }
+
+        override fun answering(answer: SyncPushResultDto) {
+            if (this.answer) throw Lost()
+        }
+    }
+
+    private fun SyncWorld.lostMessages() {
+        for (answer in listOf(false, true)) {
+            val food = phone.create(Tables.foodItems, "name" to "Speise $answer")
+            val drink = phone.create(Tables.drinkEntries, "volumeMl" to 200)
+            val day = phone.create(Tables.dailyLogs, "date" to if (answer) "2026-11-01" else "2026-11-02", "energyLevel" to 1)
+            assertFalse(phone.sync(Breaking(answer)))
+            assertEquals(answer, server.stored(Tables.drinkEntries, drink) != null)
+            // Before the phone knows more, the person goes on.
+            phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+            phone.edit(Tables.dailyLogs, day, "energyLevel" to 2)
+            phone.sync()
+            assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+            assertEquals(2L, server.value(Tables.dailyLogs, day, "energyLevel"))
+            assertTrue(server.isLive(Tables.foodItems, food))
+            assertInStep()
+
+            // A change and a deletion of rows both have.
+            phone.edit(Tables.drinkEntries, drink, "volumeMl" to 400)
+            phone.delete(Tables.foodItems, food)
+            assertFalse(phone.sync(Breaking(answer)))
+            phone.sync()
+            assertEquals(400L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+            assertFalse(server.isLive(Tables.foodItems, food))
+            assertInStep()
+
+            // Created, sent without an answer, deleted.
+            val gone = phone.create(Tables.drinkEntries)
+            assertFalse(phone.sync(Breaking(answer)))
+            phone.delete(Tables.drinkEntries, gone)
+            phone.sync()
+            assertFalse(server.isLive(Tables.drinkEntries, gone))
+            assertInStep()
+        }
+    }
+
+    private fun SyncWorld.afterLostAnswer() {
+        val meal = server.create(Tables.mealEntries, "preparation" to "FRESH")
+        phone.sync()
+        // Sent and arrived, taken back on the phone, and then the web changes something else in the row.
+        phone.edit(Tables.mealEntries, meal, "preparation" to "LEFTOVER")
+        assertFalse(phone.sync(Breaking(answer = true)))
+        phone.edit(Tables.mealEntries, meal, "preparation" to "FRESH")
+        server.edit(Tables.mealEntries, meal, "comment" to "Web")
+        phone.sync()
+        assertEquals("FRESH", phone.value(Tables.mealEntries, meal, "preparation"))
+        assertEquals(setOf("preparation"), phone.question().fields, "the phone cannot know who left the other value there")
+        phone.sync.answer("meal_entries", meal, SyncAnswer.Fields(mapOf("preparation" to PHONE)))
+        phone.sync()
+        assertEquals(listOf("FRESH", "Web"), listOf("preparation", "comment").map { server.value(Tables.mealEntries, meal, it) })
+        assertInStep()
+
+        // The same with a check-in the phone made: emptied again after it had arrived.
+        val day = phone.create(Tables.dailyLogs, "date" to "2026-11-01", "weightMorningKg" to 70.0)
+        assertFalse(phone.sync(Breaking(answer = true)))
+        phone.edit(Tables.dailyLogs, day, "weightMorningKg" to null)
+        server.edit(Tables.dailyLogs, day, "comment" to "Web")
+        phone.sync()
+        assertNull(phone.value(Tables.dailyLogs, day, "weightMorningKg"))
+        assertEquals(setOf("weightMorningKg"), phone.question().fields)
+        phone.sync.answer("daily_logs", day, SyncAnswer.Fields(mapOf("weightMorningKg" to PHONE)))
+
+        // A deletion arrived, and before the phone hears of it somebody brings the row back.
+        val drink = server.create(Tables.drinkEntries)
+        phone.sync()
+        phone.delete(Tables.drinkEntries, drink)
+        assertFalse(phone.sync(Breaking(answer = true)))
+        server.put(Tables.drinkEntries, id = drink, deleted = false)
+        phone.sync()
+        assertTrue(server.isLive(Tables.drinkEntries, drink))
+        assertEquals(SyncQuestion.DELETED_ON_PHONE, phone.question().question)
+        phone.sync.answer("drink_entries", drink, SyncAnswer.Keep)
+        phone.sync()
+        assertInStep()
+    }
+
+    /** The phone's changes leave it, but do not reach the server yet. */
+    private class Late : Net() {
+        lateinit var input: SyncPushInput
+
+        override fun sending(input: SyncPushInput) {
+            this.input = input
+            throw Lost()
+        }
+    }
+
+    private fun SyncWorld.takenBack() {
+        // The late change arrives before or after the phone has synced again; either way what the person did last counts.
+        for (arrivesFirst in listOf(true, false)) {
+            val meal = server.create(Tables.mealEntries, "preparation" to "FRESH")
+            val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+            phone.sync()
+            phone.edit(Tables.mealEntries, meal, "preparation" to "LEFTOVER")
+            val change = Late().also { phone.sync(it) }
+            phone.edit(Tables.mealEntries, meal, "preparation" to "FRESH")
+            if (arrivesFirst) assertEquals("ok", server.push(1, change.input).results.single().status)
+            phone.sync()
+            if (!arrivesFirst) assertEquals("stale", server.push(1, change.input).results.single().status)
+            phone.sync()
+            assertEquals("FRESH", server.value(Tables.mealEntries, meal, "preparation"))
+            assertInStep()
+
+            // Kept although the server had deleted it – and then deleted after all.
+            phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+            server.delete(Tables.drinkEntries, drink)
+            phone.sync()
+            phone.sync.answer("drink_entries", drink, SyncAnswer.Keep)
+            val back = Late().also { phone.sync(it) }
+            phone.delete(Tables.drinkEntries, drink)
+            if (arrivesFirst) assertEquals("ok", server.push(1, back.input).results.single().status)
+            phone.sync()
+            if (!arrivesFirst) assertEquals("stale", server.push(1, back.input).results.single().status)
+            phone.sync()
+            assertFalse(server.isLive(Tables.drinkEntries, drink))
+            assertInStep()
+        }
+    }
+
+    private fun SyncWorld.overtaken() {
+        val known = server.create(Tables.mealEntries, "preparation" to "FRESH")
+        phone.sync()
+        val new = phone.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.edit(Tables.mealEntries, known, "preparation" to "LEFTOVER")
+        val first = Late().also { phone.sync(it) }
+        phone.edit(Tables.drinkEntries, new, "comment" to "Tee")
+        phone.edit(Tables.mealEntries, known, "comment" to "Mittag")
+        var results = emptyList<String>()
+        phone.sync(object : Net() {
+            override fun sending(input: SyncPushInput) {
+                if (results.isEmpty()) results = server.push(1, first.input).results.map { it.status }
+            }
+        })
+        assertEquals(listOf("ok", "ok"), results)
+        // The phone recognises its own earlier versions, so there is nothing to ask.
+        assertEquals(listOf(200L, "Tee"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, new, it) })
+        assertEquals(listOf("LEFTOVER", "Mittag"), listOf("preparation", "comment").map { server.value(Tables.mealEntries, known, it) })
+        assertInStep()
+    }
+
+    // ---- Forms ---------------------------------------------------------------------------
+
+    private fun SyncWorld.openForm() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        val day = server.create(Tables.dailyLogs, "energyLevel" to 0)
+        val gone = server.create(Tables.drinkEntries)
+        server.create(Tables.profile, "notes" to "alt")
+        phone.sync()
+        val drinkForm = phone.open(Tables.drinkEntries, drink)
+        val dayForm = phone.open(Tables.dailyLogs, day)
+        val goneForm = phone.open(Tables.drinkEntries, gone)
+        val profileForm = phone.open(Tables.profile, Ids.PROFILE_ID)
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 400, "comment" to "Web")
+        server.edit(Tables.dailyLogs, day, "energyLevel" to 1, "comment" to "Web")
+        server.edit(Tables.drinkEntries, gone, "comment" to "Web")
+        server.edit(Tables.profile, Ids.PROFILE_ID, "notes" to "Web")
+        phone.sync()
+        phone.assertNoQuestions()
+
+        phone.save(drinkForm, "volumeMl" to 300, "isNight" to true)
+        phone.save(dayForm, "energyLevel" to 2)
+        phone.delete(goneForm)
+        phone.save(profileForm, "notes" to "Handy", "name" to "Erika")
+        val issues = phone.sync.issues().associateBy { it.id }
+        assertEquals(setOf(drink, day, gone, Ids.PROFILE_ID), issues.keys)
+        assertEquals(setOf("volumeMl"), issues.getValue(drink).fields)
+        assertEquals(setOf("energyLevel"), issues.getValue(day).fields)
+        assertEquals(SyncQuestion.DELETED_ON_PHONE, issues.getValue(gone).question)
+        assertEquals(setOf("notes"), issues.getValue(Ids.PROFILE_ID).fields)
+        assertEquals(listOf(300L, "Web", true), listOf("volumeMl", "comment", "isNight").map { phone.value(Tables.drinkEntries, drink, it) })
+        assertEquals("Erika", phone.value(Tables.profile, Ids.PROFILE_ID, "name"))
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        assertFalse(server.isLive(Tables.drinkEntries, gone))
+        assertInStep()
+
+        // Two forms on this phone: the later edit of the same person simply counts.
+        val form = phone.open(Tables.drinkEntries, drink)
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 500)
+        phone.save(form, "volumeMl" to 600)
+        phone.assertNoQuestions()
+        phone.sync()
+        assertEquals(600L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.openFormDeleted() {
+        val drinks = List(2) { server.create(Tables.drinkEntries, "volumeMl" to 200, "comment" to "Tee") }
+        phone.sync()
+        val forms = drinks.map { phone.open(Tables.drinkEntries, it) }
+        for (id in drinks) server.delete(Tables.drinkEntries, id)
+        phone.sync()
+        phone.save(forms[0], "volumeMl" to 300)
+        assertEquals(SyncQuestion.DELETED_ON_SERVER, phone.question().question)
+        phone.sync()
+        assertFalse(server.isLive(Tables.drinkEntries, drinks[0]), "not before the person decides")
+        phone.sync.answer("drink_entries", drinks[0], SyncAnswer.Keep)
+        phone.sync()
+        assertEquals(listOf(300L, "Tee"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, drinks[0], it) })
+        // Deleting what is gone already is fine.
+        phone.delete(forms[1])
+        phone.sync()
+        assertInStep()
+
+        // What the person deleted on this phone does not come back with an old form.
+        val form = phone.open(Tables.drinkEntries, drinks[0])
+        phone.delete(Tables.drinkEntries, drinks[0])
+        val refused = assertFailsWith<ApiException> { phone.save(form, "volumeMl" to 1) }
+        assertEquals(ErrorCodes.DELETED, refused.code)
+    }
+
+    // ---- Two databases that already have something ----------------------------------------
+
+    private fun SyncWorld.firstContact() {
+        val (flush, itching, other) = SeedCatalog.symptoms.take(3).map { Ids.symptomId(it.key) }
+        // The same day on both sides; each filled in something else, and one field differs.
+        val day = server.create(Tables.dailyLogs, "date" to "2026-11-20", "weightMorningKg" to 60.0, "energyLevel" to 1)
+        phone.create(Tables.dailyLogs, "date" to "2026-11-20", "comment" to "Handy", "energyLevel" to 2)
+        server.create(Tables.profile, "name" to "Erika Muster", "notes" to "Web")
+        phone.create(Tables.profile, "bloodType" to "0+", "notes" to "Handy")
+        // Built-in symptoms exist on both sides; one renamed here, one archived there, one renamed on both.
+        phone.edit(Tables.symptomDefs, flush, "name" to "Hitzewelle")
+        server.edit(Tables.symptomDefs, itching, "isActive" to false)
+        phone.edit(Tables.symptomDefs, other, "name" to "Handy")
+        server.edit(Tables.symptomDefs, other, "name" to "Web")
+        val drink = phone.create(Tables.drinkEntries)
+        phone.sync()
+        val issues = phone.sync.issues().associate { it.id to it.fields }
+        assertEquals(mapOf(day to setOf("energyLevel"), Ids.PROFILE_ID to setOf("notes"), other to setOf("name")), issues)
+        assertEquals(listOf(60.0, "Handy"), listOf("weightMorningKg", "comment").map { phone.value(Tables.dailyLogs, day, it) })
+        assertEquals("Hitzewelle", server.value(Tables.symptomDefs, flush, "name"))
+        assertEquals(false, phone.value(Tables.symptomDefs, itching, "isActive"))
+        assertTrue(server.isLive(Tables.drinkEntries, drink))
+        phone.sync.answerAll(SERVER)
+        phone.sync()
+        assertEquals(listOf("Erika Muster", "0+", "Web"), listOf("name", "bloodType", "notes").map { server.value(Tables.profile, Ids.PROFILE_ID, it) })
+        assertInStep()
+    }
+
+    private fun SyncWorld.restored() {
+        val food = server.create(Tables.foodItems, "name" to "Reis")
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        val deleted = server.create(Tables.drinkEntries)
+        val renamed = Ids.symptomId(SeedCatalog.symptoms.first().key)
+        val medication = server.create(Tables.medicationDefs)
+        val old = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-01-01")
+        phone.sync()
+        val backup = server.db.dump()
+        // After the backup: changes, a new meal, a deletion, another phase.
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        server.edit(Tables.symptomDefs, renamed, "name" to "Hitzewelle")
+        server.delete(Tables.drinkEntries, deleted)
+        val meal = server.create(Tables.mealEntries, "foodIds" to listOf(food))
+        val new = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01")
+        phone.sync()
+        val unsent = phone.create(Tables.drinkEntries, "comment" to "unterwegs")
+
+        server.restore(backup)
+        val epochChanged = assertFailsWith<ApiException> { phone.sync() }
+        assertEquals(409 to ErrorCodes.EPOCH_CHANGED, epochChanged.status to epochChanged.code)
+        val push = assertFailsWith<ApiException> { server.push(1, SyncPushInput(phone.sync.begin().mark!!, emptyList())) }
+        assertEquals(ErrorCodes.EPOCH_CHANGED, push.code)
+        assertTrue(phone.isLive(Tables.mealEntries, meal), "nothing happens on the phone until the person decides")
+
+        phone.sync.startOver()
+        phone.sync()
+        assertTrue(server.isLive(Tables.mealEntries, meal) && server.isLive(Tables.drinkEntries, unsent), "what the server lost comes back")
+        assertFalse(phone.isLive(Tables.medicationSchedules, new), "only the server writes therapy phases")
+        assertTrue(phone.isLive(Tables.medicationSchedules, old))
+        val issues = phone.sync.issues().associateBy { it.id }
+        assertEquals(setOf(drink, deleted, renamed), issues.keys)
+        assertEquals(setOf("volumeMl"), issues.getValue(drink).fields)
+        assertEquals(setOf("name"), issues.getValue(renamed).fields)
+        assertEquals(SyncQuestion.DELETED_ON_PHONE, issues.getValue(deleted).question)
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        assertFalse(server.isLive(Tables.drinkEntries, deleted))
+        assertInStep()
+    }
+
+    private fun SyncWorld.rolledBack() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        val file = server.db.dump()
+        phone.create(Tables.drinkEntries)
+        phone.sync()
+        // The database file is put back while the server is stopped: same epoch, but the last changes are gone. The web
+        // app goes on and uses up their revs.
+        server.db.load(file)
+        assertEquals(ErrorCodes.EPOCH_CHANGED, assertFailsWith<ApiException> { phone.sync() }.code)
+        repeat(5) { server.edit(Tables.drinkEntries, drink, "volumeMl" to 300 + it) }
+        assertEquals(ErrorCodes.EPOCH_CHANGED, assertFailsWith<ApiException> { phone.sync() }.code)
+        phone.sync.startOver()
+        phone.sync()
+        phone.sync.answerAll(SERVER)
+        phone.sync()
+        assertInStep()
+    }
+
+    private fun SyncWorld.newVersion() {
+        val foods = List(3) { server.create(Tables.foodItems, "name" to "Speise $it", "notes" to "Web $it") }
+        phone.sync()
+        // As if this version were the first to know `notes`: the phone's column is empty and nothing it noted has it.
+        phone.db.write { sql ->
+            sql.exec("UPDATE food_items SET notes = NULL")
+            sql.exec("UPDATE sync_rows SET base = json_remove(base, '$.data.notes') WHERE tbl = 'food_items'")
+            sql.exec("UPDATE sync_state SET value = 'an older version' WHERE key = 'loaded'")
+        }
+        phone.edit(Tables.foodItems, foods[1], "notes" to "Handy")
+        phone.edit(Tables.foodItems, foods[2], "tolerance" to "SAFE")
+        phone.sync(Net(pageSize = 7))
+        assertEquals("Web 0", phone.value(Tables.foodItems, foods[0], "notes"))
+        assertEquals("Web 2", phone.value(Tables.foodItems, foods[2], "notes"))
+        assertEquals("SAFE", server.value(Tables.foodItems, foods[2], "tolerance"))
+        val issue = phone.question()
+        assertEquals(foods[1] to setOf("notes"), issue.id to issue.fields)
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals("Handy", server.value(Tables.foodItems, foods[1], "notes"))
+        assertInStep()
+    }
+
+    // ---- Phones --------------------------------------------------------------------------
+
+    private fun SyncWorld.wrongClock() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        // More than a day ahead; the server refuses rows created in the future, but not for this.
+        val own = phone.create(Tables.drinkEntries, "comment" to "Handy")
+        phone.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        server.edit(Tables.drinkEntries, drink, "volumeMl" to 400)
+        phone.sync()
+        assertTrue((server.stored(Tables.drinkEntries, own)!!.data["createdAt"] as Long) <= now, "the server's time instead")
+        assertEquals(setOf("volumeMl"), phone.question().fields, "not even the later clock decides")
+        phone.sync.answerAll(SERVER)
+        phone.sync()
+        assertInStep()
+    }
+
+    private fun SyncWorld.twoPhones() {
+        val (one, two) = phones
+        val drink = one.create(Tables.drinkEntries, "volumeMl" to 200)
+        one.sync(); two.sync()
+        one.edit(Tables.drinkEntries, drink, "volumeMl" to 300)
+        two.edit(Tables.drinkEntries, drink, "volumeMl" to 400)
+        server.edit(Tables.drinkEntries, drink, "comment" to "Web")
+        one.sync(); two.sync()
+        assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        one.assertNoQuestions()
+        assertEquals("device:phone-1", two.question().serverUpdatedBy)
+        two.sync.answer("drink_entries", drink, SyncAnswer.Fields(mapOf("volumeMl" to PHONE)))
+        two.sync(); one.sync()
+        assertEquals(400L, one.value(Tables.drinkEntries, drink, "volumeMl"))
+        assertInStep()
+
+        // One deletes, the other keeps: the decision reaches the first without another question.
+        one.edit(Tables.drinkEntries, drink, "comment" to "eins")
+        two.delete(Tables.drinkEntries, drink)
+        two.sync(); one.sync()
+        assertEquals(SyncQuestion.DELETED_ON_SERVER, one.question().question)
+        one.sync.answer("drink_entries", drink, SyncAnswer.Keep)
+        one.sync(); two.sync()
+        assertEquals("eins", two.value(Tables.drinkEntries, drink, "comment"))
+        assertInStep()
+    }
+
+    // ---- What does not work at once ------------------------------------------------------
+
+    private fun SyncWorld.refused() {
+        // A row this server's rules do not allow, as if the phone were newer; the food and the meal belong together.
+        val food = phone.create(Tables.foodItems, "name" to "Neu")
+        phone.db.write { sql -> sql.exec("UPDATE food_items SET category = 'ALGAE' WHERE id = ?", food) }
+        val meal = phone.create(Tables.mealEntries, "foodIds" to listOf(food))
+        val drink = phone.create(Tables.drinkEntries)
+        phone.sync()
+        val issue = phone.question()
+        assertEquals(SyncQuestion.REJECTED to food, issue.question to issue.id)
+        assertEquals(ErrorCodes.VALIDATION, issue.code)
+        assertTrue("category" in issue.message.orEmpty(), issue.message)
+        assertTrue(server.isLive(Tables.drinkEntries, drink))
+        assertNull(server.stored(Tables.mealEntries, meal), "the meal waits for its food")
+        assertEquals(1, phone.sync.pending().count)
+        // Tried once per sync (the meal along with it), still shown.
+        val tries = ArrayList<Int>()
+        phone.sync(object : Net() {
+            override fun sending(input: SyncPushInput) {
+                tries += input.items.size
+            }
+        })
+        assertEquals(listOf(2), tries)
+        assertEquals(SyncQuestion.REJECTED, phone.question().question)
+
+        phone.edit(Tables.foodItems, food, "category" to "OTHER")
+        phone.sync()
+        assertEquals(listOf(food), server.value(Tables.mealEntries, meal, "foodIds"))
+        assertInStep()
+        // Deleted instead of put right.
+        val never = phone.create(Tables.foodItems, "name" to "Nie")
+        phone.db.write { sql -> sql.exec("UPDATE food_items SET category = 'ALGAE' WHERE id = ?", never) }
+        phone.sync()
+        assertEquals(never, phone.question().id)
+        phone.delete(Tables.foodItems, never)
+        phone.sync()
+        assertInStep()
+        // The change that frees an entry is refused, so the entry stays in use: that is no question of its own.
+        phone.edit(Tables.mealEntries, meal, "foodIds" to emptyList<String>())
+        phone.db.write { sql -> sql.exec("UPDATE meal_entries SET size = 'HUGE' WHERE id = ?", meal) }
+        phone.delete(Tables.foodItems, food)
+        phone.sync()
+        assertEquals(SyncQuestion.REJECTED to meal, phone.question().let { it.question to it.id })
+        phone.edit(Tables.mealEntries, meal, "size" to "LARGE")
+        phone.sync()
+        assertFalse(server.isLive(Tables.foodItems, food))
+        assertInStep()
+    }
+
+    private fun SyncWorld.unknownSeed() {
+        val seed = Ids.symptomId(SeedCatalog.symptoms.last().key)
+        val row = server.db.dump().tables.getValue("symptom_defs").single { it["id"] == seed }
+        server.db.write { sql -> sql.exec("DELETE FROM symptom_defs WHERE id = ?", seed) }
+        val entry = phone.create(Tables.symptomEntries, "symptomDefId" to seed)
+        phone.sync()
+        assertEquals(entry to SyncQuestion.REJECTED, phone.question().let { it.id to it.question })
+        // The server gets the update that brings the symptom.
+        server.put(Tables.symptomDefs, "seedKey" to row["seedKey"], "organSystem" to row["organSystem"], "sortOrder" to row["sortOrder"], "createdAt" to 0L, id = seed, source = "seed")
+        phone.sync()
+        assertTrue(server.isLive(Tables.symptomEntries, entry))
+        assertInStep()
+    }
+
+    private fun SyncWorld.pages() {
+        val symptom = server.create(Tables.symptomDefs)
+        val tag = server.create(Tables.tags, "symptomDefId" to symptom)
+        val foods = List(3) { server.create(Tables.foodItems, "name" to "Speise $it") }
+        val meal = server.create(Tables.mealEntries, "foodIds" to foods)
+        val day = server.create(Tables.dayTags, "tagId" to tag)
+        // Now everything a row points to is newer than the row itself.
+        for (id in foods) server.edit(Tables.foodItems, id, "notes" to "später")
+        server.edit(Tables.tags, tag, "color" to "#00ff00")
+        server.edit(Tables.symptomDefs, symptom, "sortOrder" to 5)
+        // Every page is a transaction of its own and would fail on a missing row.
+        val remaining = ArrayList<Int>()
+        phone.sync.setActive(true)
+        phone.sync(object : Net(pageSize = 1) {
+            override fun loading() {
+                remaining += phone.sync.begin().since.toInt()
+            }
+        })
+        assertTrue(remaining.size > SeedCatalog.symptoms.size, "one row per page")
+        assertEquals(foods, phone.value(Tables.mealEntries, meal, "foodIds"))
+        assertTrue(phone.isLive(Tables.dayTags, day))
+        assertTrue(phone.sync.isActive())
+        assertInStep()
+    }
+
+    private fun SyncWorld.interrupted() {
+        repeat(20) { server.create(Tables.drinkEntries) }
+        val own = phone.create(Tables.drinkEntries)
+        val breaking = object : Net(pageSize = 10) {
+            var pages = 0
+            override fun loading() {
+                if (++pages > 2) throw Lost()
+            }
+        }
+        assertFalse(phone.sync(breaking))
+        val since = phone.sync.begin().since
+        assertTrue(since > 0)
+        assertNull(phone.sync.lastSuccess())
+        assertNull(server.stored(Tables.drinkEntries, own), "nothing is sent before everything is loaded")
+        assertEquals(1 to phone.stored(Tables.drinkEntries, own)!!.updatedAt, phone.sync.pending().let { it.count to it.since })
+        val asked = ArrayList<Long>()
+        phone.sync(object : Net(pageSize = 10) {
+            override fun loading() {
+                asked += phone.sync.begin().since
+            }
+        })
+        assertEquals(since, asked.first())
+        assertNotNull(phone.sync.lastSuccess())
+        assertInStep()
+    }
+
+    private fun SyncWorld.schedules() {
+        val medication = server.create(Tables.medicationDefs)
+        val phase = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "dose" to 10.0)
+        phone.sync()
+        assertEquals(10.0, phone.value(Tables.medicationSchedules, phase, "dose"))
+        server.put(Tables.medicationSchedules, "endDate" to "2026-11-10", id = phase)
+        phone.sync()
+        assertEquals("2026-11-10", phone.value(Tables.medicationSchedules, phase, "endDate"))
+        // The phone knows that the phase uses the medication.
+        assertEquals(ErrorCodes.IN_USE, assertFailsWith<ApiException> { phone.delete(Tables.medicationDefs, medication) }.code)
+        val refused = server.push(1, SyncPushInput(phone.sync.begin().mark!!, listOf(SyncWriteDto("medication_schedules", newId(), 0)))).results.single()
+        assertEquals("rejected", refused.status)
+        server.put(Tables.medicationSchedules, id = phase, deleted = true)
+        phone.sync()
+        assertFalse(phone.isLive(Tables.medicationSchedules, phase))
+        assertInStep()
+    }
+
+    private fun SyncWorld.origins() {
+        // The night fix of old imports looks at the origin of a row, so it must survive.
+        val night = server.put(Tables.nightEntries, "date" to today, "wakeTime" to now, source = "import")
+        val web = server.create(Tables.drinkEntries)
+        phone.sync()
+        assertEquals("import" to "web", phone.stored(Tables.nightEntries, night)!!.origin to phone.stored(Tables.drinkEntries, web)!!.origin)
+        phone.edit(Tables.nightEntries, night, "comment" to "Handy")
+        phone.sync()
+        assertEquals("import" to "device:phone-1", server.stored(Tables.nightEntries, night)!!.let { it.origin to it.updatedBy })
+        assertEquals("import", phone.stored(Tables.nightEntries, night)!!.origin)
+        assertInStep()
+    }
+
+    private fun SyncWorld.answerAll() {
+        fun disagree(side: SyncSide) {
+            val foods = List(2) { server.create(Tables.foodItems, "name" to "$side $it", "notes" to "alt") }
+            val drinks = List(3) { server.create(Tables.drinkEntries, "volumeMl" to 200) }
+            phone.sync()
+            phone.edit(Tables.foodItems, foods[0], "notes" to "Handy")
+            server.edit(Tables.foodItems, foods[0], "notes" to "Web")
+            phone.delete(Tables.foodItems, foods[1])
+            server.create(Tables.mealEntries, "foodIds" to listOf(foods[1]))
+            phone.edit(Tables.drinkEntries, drinks[0], "volumeMl" to 300)
+            server.delete(Tables.drinkEntries, drinks[0])
+            phone.delete(Tables.drinkEntries, drinks[1])
+            server.edit(Tables.drinkEntries, drinks[1], "volumeMl" to 400)
+            phone.edit(Tables.drinkEntries, drinks[2], "volumeMl" to 300, "comment" to "Handy")
+            phone.delete(Tables.drinkEntries, drinks[2])
+            server.edit(Tables.drinkEntries, drinks[2], "volumeMl" to 400)
+            phone.sync()
+            assertEquals(5, phone.sync.issues().size)
+            phone.sync.answerAll(side)
+            phone.assertNoQuestions()
+            phone.sync()
+            assertInStep()
+            val phoneWins = side == PHONE
+            assertEquals(if (phoneWins) "Handy" else "Web", server.value(Tables.foodItems, foods[0], "notes"))
+            assertEquals(!phoneWins, server.value(Tables.foodItems, foods[1], "isActive"))
+            assertEquals(listOf(phoneWins, !phoneWins, !phoneWins), drinks.map { server.isLive(Tables.drinkEntries, it) })
+            if (!phoneWins) assertEquals(listOf(400L, "Handy"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, drinks[2], it) })
+        }
+        disagree(PHONE)
+        disagree(SERVER)
+    }
+
+    private fun SyncWorld.strictServer() {
+        val drink = server.create(Tables.drinkEntries, "volumeMl" to 200)
+        phone.sync()
+        val mark = phone.sync.begin().mark!!
+        val rev = server.stored(Tables.drinkEntries, drink)!!.rev
+        fun push(vararg items: SyncWriteDto) = server.push(1, SyncPushInput(mark, items.toList())).results
+        fun volume(ml: Int) = buildJsonObject { put("volumeMl", ml) }
+
+        // The second of two changes on the same rev is stale, and so is one for a row somebody else made.
+        assertEquals(listOf("ok", "stale"), push(SyncWriteDto("drink_entries", drink, rev, data = volume(300)), SyncWriteDto("drink_entries", drink, rev, data = volume(400))).map { it.status })
+        assertEquals("stale", push(SyncWriteDto("drink_entries", drink, 0, data = volume(500))).single().status)
+        assertEquals("stale", push(SyncWriteDto("drink_entries", newId(), 7, data = volume(500))).single().status)
+        assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        val day = Ids.dailyLogId("2026-11-20")
+        val wrong = push(
+            SyncWriteDto("no_such_table", newId(), 0),
+            SyncWriteDto("lab_results", newId(), 0),
+            SyncWriteDto("drink_entries", "not-an-id", 0, data = buildJsonObject { put("date", today); put("timestamp", now); put("volumeMl", 1) }),
+            SyncWriteDto("drink_entries", newId(), 0, data = volume(1)),
+            SyncWriteDto("drink_entries", newId(), 0, data = buildJsonObject { put("date", today); put("timestamp", now); put("volumeMl", 999_999) }),
+            SyncWriteDto("daily_logs", newId(), 0, data = buildJsonObject { put("date", "2026-11-20") }),
+            SyncWriteDto("daily_logs", day, 0, deleted = false, data = buildJsonObject { put("date", "not a date") }),
+            SyncWriteDto("profile", newId(), 0, data = buildJsonObject { put("name", "X") }),
+        )
+        assertEquals(List(8) { "rejected" }, wrong.map { it.status }, wrong.toString())
+        // A field this server does not know, or may not be set by a phone, is left out; the rest counts.
+        val seed = Ids.symptomId(SeedCatalog.symptoms.first().key)
+        val newer = push(
+            SyncWriteDto("drink_entries", drink, server.stored(Tables.drinkEntries, drink)!!.rev, data = buildJsonObject { put("volumeMl", 350); put("temperature", 40) }),
+            SyncWriteDto("symptom_defs", seed, server.stored(Tables.symptomDefs, seed)!!.rev, data = buildJsonObject { put("seedKey", "other"); put("sortOrder", 77) }),
+            SyncWriteDto("daily_logs", day, 0, data = buildJsonObject { put("date", "2026-11-20"); put("energyLevel", 1); put("mood", 3) }),
+        )
+        assertEquals(List(3) { "ok" }, newer.map { it.status }, newer.toString())
+        assertEquals(350L, server.value(Tables.drinkEntries, drink, "volumeMl"))
+        assertEquals(SeedCatalog.symptoms.first().key, server.value(Tables.symptomDefs, seed, "seedKey"))
+        assertEquals(77L, server.value(Tables.symptomDefs, seed, "sortOrder"))
+        // A deletion is final, except for a phone that names it.
+        val gone = server.create(Tables.drinkEntries, "volumeMl" to 100, "comment" to "Tee").also { server.delete(Tables.drinkEntries, it) }
+        val deletion = server.stored(Tables.drinkEntries, gone)!!.rev
+        assertEquals("stale", push(SyncWriteDto("drink_entries", gone, deletion - 1, data = volume(120))).single().status)
+        val back = push(SyncWriteDto("drink_entries", gone, deletion, data = volume(120))).single()
+        assertEquals("ok" to false, back.status to back.row!!.deleted)
+        assertEquals(listOf(120L, "Tee"), listOf("volumeMl", "comment").map { server.value(Tables.drinkEntries, gone, it) })
+
+        // Limits and parameters.
+        val many = SyncPushInput(mark, List(SyncService.MAX_PUSH + 1) { SyncWriteDto("drink_entries", newId(), 0) })
+        assertEquals(400, assertFailsWith<ApiException> { server.push(1, many) }.status)
+        for (request in listOf<() -> Unit>(
+            { server.sync.changes(-1, null, listOf("tags")) },
+            { server.sync.changes(5, null, listOf("tags")) },
+            { server.sync.changes(0, null, emptyList()) },
+            { server.sync.changes(0, null, listOf("lab_results")) },
+            { server.sync.changes(0, null, listOf("tags"), 0) },
+            { server.sync.changes(0, null, listOf("tags"), SyncService.MAX_PAGE + 1) },
+        )) assertEquals(400, assertFailsWith<ApiException> { request() }.status)
+        for (bad in listOf("", "x", "epoch-1", "epoch-1.5.7", "epoch-2.0.null")) {
+            assertEquals(ErrorCodes.EPOCH_CHANGED, assertFailsWith<ApiException> { server.sync.changes(0, bad, listOf("tags")) }.code, "mark '$bad'")
+        }
+        // Another phone asks for fewer tables and gets only those.
+        assertEquals(setOf("tags"), server.sync.changes(0, null, listOf("tags")).rows.map { it.table }.toSet() + "tags")
+    }
+}

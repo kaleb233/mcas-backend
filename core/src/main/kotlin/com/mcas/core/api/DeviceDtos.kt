@@ -46,6 +46,8 @@ data class DeviceDto(
     val createdAt: Long,
     /** Last request with the device's token (updated at most every 5 minutes). */
     val lastSeenAt: Long?,
+    /** When the device last had everything the server has, for a phone that keeps its own database; null if it never synced. */
+    val lastSyncAt: Long? = null,
 )
 
 /** First event of `GET /api/events`: the newest rev when the stream started. */

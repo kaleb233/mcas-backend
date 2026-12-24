@@ -14,6 +14,7 @@ object Migrations {
         "V5__vitals_stand_tests.sql",
         "V6__profile.sql",
         "V7__devices.sql",
+        "V8__sync.sql",
     )
 
     /** The schema version this code reads and writes. */

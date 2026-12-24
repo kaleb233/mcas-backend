@@ -1,0 +1,730 @@
+package com.mcas.core.contract
+
+import com.mcas.core.Ids
+import com.mcas.core.SeedCatalog
+import com.mcas.core.api.ApiException
+import com.mcas.core.api.ErrorCodes
+import com.mcas.core.api.SyncPageDto
+import com.mcas.core.api.SyncPushInput
+import com.mcas.core.api.SyncPushResultDto
+import com.mcas.core.api.SyncResultDto
+import com.mcas.core.api.SyncRowDto
+import com.mcas.core.store.Row
+import com.mcas.core.store.SqlDatabase
+import com.mcas.core.store.TableSpec
+import com.mcas.core.store.Tables
+import com.mcas.core.store.Values
+import com.mcas.core.sync.SyncAnswer
+import com.mcas.core.sync.SyncContent
+import com.mcas.core.sync.SyncIssue
+import com.mcas.core.sync.SyncQuestion
+import com.mcas.core.sync.SyncSide
+import com.mcas.core.sync.SyncTable
+import com.mcas.core.sync.SyncTables
+import java.util.Locale
+import java.util.Random
+
+/** What a random history is made of. */
+class SyncHistory(
+    val name: String,
+    val phones: Int = 1,
+    /** How often a message gets lost or arrives late. */
+    val loss: Double = 0.25,
+    /** Catalogue entries share three names, so entries made on both sides become one. */
+    val sameNames: Boolean = false,
+    /** The server restores a backup on the way. */
+    val restore: Boolean = false,
+    /** Phones and server have data of their own before they meet. */
+    val ownData: Boolean = false,
+    val steps: Int = 60,
+) {
+    override fun toString(): String = name
+}
+
+/** What came out of many histories. */
+class SyncHistoryResult internal constructor(val runs: Int, val questions: Int, val unneeded: Int, val joined: Int, val failures: List<String>) {
+    override fun toString(): String = String.format(
+        Locale.ROOT, "%d histories: %.1f questions each, %d of them unneeded; %d entries joined; %d failed", runs, questions.toDouble() / runs, unneeded, joined, failures.size,
+    )
+}
+
+/** The key of a row: its table and id. */
+private typealias Key = Pair<String, String>
+
+/**
+ * One random history: people edit the same few rows in the web app and on the phones, connections break, a backup is
+ * restored. Two checks run along:
+ *
+ * - With every message a phone takes, [Watch] compares each row with what the rules demand, from the last state both
+ *   sides really had in common – which the test knows even when an answer was lost and the phone does not.
+ * - At the end everything is in step, and [Ledger] finds every value that vanished although nobody who had seen it
+ *   replaced it and nobody chose against it.
+ */
+internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history: SyncHistory, seed: Long) {
+    private val random = Random(seed)
+    private val world = SyncWorld(databases, history.phones) { (random.nextInt(9) - 4) * 3_600_000L }
+    private val ledger = Ledger()
+    private val watches = world.phones.map { Watch(it) }
+    private val forms = arrayOfNulls<SyncWorld.Form>(history.phones)
+    private var loss = history.loss
+    private var version = 0
+    var questions = 0
+        private set
+    var unneeded = 0
+        private set
+    val joined: Int get() = ledger.joined
+
+    /** What happened, one line per row and event. */
+    private val log = ArrayList<String>()
+
+    private val seeds = SeedCatalog.symptoms.take(2).map { Ids.symptomId(it.key) }
+
+    /** What happened to the rows that [failure] names. */
+    fun story(failure: String): String {
+        val ids = UUID.findAll(failure).map { it.value }.toSet()
+        return log.filter { line -> ids.any { it in line } || line.startsWith("*") }.takeLast(60).joinToString("\n    ", "\n    ")
+    }
+
+    private fun chance(share: Double) = random.nextDouble() < share
+
+    private fun <T> pick(items: List<T>): T = items[random.nextInt(items.size)]
+
+    /** The rows a person may pick, those changed last at the end. Of the built-in symptoms two are enough. */
+    private fun rows(side: SyncWorld.Side): List<Pair<TableSpec, String>> = side.db.read { sql ->
+        EDITED.flatMap { spec -> side.store.list(sql, spec, "deleted = 0").map { it to spec } }
+    }.filter { (stored, _) -> stored.data["seedKey"] == null || stored.id in seeds }
+        .sortedBy { (stored, _) -> stored.rev }.map { (stored, spec) -> spec to stored.id }
+
+    // ---- People --------------------------------------------------------------------------
+
+    /** Someone creates, changes or deletes something in the web app or on a phone. */
+    private fun act(side: SyncWorld.Side) {
+        val rows = rows(side)
+        if (side is SyncWorld.Phone && chance(0.15)) return useForm(side, rows)
+        if (side is SyncWorld.Server && chance(0.08)) return plan(side, rows)
+        if (rows.size < 5 || chance(0.25)) return create(side, rows)
+        // Mostly what was touched last, so the sides meet.
+        val (spec, id) = if (chance(0.7)) pick(rows.takeLast(6)) else pick(rows)
+        finish(side, side.open(spec, id), rows)
+    }
+
+    /** In the web app only: a food challenge or a therapy phase, which keep an entry in use, begins or is deleted. */
+    private fun plan(server: SyncWorld.Server, rows: List<Pair<TableSpec, String>>) {
+        val (spec, field, target) = pick(listOf(Triple(Tables.foodChallenges, "foodItemId", Tables.foodItems), Triple(Tables.medicationSchedules, "medicationDefId", Tables.medicationDefs)))
+        val existing = server.db.read { sql -> server.store.list(sql, spec, "deleted = 0") }
+        if (existing.isNotEmpty() && chance(0.4)) {
+            pick(existing).let { server.put(spec, id = it.id, deleted = true) }
+            return
+        }
+        val entry = rows.filter { it.first === target }.takeIf { it.isNotEmpty() }?.let { pick(it).second } ?: return
+        val id = server.put(spec, field to entry, "startDate" to world.today)
+        log += "the server creates ${spec.name}/$id for $entry"
+    }
+
+    /** Opens a form now and saves it some steps later, when the row may have changed. */
+    private fun useForm(phone: SyncWorld.Phone, rows: List<Pair<TableSpec, String>>) {
+        val form = forms[phone.number - 1]
+        forms[phone.number - 1] = if (form == null && rows.isNotEmpty()) pick(rows.takeLast(6)).let { (spec, id) -> phone.open(spec, id) } else null
+        if (form != null) finish(phone, form, rows)
+    }
+
+    private fun finish(side: SyncWorld.Side, form: SyncWorld.Form, rows: List<Pair<TableSpec, String>>) {
+        if (chance(0.2) && SyncWorld.table(form.spec).crud != null && form.id !in seeds) delete(side, form) else change(side, form, rows)
+    }
+
+    private fun create(side: SyncWorld.Side, rows: List<Pair<TableSpec, String>>) {
+        val spec = pick(EDITED)
+        val table = SyncWorld.table(spec)
+        val fields = HashMap<String, Any?>()
+        val id = when (spec) {
+            Tables.profile -> Ids.PROFILE_ID
+            Tables.dailyLogs -> "2026-11-${20 + random.nextInt(3)}".let { fields["date"] = it; Ids.dailyLogId(it) }
+            else -> null
+        }
+        if (id != null && side.stored(spec, id)?.deleted == false) return
+        for (group in table.groups.keys) {
+            val required = group in REQUIRED[spec].orEmpty()
+            if (required || chance(0.3)) fields += value(table, group, rows) ?: if (required) return else continue
+        }
+        if (fields.keys == setOf("date")) return
+        val created = side.create(spec, *fields.toList().toTypedArray())
+        ledger.wrote(table, created, null, side.content(spec, created)!!.fields, table.groups.keys)
+        log += "$side creates ${table.name}/$created $fields"
+    }
+
+    private fun change(side: SyncWorld.Side, form: SyncWorld.Form, rows: List<Pair<TableSpec, String>>) {
+        val table = SyncWorld.table(form.spec)
+        val group = pick(table.groups.keys.filter { it != "seedKey" && !(form.spec === Tables.dailyLogs && it == "date") })
+        val before = side.content(form.spec, form.id)!!
+        // Now and then the person takes a change back, which the server may or may not have by then.
+        val last = (side as? SyncWorld.Phone)?.known(form.spec, form.id)?.fields?.takeIf { chance(0.2) }
+        val changes = last?.filterKeys { it in table.groups.getValue(group) } ?: value(table, group, rows) ?: return
+        try {
+            side.save(form, *changes.toList().toTypedArray())
+        } catch (e: ApiException) {
+            // The person deleted the row on this phone, or an entry named in the form is gone by now: the app says so.
+            if (e.code == ErrorCodes.DELETED || e.code == ErrorCodes.VALIDATION) return
+            throw e
+        }
+        val after = side.content(form.spec, form.id)!!
+        log += "$side changes ${table.name}/${form.id} $changes, seen as rev ${form.rev}"
+        // Another form on this phone is no other side: the same person edited the row twice.
+        val unseen = (side as? SyncWorld.Phone)?.let { unseen(it, table, form, before) }.orEmpty()
+        if (group !in unseen) ledger.discarded(table, before.fields, setOf(group))
+        ledger.wrote(table, form.id, form.fields, after.fields, setOf(group))
+        if (side is SyncWorld.Phone) saved(side, table, form, before, after, group, unseen)
+    }
+
+    private fun delete(side: SyncWorld.Side, form: SyncWorld.Form) {
+        val table = SyncWorld.table(form.spec)
+        val before = side.content(form.spec, form.id)!!
+        try {
+            side.delete(form)
+        } catch (e: ApiException) {
+            if (e.code == ErrorCodes.IN_USE) return
+            throw e
+        }
+        if (before.deleted) return
+        log += "$side deletes ${table.name}/${form.id}, seen as rev ${form.rev}"
+        val unseen = (side as? SyncWorld.Phone)?.let { unseen(it, table, form, before) }.orEmpty()
+        ledger.deleted(table, form.id, before.fields, table.groups.keys - unseen)
+        if (unseen.any { it !in table.sets }) {
+            check((side as SyncWorld.Phone).questionAbout(table, form.id) != null) { "$side: ${table.name}/${form.id} was changed by the server before it was deleted here: that has to be asked" }
+        }
+    }
+
+    /** The groups the server changed on [phone] while the person had the form open. */
+    private fun unseen(phone: SyncWorld.Phone, table: SyncTable, form: SyncWorld.Form, now: SyncContent): Set<String> {
+        val server = phone.known(table.spec, form.id)?.takeUnless { it.deleted } ?: return emptySet()
+        return table.groups.filterValues { fields ->
+            fields.any { !Values.same(now.fields[it], form.fields[it]) } && fields.all { Values.same(now.fields[it], server.fields[it]) }
+        }.keys
+    }
+
+    private fun saved(phone: SyncWorld.Phone, table: SyncTable, form: SyncWorld.Form, before: SyncContent, after: SyncContent, group: String, unseen: Set<String>) {
+        val issue = phone.questionAbout(table, form.id)
+        val where = "$phone: ${table.name}/${form.id}"
+        if (before.deleted && !after.deleted) check(issue?.question == SyncQuestion.DELETED_ON_SERVER) { "$where was deleted by the server while it was edited: that has to be asked" }
+        val differs = table.groups.getValue(group).any { !Values.same(after.fields[it], before.fields[it]) }
+        if (group in unseen && group !in table.sets && differs && !after.deleted) {
+            check(group in issue?.fields.orEmpty()) { "$where.$group was changed by the server while it was edited: that has to be asked" }
+        }
+    }
+
+    private fun SyncWorld.Phone.questionAbout(table: SyncTable, id: String): SyncIssue? = sync.issues().find { it.table === table && it.id == id }
+
+    /** New values for a [group] of fields: mostly one that nobody ever used, or one of a few, or none at all. */
+    private fun value(table: SyncTable, group: String, rows: List<Pair<TableSpec, String>>): Row? {
+        val n = ++version
+        fun link(spec: TableSpec, optional: Boolean = false): String? {
+            val ids = rows.filter { it.first === spec }.map { it.second }
+            return if (ids.isEmpty() || optional && chance(0.3)) null else pick(ids)
+        }
+        fun links(spec: TableSpec) = rows.filter { it.first === spec && chance(0.4) }.map { it.second }.take(3)
+        val time = 1_795_000_000_000L + n * 60_000L
+        return when (group) {
+            "name" -> mapOf("name" to if (history.sameNames && table.hasNames) pick(listOf("Reis", "reis ", "Milch", "Apfel")) else "Name $n")
+            "comment", "notes", "anesthesiaNotes" -> mapOf(group to "Text $n")
+            "timestamp" -> when (table.spec) {
+                Tables.drinkEntries -> mapOf("timestamp" to time, "isNight" to chance(0.3))
+                Tables.symptomEntries -> mapOf("timestamp" to time, "timeApprox" to chance(0.3))
+                else -> mapOf("timestamp" to time)
+            }
+            "wakeTime" -> mapOf("wakeTime" to time)
+            "startTime" -> mapOf("startTime" to time, "endTime" to (time + 60_000).takeIf { chance(0.5) })
+            "volumeMl" -> if (table.spec === Tables.containers) mapOf("volumeMl" to pick(listOf(200, 250))) else mapOf("volumeMl" to 1 + n, "containerId" to link(Tables.containers, optional = true))
+            "medicationDefId" -> mapOf("medicationDefId" to (link(Tables.medicationDefs) ?: return null), "dose" to n.toDouble())
+            "tagId" -> mapOf("tagId" to (link(Tables.tags) ?: return null))
+            "symptomDefId" -> mapOf("symptomDefId" to (link(Tables.symptomDefs) ?: return null), "severity" to 1 + random.nextInt(3), "durationMin" to n)
+            "episodeId" -> mapOf("episodeId" to link(Tables.episodes, optional = true))
+            "foodIds", "suspectedFoodIds" -> mapOf(group to links(Tables.foodItems))
+            "suspectedTagIds" -> mapOf(group to links(Tables.tags))
+            "category" -> if (table.spec === Tables.tags) {
+                mapOf("category" to pick(listOf("TRIGGER", "SYMPTOM")), "symptomDefId" to link(Tables.symptomDefs, optional = true))
+            } else {
+                mapOf("category" to pick(listOf("OTHER", "FISH", "DAIRY")))
+            }
+            "unit" -> mapOf("unit" to pick(listOf("mg", "ml")), "defaultDose" to n.toDouble())
+            "brand" -> mapOf("brand" to pick(listOf(null, "Marke A", "Marke B")), "excipients" to "Text $n")
+            "heartRate" -> mapOf("heartRate" to 40 + n % 200, "systolic" to 100 + n % 100, "diastolic" to 60, "spo2" to null, "position" to pick(listOf("SITTING", "SUPINE")))
+            "emergencyPlan" -> mapOf("emergencyPlan" to "Text $n", "emergencyPlanAuthor" to pick(listOf(null, "Praxis")), "emergencyPlanDate" to null)
+            "weightMorningKg", "weightEveningKg" -> mapOf(group to 50 + n / 100.0)
+            "sleepStartTime", "firstDrinkTime" -> mapOf(group to time)
+            "energyLevel" -> mapOf(group to pick(listOf(null, -1, 0, 1)))
+            "urinVolumeMl" -> mapOf(group to pick(listOf(null, 500, 1000)))
+            "urinSG" -> mapOf(group to pick(listOf(null, 1.01, 1.02)))
+            "symptomFree" -> mapOf(group to pick(listOf(null, true, false)))
+            "size" -> mapOf(group to pick(listOf("SMALL", "LARGE")))
+            "preparation" -> mapOf(group to pick(listOf(null, "FRESH", "LEFTOVER")))
+            "grade" -> mapOf(group to 1 + random.nextInt(3))
+            "drinkVolumeMl" -> mapOf(group to pick(listOf(null, 100, 200)))
+            "histamineLevel" -> mapOf(group to pick(listOf(null, 1, 2)))
+            "tolerance" -> mapOf(group to pick(listOf("UNKNOWN", "SAFE", "AVOID")))
+            "kind" -> mapOf(group to pick(listOf(null, "H1", "H2")))
+            "organSystem" -> mapOf(group to pick(listOf("SKIN", "GI")))
+            "color" -> mapOf(group to pick(listOf(null, "#ff0000", "#00ff00")))
+            "sortOrder" -> mapOf(group to random.nextInt(3))
+            "bloodType" -> mapOf(group to pick(listOf(null, "0+", "A+")))
+            "birthDate" -> mapOf(group to pick(listOf(null, "1990-05-01")))
+            "isProteinRich", "isHistamineRich", "isLiberator", "isDaoBlocker", "isActive", "asNeeded" -> mapOf(group to chance(0.5))
+            else -> null // The lists of the profile are single fields like any other.
+        }
+    }
+
+    /** Someone answers an open question on [phone], one way or the other. */
+    private fun answer(phone: SyncWorld.Phone, issue: SyncIssue) {
+        val table = issue.table
+        val answer = when (issue.question) {
+            SyncQuestion.DELETED_ON_SERVER, SyncQuestion.DELETED_ON_PHONE -> if (chance(0.5)) SyncAnswer.Keep else SyncAnswer.Delete
+            SyncQuestion.IN_USE -> if (chance(0.5)) SyncAnswer.Keep else SyncAnswer.Archive
+            SyncQuestion.REJECTED -> SyncAnswer.SendAgain
+            null -> SyncAnswer.Fields(issue.fields.associateWith { if (chance(0.5)) SyncSide.PHONE else SyncSide.SERVER })
+        }
+        phone.sync.answer(table.name, issue.id, answer)
+        log += "$phone answers ${table.name}/${issue.id} ${issue.question} ${issue.fields}: $answer"
+        questions++
+        val after = phone.content(table.spec, issue.id)!!
+        fun ensure(right: Boolean, message: () -> String) = check(right) { "$phone: ${table.name}/${issue.id} after $answer: ${message()}" }
+        when (answer) {
+            SyncAnswer.Delete -> {
+                ledger.discarded(table, issue.phone.fields, table.groups.keys)
+                ledger.discarded(table, issue.server!!.fields, table.groups.keys)
+                // An entry used on the phone since the question came up stays, archived.
+                ensure(after.deleted || after.fields["isActive"] == false) { "still there" }
+            }
+            is SyncAnswer.Fields -> for ((group, side) in answer.choices) {
+                val (kept, dropped) = if (side == SyncSide.PHONE) issue.phone to issue.server!! else issue.server!! to issue.phone
+                ledger.discarded(table, dropped.fields, setOf(group))
+                ledger.wrote(table, issue.id, null, kept.fields, setOf(group))
+                for (field in table.groups.getValue(group)) ensure(Values.same(after.fields[field], kept.fields[field]) || field == "episodeId") { "$field is ${after.fields[field]}" }
+            }
+            SyncAnswer.Keep, SyncAnswer.Archive -> {
+                ledger.kept(table, issue.id)
+                ensure(!after.deleted) { "gone" }
+            }
+            SyncAnswer.SendAgain -> Unit
+        }
+    }
+
+    // ---- Connections ---------------------------------------------------------------------
+
+    /** Changes that left a phone and reach the server only later; the phone never hears what became of them. */
+    private val late = ArrayList<Pair<Int, SyncPushInput>>()
+
+    private fun deliverLate() {
+        if (late.isEmpty()) return
+        val (number, input) = late.removeAt(0)
+        for (item in input.items) log += "late from phone $number: $item"
+        try {
+            watches[number - 1].arrived(world.server.push(number, input))
+        } catch (e: ApiException) {
+            if (e.code != ErrorCodes.EPOCH_CHANGED) throw e
+        }
+    }
+
+    private inner class Connection(private val phone: SyncWorld.Phone) : Net(pick(listOf(1, 3, 500))) {
+        private val watch = watches[phone.number - 1]
+
+        override fun loading() {
+            watch.check()
+            if (chance(loss / 3)) deliverLate()
+            if (chance(loss / 2)) throw Lost()
+        }
+
+        override fun loaded(page: SyncPageDto) {
+            if (chance(loss / 4)) throw Lost()
+            // Life goes on while the answer is under way.
+            if (loss > 0 && chance(0.1)) act(phone)
+            for (row in page.rows) log += "$phone gets ${row.table}/${row.id} rev ${row.rev}${if (row.deleted) " deleted" else ""} ${row.data}"
+            watch.before(page.rows)
+        }
+
+        override fun sending(input: SyncPushInput) {
+            watch.check()
+            watch.sending(input)
+            for (item in input.items) log += "$phone sends $item"
+            if (chance(loss)) {
+                for (item in input.items) log += "lost on the way: ${item.id}"
+                if (chance(0.4)) late += phone.number to input
+                throw Lost()
+            }
+            if (chance(loss / 3)) deliverLate()
+        }
+
+        override fun answering(answer: SyncPushResultDto) {
+            watch.arrived(answer)
+            if (loss > 0 && chance(0.3)) act(if (chance(0.7)) phone else world.server)
+            watch.before(emptyList())
+            val lost = chance(loss)
+            for (result in answer.results) log += "$phone ${if (lost) "never hears" else "hears"} $result"
+            if (lost) throw Lost()
+            watch.before(answer.results.mapNotNull { it.row })
+        }
+    }
+
+    private fun sync(phone: SyncWorld.Phone) {
+        val watch = watches[phone.number - 1]
+        watch.before(emptyList())
+        try {
+            phone.sync(Connection(phone))
+        } catch (e: ApiException) {
+            if (e.code != ErrorCodes.EPOCH_CHANGED) throw e
+            log += "* $phone starts over"
+            phone.sync.startOver()
+            watch.startedOver()
+            return
+        }
+        watch.check()
+    }
+
+    // ---- The history ---------------------------------------------------------------------
+
+    fun play() {
+        if (history.ownData) repeat(10) { for (side in listOf(world.server) + world.phones) act(side) }
+        var backup: Dump? = null
+        for (step in 0 until history.steps) {
+            if (history.restore && step == history.steps / 3) backup = world.server.db.dump()
+            if (history.restore && step == history.steps * 2 / 3) restore(backup!!)
+            val dice = random.nextDouble()
+            when {
+                dice < 0.35 -> act(world.server)
+                dice < 0.75 -> act(pick(world.phones))
+                dice < 0.93 -> sync(pick(world.phones))
+                else -> pick(world.phones).let { phone -> phone.sync.issues().takeIf { it.isNotEmpty() }?.let { answer(phone, pick(it)) } }
+            }
+        }
+        settle()
+    }
+
+    private fun restore(backup: Dump) {
+        // What only the server knew is gone for good; what a phone still has can come back.
+        for (table in SyncTables.all) {
+            for ((id, content) in world.server.all(table)) {
+                ledger.discarded(table, content.fields, table.groups.keys)
+                if (content.deleted) ledger.kept(table, id)
+            }
+        }
+        late.clear()
+        log += "* the server restores its backup"
+        world.server.restore(backup)
+    }
+
+    /** The connection is fine from now on, and everything gets answered. */
+    private fun settle() {
+        loss = 0.0
+        while (late.isNotEmpty()) deliverLate()
+        for (round in 0 until 60) {
+            var open = false
+            for (phone in world.phones) {
+                sync(phone)
+                for (issue in phone.sync.issues()) {
+                    // One answer may settle another question.
+                    val current = phone.questionAbout(issue.table, issue.id) ?: continue
+                    answer(phone, current)
+                    open = true
+                }
+            }
+            if (!open && round > 1 && world.phones.all { it.sync.pending().count == 0 && world.differences(it).isEmpty() }) break
+        }
+        world.assertInStep()
+        val dangling = SyncTables.all.filter { it.spec !== Tables.profile }.flatMap { table ->
+            world.server.all(table).filterValues { !it.deleted }.flatMap { (id, content) ->
+                table.links(content.fields).filter { (target, linked) -> !world.server.isLive(Tables.byName(target)!!, linked) }.map { "${table.name}/$id -> ${it.first}/${it.second}" }
+            }
+        }
+        check(dangling.isEmpty()) { "live rows link to deleted ones: $dangling" }
+        ledger.check()
+        if (history.loss == 0.0) check(unneeded == 0) { "$unneeded questions that nobody needed, although no message was lost" }
+    }
+
+    // ---- What a phone may make of each message -------------------------------------------
+
+    /**
+     * Follows one phone and knows the last state of each row that it and the server really had in common. For every
+     * message it checks what became of each row: what only one side changed since must be there, what both changed
+     * must be asked, and no other row changes.
+     */
+    private inner class Watch(private val phone: SyncWorld.Phone) {
+        private val common = HashMap<Key, SyncContent>()
+
+        /** Rows without a common state since the server's data was replaced: any difference may be asked. */
+        private val strangers = HashSet<Key>()
+        private val sent = HashMap<Key, SyncContent>()
+
+        private var message: Map<Key, SyncContent> = emptyMap()
+        private var here: Map<Key, SyncContent> = emptyMap()
+        private var open: Map<Key, SyncIssue> = emptyMap()
+
+        private fun rows(): Map<Key, SyncContent> = SyncTables.all.flatMap { table -> phone.all(table).map { (table.name to it.key) to it.value } }.toMap()
+
+        private fun questions(): Map<Key, SyncIssue> = phone.sync.issues().associateBy { it.table.name to it.id }
+
+        private fun content(row: SyncRowDto): SyncContent = SyncTables.byName(row.table)!!.content(row)
+
+        /** The phone is about to take a message with these rows. */
+        fun before(rows: List<SyncRowDto>) {
+            message = rows.associate { (it.table to it.id) to content(it) }
+            open = questions()
+            here = rows()
+        }
+
+        fun sending(input: SyncPushInput) {
+            for (item in input.items) {
+                val key = item.table to item.id
+                check(open[key] == null || open[key]?.question == SyncQuestion.REJECTED) { "$phone: $key was sent although it waits for an answer" }
+                sent[key] = here.getValue(key)
+            }
+        }
+
+        /** The server has worked on changes of this phone. What it took is common now, whether or not the phone hears of it. */
+        fun arrived(answer: SyncPushResultDto) {
+            for (result in answer.results) {
+                if (result.status != SyncResultDto.OK) continue
+                val row = result.row ?: continue
+                common[row.table to row.id] = content(row)
+                strangers -= row.table to row.id
+            }
+        }
+
+        fun startedOver() {
+            strangers += common.keys + here.keys
+            common.clear()
+            sent.clear()
+        }
+
+        /** The phone has taken the message, if there was one: compares every row with the state before. */
+        fun check() {
+            val now = rows()
+            val asked = questions()
+            val used = now.filter { (key, content) -> !content.deleted && key.first != "profile" }
+                .flatMap { (key, content) -> SyncTables.byName(key.first)!!.links(content.fields) }.toSet()
+            if (history.sameNames) {
+                ledger.join(here, now, message.keys + common.keys)
+            } else {
+                for ((key, after) in now) {
+                    val row = Look(key, here[key], message[key], common[key], after, asked[key], key in used && Tables.byName(key.first)!!.isCatalog) { target -> now[target]?.deleted == true && target !in asked }
+                    if (row.server == null) row.unrelated() else row.taken()
+                }
+            }
+            for ((key, server) in message) {
+                common[key] = server
+                strangers -= key
+            }
+            message = emptyMap()
+            here = now
+            open = asked
+        }
+
+        /** One row before and after the phone took the version [server]. */
+        private inner class Look(
+            val key: Key, val before: SyncContent?, val server: SyncContent?, val past: SyncContent?, val after: SyncContent, val issue: SyncIssue?, val used: Boolean,
+            /** Whether a row is deleted for good, not just until the person decides. */
+            val isGone: (Key) -> Boolean,
+        ) {
+            val table = SyncTables.byName(key.first)!!
+
+            fun fail(message: String): Nothing = error(
+                "$phone: ${key.first}/${key.second} $message\n  before ${text(before)}\n  server ${text(server)}\n  common ${text(past)}\n  after  ${text(after)}\n" +
+                    "  asked  ${issue?.question} ${issue?.fields.orEmpty()}, before ${open[key]?.question} ${open[key]?.fields.orEmpty()}",
+            )
+
+            fun text(content: SyncContent?): String? = content?.let { row ->
+                (if (row.deleted) "deleted " else "") + row.fields.filterValues { it != null && it != false && it.toString() != "[]" }
+            }
+
+            fun same(fields: List<String>, a: SyncContent, b: SyncContent) = fields.all { Values.same(a.fields[it], b.fields[it]) }
+
+            /** Whether a link is gone with the row it pointed to. */
+            fun unlinked(fields: List<String>): Boolean = !after.deleted && table.spec.fks.any { fk ->
+                fk.column in fields && after.fields[fk.column] == null && listOfNotNull(before, server).any { row -> row.fields[fk.column]?.let { isGone(fk.refTable to it.toString()) } == true }
+            }
+
+            /** A row the message did not have. */
+            fun unrelated() {
+                if (before == null) return if (table.serverOnly) Unit else fail("came from nowhere")
+                if (before.deleted && !after.deleted && used && after.fields["isActive"] == false) return
+                if (before.deleted != after.deleted) fail(if (after.deleted) "is gone" else "came back")
+                for ((group, fields) in table.groups) {
+                    if (!same(fields, before, after) && !unlinked(fields) && !(group == "isActive" && used)) fail("$group changed without a reason")
+                }
+                if (open[key] != null && issue == null && !after.deleted && !(used && after.fields["isActive"] == false)) fail("lost its question")
+            }
+
+            fun taken() {
+                val server = server!!
+                if (table.serverOnly) return if (after.sameAs(server)) Unit else fail("is the server's alone")
+                val archived = used && !after.deleted && after.fields["isActive"] == false
+                if (before == null) {
+                    val wrong = table.groups.values.filter { !same(it, after, server) && !unlinked(it) }
+                    return if (wrong.isEmpty() && after.deleted == server.deleted || server.deleted && archived) Unit else fail("is not what the server sent")
+                }
+                val loading = phone.isLoading()
+                val changedHere = past == null || !before.sameAs(past)
+                val changedThere = past == null || !server.sameAs(past)
+                // Deleted on both sides before: somebody brought the row back, and the phone simply gets it.
+                if (before.deleted && past?.deleted == true && !server.deleted) return if (after.sameAs(server)) Unit else fail("is not what the server sent")
+                when {
+                    before.deleted && server.deleted -> if (!after.deleted && !archived) fail("came back")
+                    server.deleted -> when {
+                        archived -> Unit
+                        used && !loading -> fail("is used here and should be archived")
+                        !changedHere || before.sameFields(server) -> when {
+                            after.deleted -> Unit
+                            issue?.question == SyncQuestion.DELETED_ON_SERVER -> unneeded++
+                            else -> fail("was deleted on the server")
+                        }
+                        after.deleted || issue?.question != SyncQuestion.DELETED_ON_SERVER -> fail("was deleted there and changed here: that has to be asked")
+                    }
+                    before.deleted -> when {
+                        !after.deleted -> if (changedHere) fail("was deleted here")
+                        used && !loading -> if (issue?.question != SyncQuestion.IN_USE) fail("is used: that has to be asked")
+                        changedThere -> if (issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE) fail("was deleted here and changed there: that has to be asked")
+                        issue?.question == SyncQuestion.DELETED_ON_PHONE && open[key] == null -> unneeded++
+                    }
+                    after.deleted -> fail("is gone")
+                }
+                if (!after.deleted) for ((group, fields) in table.groups) if (group != "seedKey") group(group, fields, before, server, archived)
+            }
+
+            private fun group(group: String, fields: List<String>, before: SyncContent, server: SyncContent, archived: Boolean) {
+                val wasOpen = group in open[key]?.fields.orEmpty()
+                if (group in issue?.fields.orEmpty()) {
+                    if (!same(fields, after, before)) fail("$group is asked and has to keep the phone's value")
+                    val needed = wasOpen || key in strangers || past == null || !same(fields, before, past) && !same(fields, server, past)
+                    if (!needed) unneeded++
+                    return
+                }
+                val right = when {
+                    group == "isActive" && archived -> true
+                    unlinked(fields) -> true
+                    same(fields, before, server) -> same(fields, after, server)
+                    wasOpen -> false
+                    past == null -> blank(fields, before) && same(fields, after, server) || blank(fields, server) && same(fields, after, before)
+                    group in table.sets -> ids(server, group) - (ids(past, group) - ids(before, group)) + (ids(before, group) - ids(past, group)) == ids(after, group)
+                    same(fields, before, past) -> same(fields, after, server)
+                    same(fields, server, past) -> same(fields, after, before)
+                    // Somebody made the very change this phone had sent before: the person went on from there.
+                    sent[key]?.let { same(fields, server, it) } == true -> same(fields, after, before)
+                    else -> false
+                }
+                if (!right) fail("$group is wrong or should have been asked")
+            }
+
+            private fun blank(fields: List<String>, content: SyncContent) = fields.all { Values.same(content.fields[it], table.untouched(key.second)[it]) }
+
+            private fun ids(content: SyncContent, group: String) = (content.fields[group] as List<*>).map { it.toString() }.toSet()
+        }
+    }
+
+    // ---- Values nobody may lose ----------------------------------------------------------
+
+    /**
+     * Every value that was ever written, for the fields that never get the same value twice. A value may only vanish
+     * when somebody who saw it replaced it, deleted the row or chose against it.
+     */
+    private inner class Ledger {
+        private val written = HashMap<Triple<String, String, String>, MutableSet<Any>>()
+        private val replaced = HashMap<Any, MutableSet<Any>>()
+        private val fine = HashSet<Any>()
+        private val deletions = LinkedHashSet<Key>()
+        private val kept = HashSet<Key>()
+
+        /** Entries of a phone that became one with an entry of the server, and what that may have been. */
+        private val others = HashMap<Key, Set<String>>()
+        val joined: Int get() = others.size
+
+        private fun marker(table: SyncTable, group: String, fields: Row): Any? {
+            if (group == "name" && !(history.sameNames && table.hasNames)) return fields["name"]
+            return MARKERS[table.name to group]?.let { fields[it] }
+        }
+
+        /** Someone who saw [seen] wrote [now]. */
+        fun wrote(table: SyncTable, id: String, seen: Row?, now: Row, groups: Collection<String>) {
+            for (group in groups) {
+                val value = marker(table, group, now) ?: continue
+                val old = seen?.let { marker(table, group, it) }
+                if (value == old) continue
+                written.getOrPut(Triple(table.name, id, group)) { LinkedHashSet() } += value
+                if (old != null) replaced.getOrPut(value) { HashSet() } += old
+            }
+        }
+
+        /** Everything that led to [value]. */
+        private fun past(value: Any?): Set<Any> {
+            val out = HashSet<Any>()
+            val todo = arrayListOf(value ?: return out)
+            while (todo.isNotEmpty()) for (old in replaced[todo.removeAt(todo.size - 1)].orEmpty()) if (out.add(old)) todo += old
+            return out
+        }
+
+        /** Someone saw these values and did not want them any more. */
+        fun discarded(table: SyncTable, fields: Row, groups: Collection<String>) {
+            for (group in groups) marker(table, group, fields)?.let { fine.addAll(past(it) + it) }
+        }
+
+        fun deleted(table: SyncTable, id: String, fields: Row, groups: Collection<String>) {
+            discarded(table, fields, groups)
+            deletions += table.name to id
+        }
+
+        fun kept(table: SyncTable, id: String) {
+            kept += table.name to id
+        }
+
+        /** Entries only the phone had, deleted by the sync: they became one with an entry of the same name. */
+        fun join(before: Map<Key, SyncContent>, now: Map<Key, SyncContent>, server: Set<Key>) {
+            for ((key, mine) in before) {
+                val table = SyncTables.byName(key.first)!!
+                if (!table.hasNames || mine.deleted || key in server || now[key]?.deleted != true) continue
+                val name = table.nameKey(mine.fields)
+                others[key] = now.filter { (other, content) -> other.first == key.first && !content.deleted && table.nameKey(content.fields) == name }.map { it.key.second }.toSet()
+                check(others.getValue(key).isNotEmpty()) { "$key is gone, and there is no other entry named $name" }
+            }
+        }
+
+        fun check() {
+            val lost = ArrayList<String>()
+            for ((place, values) in written) {
+                val (name, id, group) = place
+                val table = SyncTables.byName(name)!!
+                val current = (setOf(id) + others[name to id].orEmpty()).mapNotNull { row ->
+                    world.server.content(table.spec, row)?.takeUnless { it.deleted }?.let { marker(table, group, it.fields) }
+                }
+                val explained = current.toSet() + current.flatMap { past(it) }
+                for (value in values) if (value !in explained && value !in fine) lost += "$name/$id $group: $value, now $current"
+            }
+            for (key in deletions - kept) {
+                val table = SyncTables.byName(key.first)!!
+                // A catalogue entry comes back archived when a phone used it meanwhile.
+                val row = world.server.content(table.spec, key.second)
+                if (row?.deleted == false && !table.spec.isCatalog) lost += "$key was deleted, but it is back"
+            }
+            check(lost.isEmpty()) { "vanished without anyone's decision:\n  ${lost.joinToString("\n  ")}" }
+        }
+    }
+
+    private companion object {
+        val UUID = Regex("[0-9a-f]{8}-[0-9a-f-]{27}")
+        val EDITED = SyncTables.all.filter { !it.serverOnly }.map { it.spec }
+
+        /** Groups a new row cannot do without. */
+        val REQUIRED = mapOf(
+            Tables.containers to setOf("name"), Tables.foodItems to setOf("name"), Tables.symptomDefs to setOf("name"), Tables.tags to setOf("name"),
+            Tables.medicationDefs to setOf("name"), Tables.dayTags to setOf("tagId"), Tables.medicationEntries to setOf("medicationDefId"),
+            Tables.symptomEntries to setOf("symptomDefId"),
+        )
+
+        /** By table and group the field whose values are never used twice. */
+        val MARKERS: Map<Pair<String, String>, String> = buildMap {
+            val unique = setOf(
+                "comment", "notes", "anesthesiaNotes", "timestamp", "wakeTime", "startTime", "emergencyPlan", "weightMorningKg", "weightEveningKg",
+                "sleepStartTime", "firstDrinkTime",
+            )
+            for (table in SyncTables.all) for (group in table.groups.keys) if (group in unique) put(table.name to group, group)
+            put("medication_entries" to "medicationDefId", "dose")
+            put("symptom_entries" to "symptomDefId", "durationMin")
+            put("medication_defs" to "unit", "defaultDose")
+            put("medication_defs" to "brand", "excipients")
+        }
+    }
+}

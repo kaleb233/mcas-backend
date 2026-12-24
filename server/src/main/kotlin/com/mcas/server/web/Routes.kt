@@ -21,6 +21,7 @@ import com.mcas.server.auth.DeviceService
 import com.mcas.server.auth.PairingQr
 import com.mcas.core.store.TableSpec
 import com.mcas.core.store.Tables
+import com.mcas.core.sync.SyncService
 import com.mcas.server.files.FileTypes
 import com.mcas.server.importexport.ImportMode
 import com.mcas.server.typegen.OpenApiGenerator
@@ -109,6 +110,24 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.unpair) { io { s.devices.revoke(call.caller.deviceId!!) } }
 
     serve(Endpoints.events) { liveEvents(s) }
+
+    serve(Endpoints.syncChanges) {
+        val since = query("since")?.toLongOrNull() ?: badRequest("validation", "since (rev) is required")
+        val tables = query("tables").orEmpty().split(',').filter { it.isNotBlank() }
+        val limit = query("limit")?.let { it.toIntOrNull() ?: badRequest("validation", "limit must be a number") } ?: SyncService.PAGE
+        io { s.sync.changes(since, query("mark"), tables, limit).also { page -> if (!page.more) s.devices.synced(call.caller.deviceId!!) } }
+    }
+    serve(Endpoints.syncPush) {
+        io {
+            if (input.items.isNotEmpty()) {
+                s.devices.beforeFirstPush(call.caller.deviceId!!) {
+                    s.sync.check(input.mark)
+                    s.backups.create("pre-sync")
+                }
+            }
+            s.sync.push(input)
+        }
+    }
 
     // Journal, days, catalogues, profile and vitals: the same code answers on the phone (core).
     for (endpoint in s.operations.endpoints) answer(s.operations, endpoint)

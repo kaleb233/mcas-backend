@@ -7,9 +7,10 @@ const val API_VERSION = 1
 
 /**
  * Additions within [API_VERSION] (ADR 0020): raised with every new endpoint or field, so a client can tell what an
- * older server lacks. 1 = phase 3a; 2 = protocol constants, `critical` on reactions, suspects count as use.
+ * older server lacks. 1 = phase 3a; 2 = protocol constants, `critical` on reactions, suspects count as use;
+ * 3 = sync for phones with their own database (`/api/sync`), when a device last synced.
  */
-const val API_REVISION = 2
+const val API_REVISION = 3
 
 enum class Method { GET, POST, PUT, PATCH, DELETE }
 

@@ -1545,6 +1545,7 @@ export interface DeviceDto {
   appVersion: string | null;
   createdAt: number;
   lastSeenAt: number | null;
+  lastSyncAt?: number | null;
 }
 
 export interface ReadyEventDto {
