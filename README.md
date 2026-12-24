@@ -25,7 +25,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern + Fotos und Dokumente)
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
-- **Geräte** – Handy per QR-Code koppeln (Einmal-Code, 10 Minuten), jedes Gerät einzeln trennen; gekoppelte Geräte erfassen und sehen alles, dürfen aber nicht importieren, Backups oder den Gesamtexport laden, wiederherstellen oder das Passwort ändern. Was ein anderes Gerät oder ein anderer Tab einträgt, erscheint sofort (Live-Aktualisierung)
+- **Geräte** – Handy per QR-Code koppeln (Einmal-Code, 10 Minuten), jedes Gerät einzeln trennen; gekoppelte Geräte erfassen und sehen alles, dürfen aber nicht importieren, Backups oder den Gesamtexport laden, wiederherstellen oder das Passwort ändern. Was ein anderes Gerät oder ein anderer Tab einträgt, erscheint sofort (Live-Aktualisierung). Für Handys mit eigener Datenbank ist der Abgleich vorbereitet (die App dafür folgt): Über widersprüchliche Änderungen entscheidet die Person am Handy, nie der Server; vor dem ersten Senden eines Geräts entsteht ein Backup
 - **API** – dokumentiert als OpenAPI 3.1 unter `/api/openapi.json` ([docs/openapi.json](docs/openapi.json)); Einträge mit eigener ID lassen sich gefahrlos wiederholen, Änderungen von zwei Geräten werden feldweise zusammengeführt
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
 
@@ -150,7 +150,6 @@ Weitere Dokumentation:
 | [docs/testing.md](docs/testing.md) | Tests und synthetische Testdaten |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Mitwirken |
 | [docs/openapi.json](docs/openapi.json) | die REST-API als OpenAPI 3.1 (erzeugt) |
-| [docs/sync-protocol.md](docs/sync-protocol.md) | früherer Sync-Entwurf (überholt) |
 | [CLAUDE.md](CLAUDE.md) | kompaktes Projektgedächtnis für Claude Code |
 
 ## Roadmap
@@ -164,8 +163,10 @@ Weitere Dokumentation:
   - [ ] Stufe 3 – Gespräch & Entwürfe (mit Phase 4): „Frag deine Daten“, Arzttermin vorbereiten, Austest-Assistent, Notfallausweis-Text
 - [ ] **Phase 3** – Native Android-App: Client dieses Servers, standalone oder mit Abgleich, später mit Erfassen per Sprache und Foto
   - [x] 3a – Server-Grundlagen: gemeinsamer Kern, OpenAPI, Geräte koppeln, wiederholungsfeste Writes, Live-Aktualisierung (#12)
-  - [ ] 3b – App-Gerüst und Design-System (Freigabe per Screenshots)
-  - [ ] 3c – Client-Modus; danach Standalone, Abgleich und weitere Funktionen
+  - [x] 3b – App-Gerüst und Design-System (Freigabe per Screenshots)
+  - [x] 3c – Client-Modus: erfassen, ansehen, Kataloge, Notfallausweis
+  - [x] 3d – Standalone: eigene Datenbank auf dem Handy mit Backups, ohne Server
+  - [ ] 3e – Abgleich zwischen Handy und Server (Server-Teil fertig); danach weitere Funktionen
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund
