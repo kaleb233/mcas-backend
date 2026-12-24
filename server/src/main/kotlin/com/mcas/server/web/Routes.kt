@@ -283,7 +283,7 @@ private fun ApplicationCall.setSessionCookie(s: Services, token: String, expires
             name = AuthService.COOKIE,
             value = token,
             encoding = CookieEncoding.RAW,
-            maxAge = ((expiresAt - System.currentTimeMillis()) / 1000).toInt(),
+            maxAge = ((expiresAt - s.clock()) / 1000).toInt(),
             path = "/",
             secure = secure,
             httpOnly = true,

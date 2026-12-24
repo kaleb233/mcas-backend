@@ -65,7 +65,7 @@ import com.mcas.core.api.McasJson
 val AppJson: Json = McasJson
 
 /** Wires all services; one instance per running server (tests create their own). */
-class Services(val config: AppConfig, clock: () -> Long = System::currentTimeMillis) {
+class Services(val config: AppConfig, val clock: () -> Long = System::currentTimeMillis) {
     init {
         // Thumbnails use AWT image classes; the server never has a display.
         System.setProperty("java.awt.headless", "true")
