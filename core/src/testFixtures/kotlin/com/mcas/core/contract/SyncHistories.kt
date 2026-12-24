@@ -466,9 +466,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
 
         private fun content(row: SyncRowDto): SyncContent = SyncTables.byName(row.table)!!.content(row)
 
-        /** The phone is about to take a message with these rows. */
+        /** The phone is about to take a message with these rows. What it knows already must not change anything. */
         fun before(rows: List<SyncRowDto>) {
-            message = rows.associate { (it.table to it.id) to content(it) }
+            message = rows.filter { it.rev > phone.knownRev(it.table, it.id) }.associate { (it.table to it.id) to content(it) }
             open = questions()
             here = rows()
         }
@@ -592,7 +592,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                     before.deleted -> when {
                         !after.deleted -> if (changedHere) fail("was deleted here")
                         used && !loading -> if (issue?.question != SyncQuestion.IN_USE) fail("is used: that has to be asked")
-                        changedThere -> if (issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE) fail("was deleted here and changed there: that has to be asked")
+                        // Unless the server's row says exactly what the person deleted.
+                        changedThere -> if (issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE && !before.sameFields(server)) {
+                            fail("was deleted here and changed there: that has to be asked")
+                        }
                         issue?.question == SyncQuestion.DELETED_ON_PHONE && open[key] == null -> unneeded++
                     }
                     after.deleted -> fail("is gone")

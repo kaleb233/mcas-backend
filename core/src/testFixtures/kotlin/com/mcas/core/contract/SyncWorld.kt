@@ -270,6 +270,11 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             sql.query("SELECT base FROM sync_rows WHERE tbl = ? AND rowId = ?", spec.name, id) { it.getString(1) }.firstOrNull()
         }?.let { table(spec).content(McasJson.decodeFromString(SyncRowDto.serializer(), it)) }
 
+        /** The rev of the server's row as this phone last saw it; 0 if it never did. */
+        fun knownRev(table: String, id: String): Long = db.read { sql ->
+            sql.query("SELECT serverRev FROM sync_rows WHERE tbl = ? AND rowId = ?", table, id) { it.getLong(1) }.firstOrNull() ?: 0L
+        }
+
         /** Whether the phone is in the middle of loading. */
         fun isLoading(): Boolean = db.read { sql -> sql.query("SELECT 1 FROM sync_state WHERE key = 'partial'") { true } }.isNotEmpty()
 
