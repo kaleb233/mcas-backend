@@ -310,6 +310,8 @@ in der App, je mit Kontaktbögen zur Freigabe.
   „Ohne Server weiter“ trennt die Kopplung und behält die Daten, späteres Verbinden mit demselben Server macht dort weiter.
 - *Backups* von Hand und täglich wie bisher, ohne die 72-h-Warnung; „Einspielen“ gibt es im Abgleich nicht.
 - *Nebenbei:* Die Auswahlkarten der Einrichtung sagen dem Screenreader, welcher Modus gewählt ist (`ChoiceCard`).
+  `gradle.properties` der App nennt für Wiederholungen bei 429 die falschen Eigenschaften (`…network.retry.*` wirkt beim
+  Herunterladen nicht): `org.gradle.internal.repository.max.tentatives` und `.initial.backoff` wie hier.
 - *Tests:* `SyncContract` auf dem gebündelten SQLite, `:local:integrationTest` gegen den echten Server (zwei Handys und
   Web, Abbruch beim Senden, Wiederherstellung), Moduswechsel samt Abbruch, Screenshot-Matrix, Emulator mit Android 10.
 
