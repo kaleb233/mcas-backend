@@ -210,7 +210,7 @@ function KpiTile({ kpi, spark }: { kpi: KpiDto; spark: (number | null)[] }) {
       <Group gap={4} c={TREND_COLORS[direction]} mih={20}>
         {arrow[direction]}
         <Text size="xs" c="inherit">
-          {t('overview.previous', { value: format(kpi.previous7) })}
+          {kpi.previous7 === null && kpi.last7 !== null ? t('overview.noPrevious') : t('overview.previous', { value: format(kpi.previous7) })}
         </Text>
       </Group>
       <Sparkline values={spark} bars={kpi.key === 'reactions'} label={t('overview.sparkHint')} />

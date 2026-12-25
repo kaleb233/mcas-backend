@@ -9,8 +9,10 @@ import com.mcas.core.api.SyncPageDto
 import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
 import com.mcas.core.api.SyncRowDto
+import com.mcas.core.api.UsualMealEntryInput
 import com.mcas.core.service.DayService
 import com.mcas.core.service.EntryService
+import com.mcas.core.service.EveningService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
@@ -92,7 +94,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
         protected val entries = EntryService(db, store)
         protected val operations = Operations(
             entries, DayService(db, store, SYNC_ZONE) { false }, ProfileService(db, store, SYNC_ZONE), VitalService(db, store, entries, SYNC_ZONE),
-            ScheduleService(db, store, entries, SYNC_ZONE), { now + skew }, SYNC_ZONE,
+            ScheduleService(db, store, entries, SYNC_ZONE), EveningService(db, store, entries, SYNC_ZONE), { now + skew }, SYNC_ZONE,
         )
 
         init {
@@ -170,6 +172,13 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             WriteContext.within(context()) { operations.handle(endpoint, Unit, Call(mapOf("id" to form.id), mapOf("baseRev" to form.rev.toString()))) }
         }
 
+        /** Enters the usual meal [id] on [date], at its usual time or at [timestamp]; returns the id of the entry. */
+        fun enter(id: String, date: String, timestamp: Long? = null): String {
+            now += 1000
+            val input = UsualMealEntryInput(date, timestamp)
+            return WriteContext.within(context()) { operations.handle(Endpoints.enterUsualMeal, input, Call(mapOf("id" to id))) }.id
+        }
+
         /** Something that may change several phases of [medication] at once; [act] gets the rev to send as the base. */
         fun plan(medication: String, act: Operations.(baseRev: Long, params: Params) -> Unit) {
             now += 1000
@@ -189,6 +198,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             Tables.symptomDefs -> mapOf("name" to "Kribbeln", "organSystem" to "NEURO")
             Tables.tags -> mapOf("name" to "Stress", "category" to "TRIGGER")
             Tables.medicationDefs -> mapOf("name" to "Cetirizin", "unit" to "mg")
+            Tables.usualMeals -> mapOf("name" to "Frühstück", "time" to "08:00")
             Tables.dailyLogs, Tables.dayTags -> mapOf("date" to today)
             Tables.nightEntries -> mapOf("date" to today, "wakeTime" to now)
             Tables.episodes -> mapOf("date" to today, "startTime" to now, "grade" to 1)
@@ -284,9 +294,13 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
         }
 
         /** The server's row as this phone last saw it. */
-        fun known(spec: TableSpec, id: String): SyncContent? = db.read { sql ->
-            sql.query("SELECT base FROM sync_rows WHERE tbl = ? AND rowId = ?", spec.name, id) { it.getString(1) }.firstOrNull()
-        }?.let { table(spec).content(McasJson.decodeFromString(SyncRowDto.serializer(), it)) }
+        fun known(spec: TableSpec, id: String): SyncContent? =
+            notes(spec, id).ifEmpty { null }?.let { table(spec).content(McasJson.decodeFromString(SyncRowDto.serializer(), it)) }
+
+        /** What this phone has noted of the server's row, as text; empty if nothing. */
+        fun notes(spec: TableSpec, id: String): String = db.read { sql ->
+            sql.query("SELECT base FROM sync_rows WHERE tbl = ? AND rowId = ?", spec.name, id) { it.getString(1) }.firstOrNull().orEmpty()
+        }
 
         /** The rev of the server's row as this phone last saw it; 0 if it never did. */
         fun knownRev(table: String, id: String): Long = db.read { sql ->

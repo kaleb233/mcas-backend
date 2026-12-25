@@ -66,12 +66,17 @@ internal class SyncMemory(private val clock: () -> Long) {
         )
     }
 
-    /** The server's row is [base] now; [localRev] is the phone's rev if both are the same, otherwise 0. */
+    /**
+     * The server's row is [base] now; [localRev] is the phone's rev if both are the same, otherwise 0. Only what this
+     * version of the app keeps is noted: a field noted without a column to keep it in would look, to the version that
+     * has the column, as if the person had cleared it here.
+     */
     fun remember(sql: Sql, table: SyncTable, base: SyncRowDto, localRev: Long) {
+        val noted = base.copy(data = JsonObject(base.data.filterKeys { it in table.fields }))
         sql.exec(
             "INSERT INTO sync_rows (tbl, rowId, serverRev, base, localRev) VALUES (?, ?, ?, ?, ?) ON CONFLICT(tbl, rowId) " +
                 "DO UPDATE SET serverRev = excluded.serverRev, base = excluded.base, localRev = excluded.localRev, sent = NULL, lost = 0",
-            table.name, base.id, base.rev, McasJson.encodeToString(SyncRowDto.serializer(), base), localRev,
+            table.name, base.id, base.rev, McasJson.encodeToString(SyncRowDto.serializer(), noted), localRev,
         )
     }
 

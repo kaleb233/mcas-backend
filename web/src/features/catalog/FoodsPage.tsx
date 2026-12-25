@@ -10,12 +10,13 @@ import {
   Stack,
   Switch,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { IconFlask2, IconPlus, IconSearch } from '@tabler/icons-react';
-import { useNavigate } from '@tanstack/react-router';
+import { IconApple, IconFlask2, IconPlus, IconSearch, IconToolsKitchen2 } from '@tabler/icons-react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog, useChallenges, useFoodStats, useSaveCatalogItem } from '../../api/hooks';
@@ -28,7 +29,9 @@ import { formatDateShort } from '../../lib/dates';
 import { useModalItem } from '../../lib/useModalItem';
 import { EvidenceBadge, SevereBadge } from '../analysis/parts';
 import { InChallengeBadge, VerdictBadge } from '../challenges/parts';
+import type { FoodsSearch, FoodsTab } from '../../router';
 import { CatalogActions, runSave } from './CatalogShared';
+import { UsualMealsPanel } from './UsualMeals';
 
 const CATEGORIES = ['MEAT', 'FISH', 'DAIRY', 'GRAIN', 'VEGETABLE', 'FRUIT', 'SWEET', 'OTHER'] as const;
 const TOLERANCES = ['UNKNOWN', 'SAFE', 'DOSE_DEPENDENT', 'AVOID', 'TESTING'] as const;
@@ -39,6 +42,8 @@ export function FoodsPage() {
   const stats = useFoodStats();
   const challenges = useChallenges();
   const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as FoodsSearch;
+  const tab: FoodsTab = search.tab ?? 'catalog';
   const locale = currentLocale();
   const activeFoods = useMemo(
     () => new Set((challenges.data ?? []).filter((challenge) => challenge.status === 'ACTIVE').map((challenge) => challenge.foodItemId)),
@@ -76,93 +81,108 @@ export function FoodsPage() {
         title={t('foods.title')}
         subtitle={t('foods.subtitle')}
         right={
-          <Button leftSection={<IconPlus size={18} />} onClick={() => editing.open('new')}>
-            {t('common.newItem')}
-          </Button>
+          tab === 'catalog' && (
+            <Button leftSection={<IconPlus size={18} />} onClick={() => editing.open('new')}>
+              {t('common.newItem')}
+            </Button>
+          )
         }
       />
-      <Paper className="mcas-card" p="md">
-        <Group mb="md" gap="sm" wrap="wrap">
-          <TextInput
-            leftSection={<IconSearch size={16} />}
-            placeholder={t('foods.search')}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-            w={240}
-          />
-          <Select
-            placeholder={t('common.category')}
-            data={CATEGORIES.map((value) => ({ value, label: t(`foodCategory.${value}`) }))}
-            value={category}
-            onChange={setCategory}
-            clearable
-            w={200}
-          />
-          <Switch label={t('common.showArchived')} checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} />
-          <Text size="sm" c="dimmed" ml="auto">
-            {t('foods.count', { count: foods.length })}
-          </Text>
-        </Group>
-        {stats.data && (
-          <Text size="xs" c="dimmed" mb="xs">
-            {t('foods.statsHint', {
-              from: formatDateShort(stats.data.from, locale),
-              to: formatDateShort(stats.data.to, locale),
-              window: stats.data.window.replace('-', '–'),
-            })}
-          </Text>
-        )}
-        <Table.ScrollContainer minWidth={980}>
-          <Table highlightOnHover verticalSpacing="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('common.name')}</Table.Th>
-                <Table.Th>{t('common.category')}</Table.Th>
-                <Table.Th>{t('foods.histamineLevel')}</Table.Th>
-                <Table.Th>{t('foods.flags')}</Table.Th>
-                <Table.Th>{t('foods.tolerance')}</Table.Th>
-                <Table.Th ta="right">{t('foods.eaten')}</Table.Th>
-                <Table.Th>{t('foods.lastEaten')}</Table.Th>
-                <Table.Th>{t('foods.afterwards')}</Table.Th>
-                <Table.Th>{t('foods.evidence')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {foods.map((food) => (
-                <Table.Tr key={food.id} style={{ cursor: 'pointer', opacity: food.isActive ? 1 : 0.55 }} onClick={() => editing.open(food)}>
-                  <Table.Td fw={600}>
-                    {food.name}
-                    {!food.isActive && (
-                      <Badge ml={6} size="xs" variant="outline" color="gray">
-                        {t('common.archived')}
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>{t(`foodCategory.${food.category}`, { defaultValue: food.category })}</Table.Td>
-                  <Table.Td>{food.histamineLevel ?? '–'}</Table.Td>
-                  <Table.Td>
-                    <Group gap={4}>
-                      {food.isHistamineRich && <Badge size="xs" color="red" variant="light">{t('foods.histamineRich')}</Badge>}
-                      {food.isLiberator && <Badge size="xs" color="orange" variant="light">{t('foods.liberator')}</Badge>}
-                      {food.isDaoBlocker && <Badge size="xs" color="grape" variant="light">{t('foods.daoBlocker')}</Badge>}
-                      {food.isProteinRich && <Badge size="xs" color="blue" variant="light">{t('foods.proteinRich')}</Badge>}
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>
-                    <Group gap={4}>
-                      <Badge color={TOLERANCE_COLORS[food.tolerance] ?? 'gray'} variant="light">
-                        {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
-                      </Badge>
-                      {activeFoods.has(food.id) && <InChallengeBadge />}
-                    </Group>
-                  </Table.Td>
-                  <FoodStatCells stat={statsByFood.get(food.id)} locale={locale} />
+      <Tabs value={tab} onChange={(value) => void navigate({ to: '/foods', search: { tab: (value as FoodsTab) ?? undefined } })} mb="md">
+        <Tabs.List>
+          <Tabs.Tab value="catalog" leftSection={<IconApple size={16} />}>
+            {t('foods.tabs.catalog')}
+          </Tabs.Tab>
+          <Tabs.Tab value="usual" leftSection={<IconToolsKitchen2 size={16} />}>
+            {t('usualMeals.title')}
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+      {tab === 'usual' && <UsualMealsPanel />}
+      {tab === 'catalog' && (
+        <Paper className="mcas-card" p="md">
+          <Group mb="md" gap="sm" wrap="wrap">
+            <TextInput
+              leftSection={<IconSearch size={16} />}
+              placeholder={t('foods.search')}
+              value={query}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              w={240}
+            />
+            <Select
+              placeholder={t('common.category')}
+              data={CATEGORIES.map((value) => ({ value, label: t(`foodCategory.${value}`) }))}
+              value={category}
+              onChange={setCategory}
+              clearable
+              w={200}
+            />
+            <Switch label={t('common.showArchived')} checked={showArchived} onChange={(e) => setShowArchived(e.currentTarget.checked)} />
+            <Text size="sm" c="dimmed" ml="auto">
+              {t('foods.count', { count: foods.length })}
+            </Text>
+          </Group>
+          {stats.data && (
+            <Text size="xs" c="dimmed" mb="xs">
+              {t('foods.statsHint', {
+                from: formatDateShort(stats.data.from, locale),
+                to: formatDateShort(stats.data.to, locale),
+                window: stats.data.window.replace('-', '–'),
+              })}
+            </Text>
+          )}
+          <Table.ScrollContainer minWidth={980}>
+            <Table highlightOnHover verticalSpacing="xs">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>{t('common.name')}</Table.Th>
+                  <Table.Th>{t('common.category')}</Table.Th>
+                  <Table.Th>{t('foods.histamineLevel')}</Table.Th>
+                  <Table.Th>{t('foods.flags')}</Table.Th>
+                  <Table.Th>{t('foods.tolerance')}</Table.Th>
+                  <Table.Th ta="right">{t('foods.eaten')}</Table.Th>
+                  <Table.Th>{t('foods.lastEaten')}</Table.Th>
+                  <Table.Th>{t('foods.afterwards')}</Table.Th>
+                  <Table.Th>{t('foods.evidence')}</Table.Th>
                 </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      </Paper>
+              </Table.Thead>
+              <Table.Tbody>
+                {foods.map((food) => (
+                  <Table.Tr key={food.id} style={{ cursor: 'pointer', opacity: food.isActive ? 1 : 0.55 }} onClick={() => editing.open(food)}>
+                    <Table.Td fw={600}>
+                      {food.name}
+                      {!food.isActive && (
+                        <Badge ml={6} size="xs" variant="outline" color="gray">
+                          {t('common.archived')}
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td>{t(`foodCategory.${food.category}`, { defaultValue: food.category })}</Table.Td>
+                    <Table.Td>{food.histamineLevel ?? '–'}</Table.Td>
+                    <Table.Td>
+                      <Group gap={4}>
+                        {food.isHistamineRich && <Badge size="xs" color="red" variant="light">{t('foods.histamineRich')}</Badge>}
+                        {food.isLiberator && <Badge size="xs" color="orange" variant="light">{t('foods.liberator')}</Badge>}
+                        {food.isDaoBlocker && <Badge size="xs" color="grape" variant="light">{t('foods.daoBlocker')}</Badge>}
+                        {food.isProteinRich && <Badge size="xs" color="blue" variant="light">{t('foods.proteinRich')}</Badge>}
+                      </Group>
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4}>
+                        <Badge color={TOLERANCE_COLORS[food.tolerance] ?? 'gray'} variant="light">
+                          {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
+                        </Badge>
+                        {activeFoods.has(food.id) && <InChallengeBadge />}
+                      </Group>
+                    </Table.Td>
+                    <FoodStatCells stat={statsByFood.get(food.id)} locale={locale} />
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Paper>
+      )}
       <Modal opened={editing.opened} onClose={editing.close} onExitTransitionEnd={editing.onExitTransitionEnd} title={<Text fw={700}>{t('foods.title')}</Text>} size="lg">
         {editing.item !== null && (
           <FoodForm

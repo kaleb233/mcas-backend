@@ -12,7 +12,7 @@ object Ids {
     /** Namespace of the daily log ids (one row per date). */
     val DAILY_LOG_NAMESPACE: UUID = UUID.fromString("9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34")
 
-    /** Namespace of built-in symptoms and lab tests, of the profile and of the exceptions to the standing medication. */
+    /** Namespace of built-in symptoms and lab tests, the profile, exceptions to the standing medication and entered usual meals. */
     val SEED_NAMESPACE: UUID = UUID.fromString("4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f")
 
     /** The one profile row (ADR 0015). */
@@ -31,6 +31,12 @@ object Ids {
     /** What was different about one planned intake (ADR 0023); [time] as `HH:mm`. */
     fun intakeId(medicationDefId: String, date: String, time: String): String =
         uuidV5(SEED_NAMESPACE, "intake:$medicationDefId:$date:$time").toString()
+
+    /** The entry that a usual meal becomes on [date] (ADR 0024), the same one whether phone or web makes it. */
+    fun usualMealEntryId(usualMealId: String, date: String): String = uuidV5(SEED_NAMESPACE, "usual:$usualMealId:$date").toString()
+
+    /** Whether [id] is one of those above and not drawn at random: then two sides may have made the row on their own. */
+    fun isComputed(id: String): Boolean = isValid(id) && id[14] == '5'
 
     /** Canonical lowercase UUID text, the only form clients may send as a row id. */
     fun isValid(id: String): Boolean = UUID_PATTERN.matches(id)

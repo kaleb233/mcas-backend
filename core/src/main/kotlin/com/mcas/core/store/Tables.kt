@@ -134,6 +134,9 @@ object Tables {
             int("sleepStartTime", true), int("firstDrinkTime", true), int("urinVolumeMl", true), real("urinSG", true),
             text("comment", nullable = true),
             Col("symptomFree", ColType.BOOL, nullable = true, inApp = false),
+            // The evening answer: -1, 0 or 1 against a usual day (Rules.DAY_RATING).
+            int("thirst", nullable = true, inApp = false), int("nightRating", nullable = true, inApp = false),
+            int("complaints", nullable = true, inApp = false),
             created(), updated(),
         ),
         appCsvHeader = listOf(
@@ -150,6 +153,15 @@ object Tables {
             created(), updated(),
         ),
         appCsvHeader = listOf("id", "date", "timestamp", "size", "comment", "createdAt", "updatedAt", "synced"),
+    )
+
+    /** Meals that are much the same most days (ADR 0024); entries made from one get the id [com.mcas.core.Ids.usualMealEntryId]. */
+    val usualMeals = TableSpec(
+        name = "usual_meals",
+        cols = listOf(
+            id(), text("name", inApp = false), text("time", inApp = false), jsonList(FOOD_IDS), text("size", default = "LARGE", inApp = false),
+            text("preparation", nullable = true, inApp = false), created(), updated(),
+        ),
     )
 
     val dayTags = TableSpec(
@@ -302,7 +314,7 @@ object Tables {
 
     /** All synced tables in foreign-key-safe order (parents first). */
     val all: List<TableSpec> = listOf(
-        containers, foodItems, symptomDefs, tags, medicationDefs,
+        containers, foodItems, symptomDefs, tags, medicationDefs, usualMeals,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
         episodes, symptomEntries, medicationSchedules, intakeExceptions, foodChallenges,
         labTests, attachments, labResults,
@@ -313,6 +325,8 @@ object Tables {
     val app: List<TableSpec> = all.filter { it.fromApp }
 
     const val MEAL_FOODS = "meal_food_cross_ref"
+
+    /** The foods of a meal: kept in [MEAL_FOODS] for [mealEntries], in a column of their own for [usualMeals]. */
     const val FOOD_IDS = "foodIds"
 
     private val byName = all.associateBy { it.name }

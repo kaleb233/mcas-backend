@@ -29,6 +29,7 @@ import { EnergyDot } from '../../components/Pickers';
 import { currentLocale } from '../../i18n';
 import { formatSg, SG_STEPS, TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { dateRange, formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
+import { RATING_FIELDS, type RatingField } from '../../lib/evening';
 import { notifyError } from '../../lib/notify';
 import { formatValue, primaryPosition, restingOf } from '../../lib/vitals';
 
@@ -39,7 +40,9 @@ interface Row {
   summary?: DaySummaryDto;
 }
 
-type EditableField = 'energyLevel' | 'weightMorningKg' | 'weightEveningKg' | 'urinVolumeMl' | 'urinSG' | 'comment';
+type EditableField = 'energyLevel' | RatingField | 'weightMorningKg' | 'weightEveningKg' | 'urinVolumeMl' | 'urinSG' | 'comment';
+
+const isRating = (field: EditableField): field is RatingField => (RATING_FIELDS as readonly string[]).includes(field);
 
 const STORAGE_KEY = 'mcas.table.columns';
 
@@ -68,9 +71,10 @@ export function TablePage() {
       .map((date) => ({ date, summary: byDate.get(date) }));
   }, [days.data, from, range, todayIso]);
 
-  // Resting-value columns only when the range has any: most days stay without measurements.
+  // Resting-value columns only when the range has any: most days stay without measurements. The same for evening answers.
   const vitalsPosition = primaryPosition(days.data ?? []);
-  const columns = useColumns(catalog.data, vitalsPosition);
+  const hasEvenings = (days.data ?? []).some((day) => RATING_FIELDS.some((field) => day.dailyLog?.[field] != null));
+  const columns = useColumns(catalog.data, vitalsPosition, hasEvenings);
   const table = useReactTable({
     data: rows,
     columns,
@@ -216,7 +220,7 @@ export function TablePage() {
   );
 }
 
-function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | null): ColumnDef<Row>[] {
+function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | null, hasEvenings: boolean): ColumnDef<Row>[] {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const locale = currentLocale();
@@ -272,6 +276,7 @@ function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | nu
         ),
       },
       editable('energyLevel', t('journal.energy'), 90),
+      ...(hasEvenings ? RATING_FIELDS.map((field) => editable(field, t(`table.${field}`), 110)) : []),
       editable('weightMorningKg', t('journal.weightMorning')),
       editable('weightEveningKg', t('journal.weightEvening')),
       editable('urinVolumeMl', t('journal.urineVolume')),
@@ -363,10 +368,11 @@ function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | nu
       },
       editable('comment', t('common.comment'), 280),
     ];
-  }, [catalog, locale, navigate, t, vitalsPosition]);
+  }, [catalog, hasEvenings, locale, navigate, t, vitalsPosition]);
 }
 
 function EditableCell({ date, field, log }: { date: string; field: EditableField; log: DailyLogDto | null }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const client = useQueryClient();
   const dark = useComputedColorScheme('light') === 'dark';
@@ -388,6 +394,15 @@ function EditableCell({ date, field, log }: { date: string; field: EditableField
     let display: React.ReactNode = '';
     if (field === 'energyLevel') display = value !== null ? <EnergyDot value={value as number} /> : '';
     else if (field === 'urinSG') display = value !== null ? formatSg(value as number) : '';
+    else if (isRating(field)) {
+      if (value !== null) {
+        display = (
+          <Text size="sm" fw={value === 0 ? 400 : 600} c={value === 0 ? 'dimmed' : undefined}>
+            {t(`evening.values.${field}.${value}`)}
+          </Text>
+        );
+      }
+    }
     else if (typeof value === 'number') display = value.toLocaleString(currentLocale());
     else if (value) display = String(value);
     return (
@@ -404,6 +419,20 @@ function EditableCell({ date, field, log }: { date: string; field: EditableField
         autoFocus
         defaultDropdownOpened
         data={['-3', '-2', '-1', '0', '1', '2', '3']}
+        value={value === null ? null : String(value)}
+        onChange={(v) => void save(v === null ? null : Number(v))}
+        onBlur={() => setEditing(false)}
+        clearable
+      />
+    );
+  }
+  if (isRating(field)) {
+    return (
+      <Select
+        size="xs"
+        autoFocus
+        defaultDropdownOpened
+        data={['-1', '0', '1'].map((rating) => ({ value: rating, label: t(`evening.values.${field}.${rating}`) }))}
         value={value === null ? null : String(value)}
         onChange={(v) => void save(v === null ? null : Number(v))}
         onBlur={() => setEditing(false)}

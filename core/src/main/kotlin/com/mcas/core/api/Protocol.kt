@@ -55,9 +55,14 @@ object Protocol {
         const val COMMENT = "comment"
         const val SYMPTOM_FREE = "symptomFree"
 
+        /** The evening answer, each -1, 0 or 1 against a usual day; the night is the one before the day. */
+        const val THIRST = "thirst"
+        const val NIGHT_RATING = "nightRating"
+        const val COMPLAINTS = "complaints"
+
         val ALL: Set<String> = setOf(
             WEIGHT_MORNING_KG, WEIGHT_EVENING_KG, ENERGY_LEVEL, SLEEP_START_TIME, FIRST_DRINK_TIME, URIN_VOLUME_ML, URIN_SG,
-            COMMENT, SYMPTOM_FREE,
+            COMMENT, SYMPTOM_FREE, THIRST, NIGHT_RATING, COMPLAINTS,
         )
     }
 }

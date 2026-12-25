@@ -132,6 +132,9 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         DailyLog.URIN_SG to { v: JsonPrimitive -> Validation.range(v.doubleOrNull ?: badType("urinSG"), "urinSG", Rules.URINE_SG) },
         DailyLog.COMMENT to { v: JsonPrimitive -> Validation.text(if (v.isString) v.content else badType("comment"), "comment", Rules.DAILY_COMMENT_MAX) },
         DailyLog.SYMPTOM_FREE to { v: JsonPrimitive -> v.booleanOrNull ?: badType("symptomFree") },
+        DailyLog.THIRST to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("thirst"), "thirst", Rules.DAY_RATING) },
+        DailyLog.NIGHT_RATING to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("nightRating"), "nightRating", Rules.DAY_RATING) },
+        DailyLog.COMPLAINTS to { v: JsonPrimitive -> Validation.range(v.longOrNull ?: badType("complaints"), "complaints", Rules.DAY_RATING) },
     )
 
     init {
@@ -154,35 +157,46 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
                 else -> badType(field)
             }
         }
-        return db.write { conn ->
-            val id = Ids.dailyLogId(date)
-            val current = store.get(conn, Tables.dailyLogs, id)
-            val context = WriteContext.current
-            var changes: Row = values
-            if (baseRev != null && baseRev != (current?.rev ?: 0L)) {
-                if (!context.merge) conflict(ErrorCodes.STALE, "changed in the meantime, reload")
-                if (context.clash != null && current != null && !current.deleted) {
-                    val seen = if (baseRev == 0L) emptyMap() else {
-                        store.snapshotAt(conn, Tables.dailyLogs.name, id, baseRev) ?: conflict(ErrorCodes.STALE, "unknown baseRev, reload")
-                    }
-                    val merged = context.clash.merge(conn, Tables.dailyLogs, seen, current, values)
+        return db.write { conn -> setDailyLog(conn, date, values, baseRev).toDailyLogDto() }
+    }
+
+    /**
+     * Sets checked [values] of a day's check-in inside the caller's write transaction, see [patchDailyLog]. Values given
+     * [together] are one answer: it does not replace or mix with one that somebody else gave since [baseRev], but what
+     * else changed in the check-in does not matter to it.
+     */
+    fun setDailyLog(conn: Sql, date: String, values: Row, baseRev: Long?, together: Boolean = false): Stored {
+        val id = Ids.dailyLogId(date)
+        val current = store.get(conn, Tables.dailyLogs, id)
+        val context = WriteContext.current
+        var changes: Row = values
+        // A deleted check-in starts over; only a syncing phone names its deletion.
+        val known = current?.takeUnless { it.deleted && !context.revive }
+        if (baseRev != null && baseRev != (known?.rev ?: 0L)) {
+            if (!context.merge && !together) conflict(ErrorCodes.STALE, "changed in the meantime, reload")
+            if (known != null && !known.deleted && (context.clash != null || together)) {
+                val seen = if (baseRev == 0L) emptyMap() else {
+                    store.snapshotAt(conn, Tables.dailyLogs.name, id, baseRev) ?: conflict(ErrorCodes.STALE, "unknown baseRev, reload")
+                }
+                if (context.clash != null) {
+                    val merged = context.clash.merge(conn, Tables.dailyLogs, seen, known, values)
                     changes = values.keys.associateWith { merged[it] }
+                } else if (values.any { (field, value) -> !Values.same(known.data[field], value) && !Values.same(known.data[field], seen[field]) }) {
+                    conflict(ErrorCodes.STALE, "answered in the meantime, reload")
                 }
             }
-            val now = store.now()
-            val base: Row = if (current == null || current.deleted) {
-                mapOf("id" to id, "date" to date, "createdAt" to (current?.data?.get("createdAt") ?: now))
-            } else {
-                current.data
-            }
-            if (context.merge && current != null && !current.deleted && sameContent(Tables.dailyLogs, changes, null, current)) {
-                return@write current.toDailyLogDto()
-            }
-            val updatedAt = maxOf(now, (current?.updatedAt ?: 0L) + 1)
-            val data = Values.complete(Tables.dailyLogs, changes + mapOf("updatedAt" to updatedAt), base, now)
-            store.put(conn, Tables.dailyLogs, data, context.source)
-            store.get(conn, Tables.dailyLogs, id)!!.toDailyLogDto()
         }
+        val now = store.now()
+        val base: Row = if (current == null || current.deleted) {
+            mapOf("id" to id, "date" to date, "createdAt" to (current?.data?.get("createdAt") ?: now))
+        } else {
+            current.data
+        }
+        if (context.merge && current != null && !current.deleted && sameContent(Tables.dailyLogs, changes, null, current)) return current
+        val updatedAt = maxOf(now, (current?.updatedAt ?: 0L) + 1)
+        val data = Values.complete(Tables.dailyLogs, changes + mapOf("updatedAt" to updatedAt), base, now)
+        store.put(conn, Tables.dailyLogs, data, context.source)
+        return store.get(conn, Tables.dailyLogs, id)!!
     }
 
     // ---- Catalogs ------------------------------------------------------------------------
@@ -198,6 +212,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
                 .map { it.toSymptomDefDto() },
             labTests = store.list(conn, Tables.labTests, "deleted = 0", orderBy = "category, sortOrder, COALESCE(name, seedKey) COLLATE NOCASE")
                 .map { it.toLabTestDto() },
+            usualMeals = store.list(conn, Tables.usualMeals, "deleted = 0", orderBy = "time, name COLLATE NOCASE, id").map { it.toUsualMealDto() },
         )
     }
 
@@ -559,7 +574,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
             val alive = conn.queryOne("SELECT 1 FROM food_items WHERE id = ? AND deleted = 0", foodId) { true } == true
             if (!alive) badRequest("validation", "food $foodId does not exist")
         }
-        val listRefs = mapOf("suspectedFoodIds" to "food_items", "suspectedTagIds" to "tags")
+        val listRefs = mapOf(Tables.FOOD_IDS to "food_items", "suspectedFoodIds" to "food_items", "suspectedTagIds" to "tags")
         for ((column, table) in listRefs) {
             @Suppress("UNCHECKED_CAST")
             val ids = values[column] as? List<String> ?: continue

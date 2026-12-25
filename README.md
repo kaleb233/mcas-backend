@@ -8,7 +8,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 
 ## Was es heute kann (Phase 0–2, 3a und 4a–4d)
 
-- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz, „heute symptomfrei“), Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen, Reaktionen und Vitals – auch per Tastatur (`1`–`8`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
+- **Tagebuch** – Monats-Heatmap in Energiefarben (rote Punkte = Tage mit Reaktionen), Check-in (Energie, Gewicht, Urin/SG, Schlafbeginn, Notiz) mit der Abendfrage **„Sonst alles wie immer?“**: Ein Klick hält fest, dass Durst, Nacht und Beschwerden wie immer waren, und trägt die üblichen Mahlzeiten ein; sonst nur antippen, was anders war. So zählen in der Analyse auch ruhige Tage. Dazu der Tagesverlauf aller Einträge, Erfassen von Trinken, Mahlzeiten, Medikamenten, Tags, Nacht-Einträgen, Symptomen, Reaktionen und Vitals – auch per Tastatur (`1`–`8`, `←`/`→`, `H`) und Befehlspalette (`Strg+K`)
 - **Symptome** – Katalog mit gut 30 MCAS-typischen Symptomen nach Organsystem (Haut, Magen-Darm, Herz-Kreislauf, Atemwege, Neuro, Bewegungsapparat, Allgemein), umbenennbar, erweiterbar; Erfassen per Klick-Chips mit Schwere leicht/mittel/schwer und Beginn-Uhrzeit. Alte Symptom-Tags aus der App lassen sich einem Symptom zuordnen
 - **Reaktionen** – Schübe mit Beginn/Ende und Grad 1–4, **Vorgeschichte** der 24/48/72 Stunden davor (Mahlzeiten mit Histamin-/Liberator-/Reste-Markierung, Tags, Medikamente, Schlaf) mit Verdachts-Auslösern per Klick und ab Grad 3 die **Notfall-Labor-Checkliste** (Tryptase-Zeitfenster, Basiswert, Urin)
 - **Analyse** – welche Lebensmittel, Eigenschaften (histaminreich, Liberator, DAO-Hemmer), Zubereitungen und Tags gehen Reaktionen häufiger voraus als vergleichbare Mahlzeiten zur selben Tageszeit? Mit Rohzahlen („23 von 25, erwartet 5“), Unsicherheitsbereich, Latenzprofil (0–2 h bis 72 h), Warnung bei gemeinsam gegessenen Kandidaten und einem Zufallstest, der Fehlalarme auf etwa 5 % begrenzt. Dazu gute vs. schlechte Tage (Stress, Schlaf, wenig getrunken …) und Zusammenhänge zwischen Tageswerten. Nach schweren Reaktionen heißt es „mit Arzt besprechen“ statt „austesten“ – Methode in [docs/analysis.md](docs/analysis.md)
@@ -21,7 +21,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Übersicht** – die letzten 7 Tage gegen die Vorwoche (Energie, Reaktionen, Symptomlast, Trinkmenge, Aufwachen), aktiver Austest, aktuelle Hinweise der Analyse, letzte Reaktionen
 - **Tabelle** – jeder Tag eine Zeile wie in der alten Tabellenkalkulation, Check-in-Werte direkt in der Zelle bearbeiten, Spalten ein-/ausblendbar, Symptomlast und Reaktionen pro Tag
 - **Trends** – Energie, Symptomlast & Reaktionen, Trinkmenge (Tag + Nacht), nächtliches Aufwachen, Gewicht, Urin, Ruhepuls und Blutdruck – mit 7-Tage-Mittel, Therapiewechseln und Austests
-- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam, letzter Austest; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
+- **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam, letzter Austest; übliche Mahlzeiten, einmal gemerkt und mit einem Klick eingetragen; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern + Fotos und Dokumente)
 - **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import, jeder Wiederherstellung und jedem Update, das die Datenbank ändert; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
@@ -34,6 +34,8 @@ Geplant: native Android-App als Client dieses Servers (auch ohne Server nutzbar)
 | Analyse | Übersicht |
 |---|---|
 | ![Analyse](docs/screenshots/analysis.png) | ![Übersicht](docs/screenshots/overview.png) |
+| **Abendfrage & übliche Mahlzeiten** | **Dunkelmodus** |
+| ![Abendfrage](docs/screenshots/evening.png) | ![Tagebuch im Dunkelmodus](docs/screenshots/journal-dark.png) |
 | **Reaktionen** | **Zusammenhänge** |
 | ![Reaktionen](docs/screenshots/reactions.png) | ![Zusammenhänge](docs/screenshots/correlations.png) |
 | **Austesten** | **Dauermedikation** |
@@ -167,7 +169,7 @@ Weitere Dokumentation:
   - [x] 3c – Client-Modus: erfassen, ansehen, Kataloge, Notfallausweis
   - [x] 3d – Standalone: eigene Datenbank auf dem Handy mit Backups, ohne Server
   - [ ] 3e – Abgleich zwischen Handy und Server (fertig bis auf das Mitnehmen von Standalone-Daten)
-  - [ ] 3f – Einfacher erfassen: Energie jeden Tag mit Erinnerung, Dauermedikation (in Server und Web fertig), Versuche und übliche Mahlzeiten; danach weitere Funktionen
+  - [ ] 3f – Einfacher erfassen: Energie jeden Tag mit Erinnerung und Dauermedikation (fertig), „Alles wie immer“ mit üblichen Mahlzeiten (in Server und Web fertig), Versuche; danach weitere Funktionen
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund

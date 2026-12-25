@@ -9,9 +9,10 @@ const val API_VERSION = 1
  * Additions within [API_VERSION] (ADR 0020): raised with every new endpoint or field, so a client can tell what an
  * older server lacks. 1 = phase 3a; 2 = protocol constants, `critical` on reactions, suspects count as use;
  * 3 = sync for phones with their own database (`/api/sync`), when a device last synced; 4 = standing medication:
- * phases with clock times that count without an entry, switching them off and on, exceptions, energy in before/after.
+ * phases with clock times that count without an entry, switching them off and on, exceptions, energy in before/after;
+ * 5 = the evening answer (how a day compares with usual ones) and usual meals.
  */
-const val API_REVISION = 4
+const val API_REVISION = 5
 
 enum class Method { GET, POST, PUT, PATCH, DELETE }
 

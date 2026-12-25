@@ -40,7 +40,7 @@ Anfragen zur Laufzeit.
 
 | Modul | Inhalt |
 |---|---|
-| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`) die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`) und beide Hälften des Abgleichs (`sync/`, [ADR 0022](adr/0022-sync.md)). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) und der des Abgleichs (`contract/SyncContract`) |
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `ScheduleService`, `EveningService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`), die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`) und beide Hälften des Abgleichs (`sync/`, [ADR 0022](adr/0022-sync.md)). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) und der des Abgleichs (`contract/SyncContract`) |
 | `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
 | `web/` | React-Web-App |
 
@@ -50,8 +50,8 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 (`/api/openapi.json`, `docs/openapi.json`). Die TypeScript-Typen der Web-App kommen wie bisher aus den DTOs.
 
 Was das Handy im Standalone-Modus selbst beantwortet ([ADR 0021](adr/0021-standalone-core.md)) – Einträge, Kataloge,
-Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Dauermedikation –, ordnet `Operations` in
-`core` den Dienst-Funktionen zu, samt Standard-Zeiträumen und Parameter-Prüfung. Der Server registriert für jeden
+Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Dauermedikation, Abendantwort und übliche Mahlzeiten –, ordnet
+`Operations` in `core` den Dienst-Funktionen zu, samt Standard-Zeiträumen und Parameter-Prüfung. Der Server registriert für jeden
 dieser Endpunkte eine Route (`web/Routes.kt`), das Handy ruft `Operations.handle` direkt auf. Die Dienste sehen die
 Datenbank nur über `Sql`/`SqlDatabase`: auf dem Server JDBC (`db/Jdbc.kt`, `Database`), auf dem Handy das gebündelte
 SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr.
@@ -81,7 +81,7 @@ SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
 - **Migrationen:** SQL-Dateien in `core` (`core/src/main/resources/db/migration/`: `V1__core.sql` bis
-  `V9__standing_medication.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
+  `V10__evening.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
   Fremdschlüssel an. Das Handy nutzt `core`s `Migrations` mit derselben Skriptliste: Stand in `PRAGMA user_version`,
   Kennung `PRAGMA application_id` „MCAS“, Fremdschlüssel je Skript aus und vor dessen Commit geprüft. Ein Test belegt,
   dass beide dasselbe Schema bauen. Neue Migrationen nur als SQL ([ADR 0021](adr/0021-standalone-core.md)).
@@ -157,6 +157,19 @@ Für Handys mit eigener Datenbank; Regeln und Gründe in [ADR 0022](adr/0022-syn
 | `timeline(fromTs, toTs)` | alle Ereignisse eines Zeitfensters (max. 15 Tage), z. B. für die Vorgeschichte einer Reaktion; korrigiert Aufwachzeiten mit dem alten Datumsfehler |
 
 `reactionInputs()` ist die gemeinsame Quelle der Reaktions-Ereignisse für Tagesübersicht und Analyse.
+
+### Abendantwort und übliche Mahlzeiten
+
+Regeln und Gründe in [ADR 0024](adr/0024-evening-answer-usual-meals.md).
+
+| Teil | Aufgabe |
+|---|---|
+| `daily_logs.thirst`, `.nightRating`, `.complaints` | wie der Tag gegen die üblichen war: −1 weniger/besser, 0 wie immer, 1 mehr/schlechter, NULL nicht beantwortet |
+| `store/Tables.usualMeals` | übliche Mahlzeit: Name, Uhrzeit, Lebensmittel, Größe, Zubereitung; nichts verweist auf sie |
+| `service/UsualMeals` (in `core`) | welche davon an einem Tag schon im Tagebuch stehen: der daraus gemachte Eintrag (`Ids.usualMealEntryId`) oder eine andere Mahlzeit um diese Zeit – reine Zuordnung |
+| `service/EveningService` (in `core`) | speichert die Antwort und trägt die genannten Mahlzeiten ein, alles oder nichts; einzelne Mahlzeiten; Verwaltung der üblichen |
+| `analysis/AnalysisData` (`EveningObs`) | welche Tage dadurch beobachtet und welche schlecht sind, bei welchen die Symptomlast geschätzt ist |
+| `analysis/Stretches` | Abschnitte, in denen etwa gleich viele Tage beobachtet sind; nur Tage aus solchen Abschnitten werden verglichen |
 
 ### Dauermedikation und Austeste
 

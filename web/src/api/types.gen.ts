@@ -41,6 +41,7 @@ export interface CatalogDto {
   medications: MedicationDefDto[];
   symptoms: SymptomDefDto[];
   labTests: LabTestDto[];
+  usualMeals?: UsualMealDto[];
 }
 
 export interface ContainerDto {
@@ -126,6 +127,18 @@ export interface LabTestDto {
   updatedAt: number;
 }
 
+export interface UsualMealDto {
+  id: string;
+  name: string;
+  time: string;
+  foodIds: string[];
+  size: string;
+  preparation: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface DayDetailDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -141,6 +154,7 @@ export interface DayDetailDto {
   vitals: VitalDto[];
   standTests: StandTestItemDto[];
   standing?: StandingIntakeDto[];
+  usualMeals?: DayUsualMealDto[];
 }
 
 export interface DailyLogDto {
@@ -155,6 +169,9 @@ export interface DailyLogDto {
   urinSG: number | null;
   comment: string | null;
   symptomFree: boolean | null;
+  thirst?: number | null;
+  nightRating?: number | null;
+  complaints?: number | null;
   rev: number;
   createdAt: number;
   updatedAt: number;
@@ -351,6 +368,12 @@ export interface StandingIntakeDto {
   rev: number;
 }
 
+export interface DayUsualMealDto {
+  meal: UsualMealDto;
+  mealEntryId: string | null;
+  removed?: boolean;
+}
+
 export interface DaySummaryDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -479,6 +502,41 @@ export interface DayTagInput {
   baseRev?: number | null;
   id?: string | null;
   createdAt?: number | null;
+}
+
+export interface UsualMealInput {
+  name: string;
+  time: string;
+  foodIds?: string[];
+  size?: string;
+  preparation?: string | null;
+  baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
+}
+
+export interface UsualMealEntryInput {
+  date: string;
+  timestamp?: number | null;
+  newId?: string | null;
+}
+
+export interface EveningInput {
+  thirst: number;
+  nightRating: number;
+  complaints: number;
+  usualMeals?: SeenUsualMealInput[];
+  baseRev?: number | null;
+}
+
+export interface SeenUsualMealInput {
+  id: string;
+  rev?: number | null;
+}
+
+export interface EveningDto {
+  dailyLog: DailyLogDto;
+  meals: MealDto[];
 }
 
 export interface NightEntryInput {
@@ -1483,6 +1541,8 @@ export interface ReportSummaryDto {
   avgFluidMl: number | null;
   symptomFreeDays: number;
   resting: ReportRestingDto | null;
+  answeredEvenings?: number;
+  worseDays?: number;
 }
 
 export interface ReportRestingDto {

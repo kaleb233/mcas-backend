@@ -159,6 +159,14 @@ object Endpoints {
         query = listOf(QueryParam("baseRev", ParamType.LONG, description = "Rev the change is based on (0: no check-in yet); without the merge header a newer check-in is refused as stale")),
         errors = listOf(ErrorCodes.STALE),
     )
+    val evening = send<EveningInput, EveningDto>(
+        Method.PUT, "/api/days/{date}/evening", "How a day compared with usual ones, and the usual meals to enter; repeating it changes nothing", "Journal",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val enterUsualMeal = send<UsualMealEntryInput, MealDto>(
+        Method.POST, "/api/usual-meals/{id}/entries", "Enter a usual meal on a day; answers with the entry that is there already, if any", "Journal",
+        errors = listOf(ErrorCodes.DELETED),
+    )
     val drinks = crud<DrinkInput, DrinkDto>("/api/drinks", "drink", "Journal")
     val meals = crud<MealInput, MealDto>("/api/meals", "meal", "Journal")
     val medicationEntries = crud<MedicationEntryInput, MedicationEntryDto>("/api/medication-entries", "medication intake", "Journal")
@@ -218,6 +226,7 @@ object Endpoints {
     val tags = crud<TagInput, TagDto>("/api/tags", "tag", "Catalog")
     val medications = crud<MedicationDefInput, MedicationDefDto>("/api/medications", "medication", "Catalog")
     val symptoms = crud<SymptomDefInput, SymptomDefDto>("/api/symptoms", "symptom", "Catalog")
+    val usualMeals = crud<UsualMealInput, UsualMealDto>("/api/usual-meals", "usual meal", "Catalog")
 
     // ---- Therapy phases ------------------------------------------------------------------
 

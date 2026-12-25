@@ -61,7 +61,7 @@ object Correlations {
                 outcome = true,
             ),
             DailySeries("fluid", Array(days) { data.fluid[it]?.toDouble() }, outcome = false),
-            DailySeries("nightWakes", Array(days) { if (observed(it)) data.nightWakes[it].toDouble() else null }, outcome = false),
+            DailySeries("nightWakes", Array(days) { data.wakes(it)?.toDouble() }, outcome = false),
             DailySeries("bedtime", Array(days) { data.bedtimeMinutes(it) }, outcome = false),
             DailySeries("weight", Array(days) { data.logs[it]?.weightMorning }, outcome = false),
             // An outcome, so "fluid on the day before → resting pulse" is tested as well.

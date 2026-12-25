@@ -11,6 +11,7 @@ import com.mcas.core.api.Endpoints
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.ErrorDto
+import com.mcas.core.api.EveningInput
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.McasJson
@@ -28,13 +29,17 @@ import com.mcas.core.api.ScheduleChangeInput
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.ScheduleResumeInput
 import com.mcas.core.api.ScheduleStopInput
+import com.mcas.core.api.SeenUsualMealInput
 import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
+import com.mcas.core.api.UsualMealEntryInput
+import com.mcas.core.api.UsualMealInput
 import com.mcas.core.api.VitalInput
 import com.mcas.core.api.badRequest
 import com.mcas.core.service.DayService
 import com.mcas.core.service.EntryService
+import com.mcas.core.service.EveningService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
@@ -95,6 +100,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
         profile = ProfileService(db, store, zone),
         vitals = VitalService(db, store, entries, zone),
         schedules = ScheduleService(db, store, entries, zone),
+        evenings = EveningService(db, store, entries, zone),
         clock = { now },
         zone = zone,
     )
@@ -135,6 +141,10 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private val itch = id(26)
     private val standing = id(27)
     private val evening = id(28)
+    private val usualBreakfast = id(32)
+    private val usualDinner = id(33)
+    private val usualTea = id(34)
+    private val secondTea = id(35)
 
     fun play(): String {
         val rows = db.read { sql -> sql.queryOne("SELECT COUNT(*) FROM change_log") { it.getInt(1) } }
@@ -278,6 +288,29 @@ internal class ClientScenario(private val db: SqlDatabase) {
         saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "22:00", taken = true, dose = 5.0, baseRev = noted))
         expectError(saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "22:00", taken = true, baseRev = noted)), 409, ErrorCodes.STALE)
 
+        // Usual meals, and an evening on which all was as usual but the night. It enters breakfast; dinner is there already,
+        // entered by hand. The same answer once more changes nothing.
+        create(Endpoints.usualMeals.create, UsualMealInput("Frühstück", "08:00", listOf(rice, parmesan), "SMALL", "FRESH", id = usualBreakfast, createdAt = now))
+        create(Endpoints.usualMeals.create, UsualMealInput("Abendessen", "18:00", listOf(rice), id = usualDinner, createdAt = now))
+        create(Endpoints.usualMeals.create, UsualMealInput("Tee mit Keks", "16:00", listOf(rice), "SNACK", id = usualTea, createdAt = now))
+        expectError(create(Endpoints.usualMeals.create, UsualMealInput("Mittag", "zwölf", listOf(rice), id = secondTea)), 400, ErrorCodes.VALIDATION)
+        update(Who.DEVICE, Endpoints.usualMeals.update, usualDinner, UsualMealInput("Abendessen", "18:30", listOf(rice), baseRev = rev("usual_meals", usualDinner)))
+        val asUsual = EveningInput(0, 1, 0, listOf(usualBreakfast, usualDinner).map { SeenUsualMealInput(it, rev("usual_meals", it)) }, baseRev = 0)
+        val answered = answerEvening(YESTERDAY, asUsual)
+        // Somebody else, who has not seen that yet, says something else.
+        expectError(answerEvening(YESTERDAY, asUsual.copy(thirst = 1)), 409, ErrorCodes.STALE)
+        assertEquals(answered.json, answerEvening(YESTERDAY, asUsual.copy(baseRev = rev("daily_logs", Ids.dailyLogId(YESTERDAY)))).json, "a repeated answer changes nothing")
+        expectError(answerEvening(YESTERDAY, asUsual.copy(thirst = 2)), 400, ErrorCodes.VALIDATION)
+        // One by itself, at the time it was eaten. Deleted again, the answer leaves it out; only the person makes another.
+        update(Who.DEVICE, Endpoints.enterUsualMeal, usualTea, UsualMealEntryInput(YESTERDAY, at(YESTERDAY, 15, 40)))
+        val teaTime = Ids.usualMealEntryId(usualTea, YESTERDAY)
+        delete(Endpoints.meals.delete, teaTime, rev("meal_entries", teaTime))
+        answerEvening(YESTERDAY, asUsual.copy(usualMeals = listOf(SeenUsualMealInput(usualTea)), baseRev = rev("daily_logs", Ids.dailyLogId(YESTERDAY))))
+        expectError(update(Who.DEVICE, Endpoints.enterUsualMeal, usualTea, UsualMealEntryInput(YESTERDAY)), 409, ErrorCodes.DELETED)
+        update(Who.DEVICE, Endpoints.enterUsualMeal, usualTea, UsualMealEntryInput(YESTERDAY, newId = secondTea))
+        // What is eaten most days is in use as long as the usual meal is there; its entries stay when it goes.
+        expectError(delete(Endpoints.foods.delete, rice, rev("food_items", rice)), 409, ErrorCodes.IN_USE)
+
         // What the app reads.
         get(Endpoints.days, query = mapOf("from" to "2026-11-18", "to" to TODAY))
         get(Endpoints.day, path = mapOf("date" to TODAY))
@@ -341,6 +374,8 @@ internal class ClientScenario(private val db: SqlDatabase) {
         update(Who.WEB, Endpoints.resumeMedication, cetirizine, ScheduleResumeInput(planRev(phase, lessPhase, sundayPhase, laterPhase), at = at(TODAY, 8, 30)))
         delete(Endpoints.schedules.delete, laterPhase, rev("medication_schedules", laterPhase))
 
+        delete(Endpoints.usualMeals.delete, usualTea, rev("usual_meals", usualTea))
+
         get(Endpoints.days)
         get(Endpoints.episodeList)
         get(Endpoints.day, path = mapOf("date" to TODAY))
@@ -379,6 +414,8 @@ internal class ClientScenario(private val db: SqlDatabase) {
         call(Who.DEVICE, endpoint, Unit, path = mapOf("id" to rowId), query = mapOf("baseRev" to baseRev.toString()))
 
     private fun patch(date: String, fields: JsonObject) = call(Who.DEVICE, Endpoints.patchDailyLog, fields, path = mapOf("date" to date))
+
+    private fun answerEvening(date: String, input: EveningInput) = call(Who.DEVICE, Endpoints.evening, input, path = mapOf("date" to date))
 
     private fun saveProfile(who: Who, input: ProfileInput, editedAt: Long? = null) = call(who, Endpoints.saveProfile, input, editedAt = editedAt)
 
@@ -462,6 +499,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
         "bloodType" in json -> "profile"
         "volumeMl" in json && "date" in json -> "drink_entries"
         "volumeMl" in json -> "containers"
+        "foodIds" in json && "time" in json -> "usual_meals"
         "foodIds" in json -> "meal_entries"
         "suspectedFoodIds" in json -> "episodes"
         "isLiberator" in json -> "food_items"

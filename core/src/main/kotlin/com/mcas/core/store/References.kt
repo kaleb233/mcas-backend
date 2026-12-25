@@ -13,6 +13,7 @@ object References {
             "${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 AND x.foodItemId = #",
             "food_challenges WHERE deleted = 0 AND foodItemId = #",
             "episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = #)",
+            "usual_meals u WHERE u.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(u.foodIds) WHERE value = #)",
         ),
         Tables.symptomDefs to listOf(
             "symptom_entries WHERE deleted = 0 AND symptomDefId = #",

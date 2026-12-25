@@ -24,6 +24,7 @@ import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.SymptomDefDto
 import com.mcas.core.api.SymptomEntryDto
 import com.mcas.core.api.TagDto
+import com.mcas.core.api.UsualMealDto
 
 // ---- Mappers -----------------------------------------------------------------------------
 
@@ -163,6 +164,11 @@ fun Stored.toMealDto() = MealDto(
     rev, long("createdAt"), long("updatedAt"),
 )
 
+fun Stored.toUsualMealDto() = UsualMealDto(
+    id, str("name"), str("time"), (data["foodIds"] as List<*>).map { it.toString() }, str("size"), strOrNull("preparation"),
+    rev, long("createdAt"), long("updatedAt"),
+)
+
 fun Stored.toMedicationEntryDto() = MedicationEntryDto(
     id, str("date"), long("timestamp"), str("medicationDefId"), doubleOrNull("dose"), strOrNull("comment"),
     rev, long("createdAt"), long("updatedAt"),
@@ -188,6 +194,9 @@ fun Stored.toDailyLogDto() = DailyLogDto(
     urinSG = doubleOrNull("urinSG"),
     comment = strOrNull("comment"),
     symptomFree = data["symptomFree"] as Boolean?,
+    thirst = intOrNull("thirst"),
+    nightRating = intOrNull("nightRating"),
+    complaints = intOrNull("complaints"),
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),

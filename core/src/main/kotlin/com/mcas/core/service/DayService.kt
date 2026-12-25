@@ -67,6 +67,7 @@ class DayService(
             standTests = store.list(conn, Tables.standTests, where(), listOf(date), "startTime, rowid")
                 .map { StandTestEvaluator.item(it.toStandTestDto()) },
             standing = LocalDate.parse(date).let { StandingIntakes.between(conn, it, it, zone) },
+            usualMeals = UsualMeals.ofDay(conn, store, LocalDate.parse(date), zone),
         )
     }
 

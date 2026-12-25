@@ -48,6 +48,9 @@ data class ReportSummaryDto(
     val avgFluidMl: Double?,
     val symptomFreeDays: Int,
     val resting: ReportRestingDto?,
+    /** Days on which the person said how their complaints compared with a usual day, and those with more than usual. */
+    val answeredEvenings: Int = 0,
+    val worseDays: Int = 0,
 )
 
 /** Resting values of the primary position: medians over the days with a resting value. */

@@ -17,11 +17,21 @@ Code: `server/src/main/kotlin/com/mcas/server/analysis/`.
 - Einzelne Ereignisse werden zu Reaktionen gebündelt: ≤ 2 h Abstand, höchstens 6 h ab Beginn; eine Episode schluckt
   alles von 1 h vor ihrem Beginn bis 2 h nach ihrem Ende (`Reactions.cluster`).
 - Nachgetragene SYMPTOM-Tags (ohne verlässliche Uhrzeit) zählen nur auf Tagesebene; Mahlzeiten, deren Fenster einen
-  solchen Tag berührt, werden nicht bewertet.
+  solchen Tag berührt, werden nicht bewertet. Dasselbe gilt, wenn die Person abends **„mehr Beschwerden“** angibt und das keine
+  Reaktion mit Uhrzeit erklärt (Quelle „Symptome“): keine an diesem Tag, und keine vom Vortag, die über 6 Uhr hinaus andauert. Die
+  Antwort meint den Tag, nach der Nacht wird eigens gefragt. Ein Fenster, das bis 6 Uhr vorbei ist, bleibt deshalb bewertbar.
 
-**Beobachtete Tage** (fehlend ist nicht „keine Reaktion“): mindestens 2 Mahlzeiten und ein Tagesprotokoll, oder ein
-Symptom/eine Reaktion/ein SYMPTOM-Tag, oder der Check-in-Schalter „heute symptomfrei“. Bewertet wird eine Mahlzeit
+**Beobachtete Tage** (fehlend ist nicht „keine Reaktion“): Tage mit beantworteter **Abendfrage**
+([ADR 0024](adr/0024-evening-answer-usual-meals.md)), mit mindestens 2 Mahlzeiten und einem Tagesprotokoll, oder mit einem
+Symptom/einer Reaktion/einem SYMPTOM-Tag; alte Angaben „heute symptomfrei“ zählen weiter. Bewertet wird eine Mahlzeit
 nur, wenn ihr Tag und alle Tage ihres Fensters beobachtet sind und das Fenster schon vorbei ist.
+
+**Nur Zeiten, in denen etwa gleich viele Tage zählen** (`analysis/Stretches.kt`): Tage ohne Einträge fehlen selten zufällig, es sind die
+ruhigen. Wer anfängt, abends zu antworten, hat auf einmal alle im Tagebuch, und wer es schleifen lässt, vor allem die schlechten. Was in der
+Zeit ohne ruhige Tage öfter gegessen wurde, sähe neben den anderen wie ein Auslöser aus. Die Auswertung sucht deshalb, wo sich der Anteil
+beobachteter Tage ändert: Sie teilt den Zeitraum dort, wo die Aufteilung die Daten am meisten wahrscheinlicher macht (Zugewinn an
+Log-Likelihood ab 4, Abschnitte ab 7 Tagen, danach jede Hälfte wieder). Tage werden nur mit denen aus Abschnitten verglichen, deren Anteil
+höchstens 10 Prozentpunkte abweicht. Warum sich der Anteil ändert, spielt keine Rolle.
 
 ## Trigger-Kandidaten
 
@@ -44,15 +54,16 @@ Verglichen wird nur Vergleichbares – innerhalb von **Zellen**:
    **Therapiephase** liefern Grenzen bei Start, Dosiswechsel, Absetzen und – mit niedrigster Priorität – am Ende einer
    Anlaufzeit ab 7 Tagen; für Medikamente ohne Phase wird ein regelmäßiges Regime geschätzt (≥ 14 Einnahmetage,
    Lücken ≤ 7 Tage, nicht „bei Bedarf“, keine Notfallmedikation). Außerdem endet ein Block, wenn Symptome erstmals als
-   Einträge statt als Tags erfasst werden. Keine dieser Grenzen hängt von Reaktionen ab, deshalb bleibt der
-   Verschiebetest unten für jede Blocklage gültig (`analysis/TherapyChanges.kt`, `Blocks.kt`).
+   Einträge statt als Tags erfasst werden, und wo sich der Anteil beobachteter Tage ändert. Nur die letzte dieser Grenzen kann mit
+   Reaktionen zu tun haben, weil schlechte Tage selten fehlen; dass der Verschiebetest unten trotzdem gilt, prüft die Null-Kalibrierung
+   (`analysis/TherapyChanges.kt`, `Blocks.kt`).
 3. **Phase nach einer Reaktion**: Mahlzeiten **während** einer Reaktion (≥ 6 h ab Beginn bzw. bis 2 h nach
    Episodenende) werden gar nicht bewertet. Die restlichen 24 h danach bilden eine eigene Zelle („kurz nach einer
    Reaktion“), weil Mastzellen dann vorgereizt sind und man anders isst.
 
-Zellen mit weniger als 10 Vergleichsmahlzeiten werden je Slot und Phase über die Blöcke zusammengelegt; reicht auch
-das nicht, ist die Exposition **nicht beurteilbar**. Tags werden mit derselben Uhrzeit (±1 h) an anderen
-beobachteten Tagen desselben Blocks verglichen, an denen der Tag nicht kurz vorher vorkam, in derselben Phase.
+Zellen mit weniger als 10 Vergleichsmahlzeiten werden je Slot und Phase über die Blöcke zusammengelegt, aber nur über solche, in denen
+etwa gleich viele Tage zählen; reicht auch das nicht, ist die Exposition **nicht beurteilbar**. Tags werden mit derselben Uhrzeit (±1 h)
+an anderen beobachteten Tagen desselben Blocks verglichen, an denen der Tag nicht kurz vorher vorkam, in derselben Phase.
 
 - **O** = Expositionen mit Reaktion im Fenster, **E** = Summe der Vergleichsraten (was ohne den Kandidaten zu
   erwarten wäre). Angezeigt: O, E, O/E mit exaktem Poisson-Intervall (95 %).
@@ -76,6 +87,11 @@ verdächtig erscheint, auf etwa 5 % begrenzt – egal wie viele Kandidaten es gi
 | nicht beurteilbar | n < 5, aber ≥ 5 Expositionen ohne Vergleich |
 | zu wenig Daten | weniger als 5 bewertbare Expositionen |
 
+**Null-Kalibrierung** (`AnalysisTest`): Ohne eingebauten Auslöser zeigen höchstens 10 % der Läufe etwas Verdächtiges, auch mit
+Therapiephasen und auch, wenn ruhige Tage nur zeitweise im Tagebuch stehen und die Person in der übrigen Zeit manches isst, das sie sonst
+nicht isst. In diesem Fall sind es 3–5 % bei Auslösern und 5–6 % bei Tagen; würden alle Tage verglichen, wären es 9–23 % und 10–19 %.
+Treten Reaktionen in Schüben auf, bleibt es bei höchstens 9 %.
+
 Unter 33 beobachteten Tagen gibt es keinen Test (zu wenige Verschiebungen) und damit kein „verdächtig“.
 
 Zeitraum: standardmäßig bis zum letzten Tag mit Daten, höchstens zwei Jahre zurück (`days=90|365|730` zählt vom
@@ -95,8 +111,8 @@ Ende zurück, nie vor den ersten Tag mit Daten).
 
 ## Gute und schlechte Tage
 
-Ein Tag ist schlecht, wenn eine Reaktion beginnt (oder ein nachgetragener SYMPTOM-Tag vorliegt) – alternativ bei
-Energie ≤ −1. Merkmale: Lebensmittel, Zubereitung und Tags am selben Tag (Lag 0) oder am Vortag (Lag 1), dazu
+Ein Tag ist schlecht, wenn eine Reaktion beginnt, ein nachgetragener SYMPTOM-Tag vorliegt oder die Person abends „mehr
+Beschwerden“ angibt – alternativ bei Energie ≤ −1. Merkmale: Lebensmittel, Zubereitung und Tags am selben Tag (Lag 0) oder am Vortag (Lag 1), dazu
 „≥ 2× nachts aufgewacht“, „spät ins Bett“ (über dem persönlichen 75. Perzentil) und „wenig getrunken am Vortag“
 (unter dem 25. Perzentil).
 
@@ -104,7 +120,8 @@ Energie ≤ −1. Merkmale: Lebensmittel, Zubereitung und Tags am selben Tag (La
   Verteilung der echten ersten Reaktionen, damit beide Gruppen gleich behandelt werden.
 - Schichten: Block × Zustand des Vortags (gut / schlecht / unbekannt). „Vortag schlecht“ ist Schicht, kein Kandidat.
 - Nächte gehören zum Folgetag (Aufwachen zwischen 18 Uhr am Vorabend und 12 Uhr); Aufwachzeiten mit dem alten
-  Datumsfehler der App werden dabei korrigiert.
+  Datumsfehler der App werden dabei korrigiert. Sagt die Person nur „schlechtere Nacht“, ohne Aufwachzeiten, ist unbekannt, wie
+  oft sie wach war.
 - Entschieden wird wie bei den Triggern: schlechte Tage werden um k beobachtete Tage verschoben.
 
 ## Korrelationen
@@ -132,10 +149,15 @@ sie die Ursache war.
   Wochenblöcke an der Änderung bzw. am Ende der Anlaufzeit ausgerichtet; die Fenster enden an der vorigen bzw. nächsten
   Änderung desselben Medikaments. Ist das Nachher-Fenster noch nicht vollständig, heißt es **läuft noch** – mit den
   bisherigen Zahlen, aber ohne Einordnung, damit wiederholtes Nachschauen keine Fehlalarme erzeugt.
-- **Tage** für Reaktionen und Symptomlast: nur **Routinetage** (Check-in und mindestens 2 Mahlzeiten). „Beobachtete“ Tage enthalten jeden Tag mit
-  Symptom; würde man ruhige Tage später seltener erfassen, entstünde eine Scheinverschlechterung. Die Gegenrechnung mit
-  beobachteten Tagen läuft mit, die Oberfläche warnt, wenn sie die Einordnung ändert. Ein Wochenblock zählt ab 4
-  Routinetagen, eingeordnet wird ab 3 Blöcken je Seite.
+- **Tage** für Reaktionen und Symptomlast: nur **Routinetage** (Abendfrage beantwortet, oder Check-in und mindestens 2 Mahlzeiten).
+  „Beobachtete“ Tage enthalten jeden Tag mit Symptom; würde man ruhige Tage später seltener erfassen, entstünde eine
+  Scheinverschlechterung. Die Gegenrechnung mit beobachteten Tagen läuft mit, die Oberfläche warnt, wenn sie die Einordnung ändert. Ein
+  Wochenblock zählt ab 4 Routinetagen, eingeordnet wird ab 3 Blöcken je Seite.
+- **Mit Abendantworten** wird nur eingeordnet, wenn sie in beiden Fenstern etwa gleich oft da sind (höchstens 15 Prozentpunkte
+  Unterschied) und beide zu mindestens 70 % und etwa gleich aus Routinetagen bestehen; sonst heißt es **nicht vergleichbar**. Unbeantwortet
+  bleiben vor allem ruhige Abende, und „mehr Beschwerden“ sagt von schlechten Tagen, die vorher niemand eingetragen hätte. Ein solcher Tag
+  zählt als eine Reaktion. Steht nicht dabei, was es war, ist seine Symptomlast mit 2 geschätzt; unterscheidet sich der Anteil geschätzter
+  Tage um mehr als 15 Prozentpunkte, gibt es für die Symptomlast keine Einordnung.
 - **Kennzahlen:** Reaktionen pro 30 Tage (einmal über den ganzen Zeitraum geclustert, alle Quellen, ab Schwere 2; ein
   ungetimter SYMPTOM-Tag ohne getimte Reaktion zählt als 1), Symptomlast und Energie als Tagesmittel. Unter 4 Reaktionen in
   beiden Fenstern zusammen gibt es nur Zahlen.
@@ -152,10 +174,11 @@ sie die Ursache war.
 - **Einordnung:** weniger / mehr nach der Änderung (Bereich ohne 0) oder kein klarer Unterschied – dann mit „Besserung
   bis X nicht ausgeschlossen“. Bei N Vergleichen sind etwa N · 5 % zufällig auffällig; die Seite nennt das.
 - **Hinweise und Störfaktoren:** Regression zur Mitte (Vorher-Mittel über dem 75. Perzentil der gleitenden
-  4-Wochen-Mittel der bis zu 12 Wochen davor), andere Änderungen und Anlaufzeiten in den Fenstern (auch geschätzte),
-  Austeste im Zeitraum, Wechsel von Symptom-Tags zu Symptom-Einträgen (Last nicht vergleichbar), wenige oder
-  ungleich viele Routinetage, deutlich veränderte Bedarfsmedikation, Einnahmen schon vor dem eingetragenen Start
-  (≥ 50 % des Plans), Einnahmetreue nachher unter 80 %, Energie vorher und nachher unterschiedlich oft eingetragen.
+  4-Wochen-Mittel der bis zu 12 Wochen davor, soweit sie ähnlich oft beantwortet sind), andere Änderungen und Anlaufzeiten in den Fenstern (auch geschätzte),
+  Austeste im Zeitraum, Wechsel von Symptom-Tags zu Symptom-Einträgen (Last nicht vergleichbar), Abende
+  unterschiedlich oft beantwortet, Symptomlast unterschiedlich oft geschätzt, wenige oder ungleich viele Routinetage, deutlich veränderte
+  Bedarfsmedikation, Einnahmen schon vor dem eingetragenen Start (≥ 50 % des Plans), Einnahmetreue nachher unter 80 %, Energie
+  vorher und nachher unterschiedlich oft eingetragen.
 - **Anlaufzeit** steht in der Phase (Formular-Vorschlag: Mastzellstabilisator 28, Leukotrien-Antagonist 14, H1/H2 7
   Tage) und ist kein Regler in der Auswertung: In den Testdaten sieht eine Anlaufzeit von 14 Tagen nach dem
   Cromoglicinsäure-Start zufällig „wirksam“ aus, 0 und 28 Tage nicht.
@@ -195,13 +218,14 @@ und den Status übernimmt der Mensch ([ADR 0012](adr/0012-challenges-therapy-pha
   Beobachtungszeit. Rechnung in absoluten Millisekunden (sommerzeitfest).
 - **Vorschlag (erste zutreffende Regel):** nicht erfasst · kritisches Symptom (Grad ≥ 3 oder Atemwege/Kreislauf, ab
   Schwere 1) → kritisch · Exposition während einer laufenden Reaktion → unklar · Reaktion ab Schwere 2 im Fenster →
-  Reaktion (auch vor Fensterende) · ungetimter SYMPTOM-Tag an einem späteren Fenstertag → Reaktion, am selben Tag →
-  unklar · Fenster offen → läuft · ein Fenstertag nicht beobachtet → unklar · Bedarfs-/Notfallmedikation (12 h vorher
+  Reaktion (auch vor Fensterende) · ungetimter SYMPTOM-Tag oder „mehr Beschwerden“ am Abend eines späteren Fenstertags →
+  Reaktion, am selben Tag → unklar · Fenster offen → läuft · ein Fenstertag nicht beobachtet → unklar · Bedarfs-/Notfallmedikation (12 h vorher
   bis Fensterende), neu begonnenes Medikament oder Extra-Dosis → unklar (kann maskieren) · nur Schwere 1 → leicht ·
   sonst keine Reaktion.
 - **Zufallsrate:** dieselbe Uhrzeit ±1 h an beobachteten Tagen der 8 Wochen vor dem Start (außerhalb laufender
   Reaktionen, ganzes Vergleichsfenster beobachtet, mindestens 10 Zeitpunkte): Anteil mit Reaktionsbeginn binnen 8 h
-  bzw. im ganzen Fenster. In den Testdaten etwa 27 % bzw. 66–79 %.
+  bzw. im ganzen Fenster. In den Testdaten etwa 27 % bzw. 66–79 %. Es zählen nur Tage aus einer Zeit, in der etwa so viele Tage erfasst
+  sind wie jetzt, und ein schlechter Tag ohne Uhrzeit zählt mit, wie bei der Stufe selbst.
 - **Abbruch** wird empfohlen, sobald eine Stufe eine Reaktion oder ein kritisches Symptom hat.
 - **Urteilsvorschlag:** kritisch oder Reaktion in Stufe 1 → nicht verträglich; erste Reaktion in einer späteren Stufe
   nach ruhigen Stufen → dosisabhängig (bei Stufen an Folgetagen auch Aufsummieren möglich); alle Stufen ruhig, erfasst
@@ -317,7 +341,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 
 - **Analyse** (`/analysis`): Reiter Auslöser (Karten für „verdächtig“/„beobachten“ mit Latenzprofil, Tabelle für den
   Rest, alle Vorkommen im Seitenpanel), Gute & schlechte Tage, Zusammenhänge (Heatmap + stärkste Paare).
-- **Übersicht** (`/overview`): 7 Tage gegen die Vorwoche, Hinweise der Analyse, letzte Reaktionen.
+- **Übersicht** (`/overview`): 7 Tage gegen die Vorwoche (Mittelwerte nur, wenn beide Wochen an mindestens 5 und etwa gleich vielen
+  Tagen einen Wert haben), Hinweise der Analyse, letzte Reaktionen.
 - **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“.
 - **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
 - **Medikamente → Dauermedikation**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.

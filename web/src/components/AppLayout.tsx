@@ -135,6 +135,13 @@ export function AppLayout() {
         onClick: () => go(item.to),
       })),
     ),
+    {
+      id: 'nav-usual-meals',
+      label: t('usualMeals.title'),
+      description: t('nav.data'),
+      leftSection: <IconToolsKitchen2 size={18} />,
+      onClick: () => void navigate({ to: '/foods', search: { tab: 'usual' } }),
+    },
     { id: 'nav-settings', label: t('nav.settings'), leftSection: <IconSettings size={18} />, onClick: () => go('/settings') },
   ];
 

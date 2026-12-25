@@ -17,6 +17,8 @@ const KEYS_BY_TABLE: Record<string, QueryKey[]> = {
   tags: [['catalog'], ['analysis']],
   medication_defs: [['catalog'], ['analysis']],
   symptom_defs: [['catalog'], ['analysis']],
+  // A day says which usual meals it has.
+  usual_meals: [['catalog'], ['day']],
   lab_tests: [['catalog'], ['labs']],
   // The intakes of the standing medication are worked out from the phases, wherever a day is shown.
   medication_schedules: [['schedules'], ['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['overview'], ['vitals']],

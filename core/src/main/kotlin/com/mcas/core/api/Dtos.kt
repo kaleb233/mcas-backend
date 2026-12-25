@@ -88,6 +88,8 @@ data class CatalogDto(
     val medications: List<MedicationDefDto>,
     val symptoms: List<SymptomDefDto>,
     val labTests: List<LabTestDto>,
+    /** By time of day. */
+    val usualMeals: List<UsualMealDto> = emptyList(),
 )
 
 @Serializable
@@ -386,6 +388,83 @@ data class ChallengeInput(
 @Serializable
 data class ApplyVerdictInput(val foodBaseRev: Long)
 
+// ---- Usual meals and the evening answer (ADR 0024) -----------------------------------------
+
+/** A meal the person eats much the same most days: entered with one tap, never by itself. */
+@Serializable
+data class UsualMealDto(
+    val id: String,
+    val name: String,
+    /** When it is usually eaten, `HH:mm`. */
+    val time: String,
+    val foodIds: List<String>,
+    val size: String,
+    val preparation: String?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+data class UsualMealInput(
+    val name: String,
+    /** `HH:mm` */
+    val time: String,
+    val foodIds: List<String> = emptyList(),
+    val size: String = "LARGE",
+    val preparation: String? = null,
+    val baseRev: Long? = null,
+    /** Client-generated UUID of a new row; repeating the create with the same content returns the existing row. */
+    val id: String? = null,
+    /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
+    val createdAt: Long? = null,
+)
+
+/** A usual meal on one day. */
+@Serializable
+data class DayUsualMealDto(
+    val meal: UsualMealDto,
+    /** The entry that stands for it: made from it, or another meal around its time. Null: nothing entered (yet). */
+    val mealEntryId: String?,
+    /** The person deleted its entry from this day, so it was not eaten: the evening answer leaves it out. */
+    val removed: Boolean = false,
+)
+
+/** Enters a usual meal on a day. */
+@Serializable
+data class UsualMealEntryInput(
+    val date: String,
+    /** When it was eaten (epoch ms); left out: at its usual time. */
+    val timestamp: Long? = null,
+    /** Id of the entry if the one of this day was deleted before (client-generated UUID): that one stays deleted. */
+    val newId: String? = null,
+)
+
+/** A usual meal as the person saw it: [rev] says which version. Left out, or not known: as it is now. */
+@Serializable
+data class SeenUsualMealInput(val id: String, val rev: Long? = null)
+
+/** What the person says about a day in the evening: how it compares with their usual days, and which usual meals they had. */
+@Serializable
+data class EveningInput(
+    /** -1 less, 0 as usual, 1 more. */
+    val thirst: Int,
+    /** The night before the day: -1 better, 0 as usual, 1 worse. */
+    val nightRating: Int,
+    val complaints: Int,
+    /** The usual meals to enter. One that has an entry already, or whose entry was deleted, is left as it is. */
+    val usualMeals: List<SeenUsualMealInput> = emptyList(),
+    /** Rev of the daily log the person saw (0: none yet). Somebody else's answer since then is not replaced (409 `stale`). */
+    val baseRev: Long? = null,
+)
+
+@Serializable
+data class EveningDto(
+    val dailyLog: DailyLogDto,
+    /** The entries that stand for the usual meals of the answer, new or there before. */
+    val meals: List<MealDto>,
+)
+
 // ---- Entries -----------------------------------------------------------------------------
 
 @Serializable
@@ -466,6 +545,11 @@ data class DailyLogDto(
     val urinSG: Double?,
     val comment: String?,
     val symptomFree: Boolean?,
+    /** The evening answer, against a usual day: -1 less, 0 as usual, 1 more; null: not answered. */
+    val thirst: Int? = null,
+    /** The night before the day: -1 better, 0 as usual, 1 worse. */
+    val nightRating: Int? = null,
+    val complaints: Int? = null,
     val rev: Long,
     val createdAt: Long,
     val updatedAt: Long,
@@ -625,6 +709,8 @@ data class DayDetailDto(
     val standTests: List<StandTestItemDto>,
     /** Standing medication of the whole day by time, also what is still to come today. */
     val standing: List<StandingIntakeDto> = emptyList(),
+    /** The person's usual meals by time, and which of them are in the journal of this day. */
+    val usualMeals: List<DayUsualMealDto> = emptyList(),
 )
 
 @Serializable

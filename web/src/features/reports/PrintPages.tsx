@@ -287,10 +287,18 @@ function SummarySection({ report }: { report: DoctorReportDto }) {
             <td>{t('reports.print.fluid')}</td>
             <td>{s.avgFluidMl !== null ? `${formatNumber(s.avgFluidMl, locale, 0)} ml` : '–'}</td>
           </tr>
-          <tr>
-            <td>{t('reports.print.symptomFree')}</td>
-            <td>{s.symptomFreeDays}</td>
-          </tr>
+          {(s.answeredEvenings ?? 0) > 0 && (
+            <tr>
+              <td>{t('reports.print.worse')}</td>
+              <td>{t('reports.print.worseValue', { worse: s.worseDays, answered: s.answeredEvenings })}</td>
+            </tr>
+          )}
+          {s.symptomFreeDays > 0 && (
+            <tr>
+              <td>{t('reports.print.symptomFree')}</td>
+              <td>{s.symptomFreeDays}</td>
+            </tr>
+          )}
           {s.resting && (
             <tr>
               <td>{t('reports.print.resting', { position: t(`vitals.positionsInline.${s.resting.position}`), days: s.resting.days })}</td>

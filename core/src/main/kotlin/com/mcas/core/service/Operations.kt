@@ -21,7 +21,7 @@ interface Params {
 
 /**
  * The endpoints that server and phone answer with the same code (ADR 0021): journal, days and episodes, catalogues,
- * profile, vitals and the regular medication (ADR 0023), each mapped to its service call with default ranges and parameter
+ * profile, vitals, the regular medication (ADR 0023) and the evening answer (ADR 0024), each mapped to its service call with default ranges and parameter
  * checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
  * the caller's [WriteContext].
  */
@@ -31,6 +31,7 @@ class Operations(
     private val profile: ProfileService,
     private val vitals: VitalService,
     private val schedules: ScheduleService,
+    private val evenings: EveningService,
     private val clock: () -> Long,
     private val zone: ZoneId,
 ) {
@@ -76,6 +77,8 @@ class Operations(
         }
         on(Endpoints.day) { _, p -> days.detail(Validation.date(p.path("date"))) }
         on(Endpoints.patchDailyLog) { input, p -> entries.patchDailyLog(p.path("date"), input, p.query("baseRev")?.toLongOrNull()) }
+        on(Endpoints.evening) { input, p -> evenings.answer(p.path("date"), input) }
+        on(Endpoints.enterUsualMeal) { input, p -> evenings.enterUsualMeal(p.path("id"), input) }
 
         crud(Endpoints.drinks, Tables.drinkEntries, entries::createDrink, entries::updateDrink)
         crud(Endpoints.meals, Tables.mealEntries, entries::createMeal, entries::updateMeal)
@@ -101,6 +104,7 @@ class Operations(
         crud(Endpoints.tags, Tables.tags, entries::createTag, entries::updateTag)
         crud(Endpoints.medications, Tables.medicationDefs, entries::createMedicationDef, entries::updateMedicationDef)
         crud(Endpoints.symptoms, Tables.symptomDefs, entries::createSymptomDef, entries::updateSymptomDef)
+        crud(Endpoints.usualMeals, Tables.usualMeals, evenings::createUsualMeal, evenings::updateUsualMeal)
 
         on(Endpoints.scheduleList) { _, _ -> schedules.list() }
         crud(Endpoints.schedules, Tables.medicationSchedules, schedules::create, schedules::update, schedules::delete)

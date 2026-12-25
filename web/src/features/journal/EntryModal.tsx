@@ -6,7 +6,6 @@ import {
   Modal,
   MultiSelect,
   NumberInput,
-  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -15,9 +14,10 @@ import {
   TextInput,
 } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
+import { IconBookmark } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useDay, useSaveCatalogItem, useSaveEntry, type EntryKind } from '../../api/hooks';
+import { useCatalog, useDay, useSaveEntry, type EntryKind } from '../../api/hooks';
 import type {
   CatalogDto,
   DayTagDto,
@@ -29,10 +29,12 @@ import type {
   SymptomEntryDto,
   VitalDto,
 } from '../../api/types.gen';
+import { FoodPicker, MealPreparation, MealSize } from '../../components/MealParts';
 import { currentLocale } from '../../i18n';
 import { formatDateShort, nightTimestamp, shiftDate, timeOf, timestampAt } from '../../lib/dates';
-import { notifyError } from '../../lib/notify';
 import { countsAlready } from '../../lib/standing';
+import { useModalItem } from '../../lib/useModalItem';
+import { UsualMealForm, type UsualMealPreset } from '../catalog/UsualMeals';
 import { defaultTime, FormActions, useSubmit } from './formParts';
 import { EpisodeForm, SymptomForm } from './SymptomForms';
 import { VitalForm } from './VitalForm';
@@ -76,31 +78,35 @@ export function EntryModal({ date, target: requested, onClose }: { date: string;
     ? `${t(TITLE_KEYS[target.kind])} · ${target.entry ? t('journal.editEntry') : formatDateShort(date, currentLocale())}`
     : '';
   return (
-    <Modal
-      opened={requested !== null}
-      onClose={onClose}
-      onExitTransitionEnd={() => setTarget(null)}
-      title={<Text fw={700}>{title}</Text>}
-      size="lg"
-      radius="lg"
-    >
-      {target && catalog.data && (
-        <div key={`${target.kind}-${target.entry?.id ?? 'new'}`}>
-          {target.kind === 'drink' && <DrinkForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'meal' && (
-            <MealForm date={date} entry={target.entry} presetFoodIds={target.foodIds} catalog={catalog.data} onDone={onClose} />
-          )}
-          {target.kind === 'medication' && (
-            <MedicationForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />
-          )}
-          {target.kind === 'tag' && <TagForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'night' && <NightForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'symptom' && <SymptomForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'episode' && <EpisodeForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
-          {target.kind === 'vital' && <VitalForm date={date} entry={target.entry} onDone={onClose} />}
-        </div>
-      )}
-    </Modal>
+    // Of two dialogs on top of each other only the upper one closes with Escape.
+    <Modal.Stack>
+      <Modal
+        stackId="entry"
+        opened={requested !== null}
+        onClose={onClose}
+        onExitTransitionEnd={() => setTarget(null)}
+        title={<Text fw={700}>{title}</Text>}
+        size="lg"
+        radius="lg"
+      >
+        {target && catalog.data && (
+          <div key={`${target.kind}-${target.entry?.id ?? 'new'}`}>
+            {target.kind === 'drink' && <DrinkForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+            {target.kind === 'meal' && (
+              <MealForm date={date} entry={target.entry} presetFoodIds={target.foodIds} catalog={catalog.data} onDone={onClose} />
+            )}
+            {target.kind === 'medication' && (
+              <MedicationForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />
+            )}
+            {target.kind === 'tag' && <TagForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+            {target.kind === 'night' && <NightForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+            {target.kind === 'symptom' && <SymptomForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+            {target.kind === 'episode' && <EpisodeForm date={date} entry={target.entry} catalog={catalog.data} onDone={onClose} />}
+            {target.kind === 'vital' && <VitalForm date={date} entry={target.entry} onDone={onClose} />}
+          </div>
+        )}
+      </Modal>
+    </Modal.Stack>
   );
 }
 
@@ -186,37 +192,43 @@ function DrinkForm({ date, entry, catalog, onDone }: FormProps<DrinkDto>) {
 
 function MealForm({ date, entry, catalog, onDone, presetFoodIds }: FormProps<MealDto> & { presetFoodIds?: string[] }) {
   const { t } = useTranslation();
+  const remembering = useModalItem<UsualMealPreset>();
+  return (
+    <>
+      <MealFields date={date} entry={entry} catalog={catalog} onDone={onDone} presetFoodIds={presetFoodIds} onRemember={remembering.open} />
+      {/* Next to the form, not in it: React passes a submit in the inner dialog on to the form around it. */}
+      <Modal
+        stackId="usual-meal"
+        opened={remembering.opened}
+        onClose={remembering.close}
+        onExitTransitionEnd={remembering.onExitTransitionEnd}
+        title={<Text fw={700}>{t('usualMeals.one')}</Text>}
+        size="lg"
+        radius="lg"
+      >
+        {remembering.item && <UsualMealForm preset={remembering.item} foods={catalog.foods} onClose={remembering.close} />}
+      </Modal>
+    </>
+  );
+}
+
+function MealFields({
+  date,
+  entry,
+  catalog,
+  onDone,
+  presetFoodIds,
+  onRemember,
+}: FormProps<MealDto> & { presetFoodIds?: string[]; onRemember: (preset: UsualMealPreset) => void }) {
+  const { t } = useTranslation();
   const save = useSaveEntry('meal');
-  const saveFood = useSaveCatalogItem('foods');
   const submit = useSubmit(onDone);
   const [time, setTime] = useState(entry ? timeOf(entry.timestamp) : defaultTime(date));
   const [size, setSize] = useState(entry?.size ?? 'LARGE');
-  const [preparation, setPreparation] = useState<string>(entry?.preparation ?? 'NONE');
+  const [preparation, setPreparation] = useState<string | null>(entry?.preparation ?? null);
   const [foodIds, setFoodIds] = useState<string[]>(entry?.foodIds ?? presetFoodIds ?? []);
   const [comment, setComment] = useState(entry?.comment ?? '');
-  const [newFood, setNewFood] = useState('');
-
-  const foodData = useMemo(() => {
-    const groups = new Map<string, { value: string; label: string }[]>();
-    for (const food of catalog.foods) {
-      if (!food.isActive && !foodIds.includes(food.id)) continue;
-      const group = t(`foodCategory.${food.category}`, { defaultValue: food.category });
-      groups.set(group, [...(groups.get(group) ?? []), { value: food.id, label: food.name }]);
-    }
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([group, items]) => ({ group, items }));
-  }, [catalog.foods, foodIds, t]);
-
-  const createFood = async () => {
-    const name = newFood.trim();
-    if (!name) return;
-    try {
-      const food = await saveFood.mutateAsync({ input: { name } });
-      setFoodIds((ids) => [...ids, food.id]);
-      setNewFood('');
-    } catch (error) {
-      notifyError(error);
-    }
-  };
+  const known = (catalog.usualMeals ?? []).some((meal) => meal.foodIds.length === foodIds.length && foodIds.every((id) => meal.foodIds.includes(id)));
 
   return (
     <form
@@ -230,7 +242,7 @@ function MealForm({ date, entry, catalog, onDone, presetFoodIds }: FormProps<Mea
               date,
               timestamp: timestampAt(date, time),
               size,
-              preparation: preparation === 'NONE' ? null : preparation,
+              preparation,
               comment: comment.trim() || null,
               foodIds,
               baseRev: entry?.rev ?? null,
@@ -240,61 +252,24 @@ function MealForm({ date, entry, catalog, onDone, presetFoodIds }: FormProps<Mea
       }}
     >
       <Stack>
-        <MultiSelect
-          label={t('entry.foods')}
-          placeholder={t('entry.foodsPlaceholder')}
-          data={foodData}
-          value={foodIds}
-          onChange={setFoodIds}
-          searchable
-          clearable
-          nothingFoundMessage="–"
-          data-autofocus
-          maxDropdownHeight={280}
-        />
-        <Group gap="xs" align="flex-end">
-          <TextInput
-            style={{ flex: 1 }}
-            size="xs"
-            label={t('entry.newFood')}
-            value={newFood}
-            onChange={(e) => setNewFood(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void createFood();
-              }
-            }}
-          />
-          <Button size="xs" variant="light" onClick={createFood} loading={saveFood.isPending} disabled={!newFood.trim()}>
-            {t('entry.createFood')}
-          </Button>
-        </Group>
+        <FoodPicker foods={catalog.foods} value={foodIds} onChange={setFoodIds} />
         <Group grow align="flex-start">
           <TimeInput label={t('common.time')} value={time} onChange={(e) => setTime(e.currentTarget.value)} required />
-          <Stack gap={4}>
-            <Text size="sm" fw={500}>
-              {t('entry.size')}
-            </Text>
-            <SegmentedControl
-              value={size}
-              onChange={setSize}
-              data={(['SNACK', 'SMALL', 'LARGE'] as const).map((value) => ({ value, label: t(`entry.sizes.${value}`) }))}
-            />
-          </Stack>
+          <MealSize value={size} onChange={setSize} />
         </Group>
-        <Select
-          label={t('entry.preparation')}
-          description={t('entry.preparationHint')}
-          value={preparation}
-          onChange={(value) => setPreparation(value ?? 'NONE')}
-          data={(['NONE', 'FRESH', 'LEFTOVER', 'PROCESSED', 'EATING_OUT'] as const).map((value) => ({
-            value,
-            label: t(`entry.preparations.${value}`),
-          }))}
-          allowDeselect={false}
-        />
+        <MealPreparation value={preparation} onChange={setPreparation} />
         <TextInput label={t('common.comment')} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
+        {entry && foodIds.length > 0 && !known && (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            style={{ alignSelf: 'flex-start' }}
+            leftSection={<IconBookmark size={16} />}
+            onClick={() => onRemember({ time, foodIds, size, preparation })}
+          >
+            {t('usualMeals.remember')}
+          </Button>
+        )}
         <FormActions kind="meal" entry={entry} busy={save.isPending} onDone={onDone} />
       </Stack>
     </form>
