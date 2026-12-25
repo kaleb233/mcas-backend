@@ -50,7 +50,7 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 (`/api/openapi.json`, `docs/openapi.json`). Die TypeScript-Typen der Web-App kommen wie bisher aus den DTOs.
 
 Was das Handy im Standalone-Modus selbst beantwortet ([ADR 0021](adr/0021-standalone-core.md)) – Einträge, Kataloge,
-Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Liste der Therapiephasen –, ordnet `Operations` in
+Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Dauermedikation –, ordnet `Operations` in
 `core` den Dienst-Funktionen zu, samt Standard-Zeiträumen und Parameter-Prüfung. Der Server registriert für jeden
 dieser Endpunkte eine Route (`web/Routes.kt`), das Handy ruft `Operations.handle` direkt auf. Die Dienste sehen die
 Datenbank nur über `Sql`/`SqlDatabase`: auf dem Server JDBC (`db/Jdbc.kt`, `Database`), auf dem Handy das gebündelte
@@ -66,7 +66,7 @@ SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr
 | `config/` | Umgebungsvariablen (`MCAS_*`, `TZ`); `PUID`/`PGID` wertet nur das Entrypoint-Skript aus |
 | `db/` | Datenbankzugriff (`Database` als `SqlDatabase` über JDBC, `JdbcSql`), `ChangeBus` (Live-Ereignisse), Einstellungen; Tabellen-Registry, Schreibpfad und Seeds kommen aus `core` |
 | `importexport/` | Import von App-Backup und CSV-ZIP, Export im App-Format und als Gesamtexport |
-| `api/` | Dienste nur des Servers: Therapiephasen (`ScheduleService`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Stehtest (`StandTestService`), Arztbericht (`ReportService`); Einträge, Tage, Vitals und Profil kommen aus `core` |
+| `api/` | Dienste nur des Servers: Vorschläge für die Dauermedikation (`ScheduleSuggestions`), Austeste (`ChallengeService`), Labor (`LabService`), Dateien (`AttachmentService`), Stehtest (`StandTestService`), Arztbericht (`ReportService`); Einträge, Tage, Vitals, Profil und Therapiephasen kommen aus `core` |
 | `analysis/` | Analyse-Engines, Statistik, Cache; Therapie-Änderungen, Vorher/Nachher, Austest-Auswertung; Labor-Einheiten und Tryptase-Regel (Reaktionen, Ruhewerte, Stehtest-Auswertung und Sicherheitsprüfung liegen in `core`) |
 | `files/` | content-adressierte Dateiablage, Typ-Erkennung am Inhalt, EXIF, Vorschaubilder |
 | `auth/` | Setup, Login, Sessions, Rate-Limit; gekoppelte Geräte (`DeviceService`, `PairingQr`) |
@@ -81,7 +81,7 @@ SQLite. Uhr und Zeitzone werden übergeben; nichts in `core` liest die Systemuhr
   Wiederherstellung, die Datei auszutauschen, während keine Anweisung läuft. Blockierendes JDBC läuft in Routen immer
   in `withContext(Dispatchers.IO)`.
 - **Migrationen:** SQL-Dateien in `core` (`core/src/main/resources/db/migration/`: `V1__core.sql` bis
-  `V8__sync.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
+  `V9__standing_medication.sql`). Der Server wendet sie mit Flyway an (aus dem `core.jar`, Prüfsummen unverändert), WAL und
   Fremdschlüssel an. Das Handy nutzt `core`s `Migrations` mit derselben Skriptliste: Stand in `PRAGMA user_version`,
   Kennung `PRAGMA application_id` „MCAS“, Fremdschlüssel je Skript aus und vor dessen Commit geprüft. Ein Test belegt,
   dass beide dasselbe Schema bauen. Neue Migrationen nur als SQL ([ADR 0021](adr/0021-standalone-core.md)).
@@ -158,19 +158,24 @@ Für Handys mit eigener Datenbank; Regeln und Gründe in [ADR 0022](adr/0022-syn
 
 `reactionInputs()` ist die gemeinsame Quelle der Reaktions-Ereignisse für Tagesübersicht und Analyse.
 
-### Therapiephasen und Austeste
+### Dauermedikation und Austeste
 
 | Teil | Aufgabe |
 |---|---|
-| `store/Tables.medicationSchedules` | Phase eines Medikaments: Start, Ende (offen), Dosis, Einnahmen pro Tag, Anlaufzeit |
+| `store/Tables.medicationSchedules` | Phase eines Medikaments: Start, Ende (offen), Dosis, Einnahmen pro Tag, Anlaufzeit; Uhrzeiten, Rhythmus und ab bzw. bis wann es ohne Eintrag zählt |
+| `store/Tables.intakeExceptions` | eine geplante Einnahme, die anders war: ausgelassen oder andere Dosis (feste ID aus Medikament, Tag, Uhrzeit) |
 | `store/Tables.foodChallenges` | Austest: Lebensmittel, Start, Status, Beobachtungszeit, Stufen (`JSON`), Urteil, Sicherheitsbestätigung |
-| `api/ScheduleService` | CRUD ohne Überlappung je Medikament, atomarer Dosiswechsel, Vorschläge aus den Einnahmen (`analysis/Regimens`) |
+| `service/SchedulePlan` (in `core`) | was Aus- und Einschalten, eine andere Dosis und überlappende Phasen aus den Phasen eines Medikaments machen – reine Funktionen |
+| `service/StandingIntakes` (in `core`) | die geplanten Einnahmen aus Phasen und Notizen, nie gespeichert ([ADR 0023](adr/0023-standing-medication.md)); in Tag, Zeitleiste und Auswertung |
+| `service/ScheduleService` (in `core`) | Phasen ohne Überlappung je Medikament, Änderungen als Ganzes (`stop`, `resume`, `change`), Notizen zu Einnahmen |
+| `api/ScheduleSuggestions` | Vorschläge aus früheren Einnahmen mit den üblichen Uhrzeiten (`analysis/Regimens`) |
 | `api/ChallengeService` | CRUD (ein aktiver Austest, frische Sicherheitsbestätigung zum Starten, Mahlzeit-Links geprüft), Auswertung, Vorabprüfung, Status übernehmen, Übersichtskarte |
 | `analysis/TherapyChanges` | gemeinsame Quelle der Medikamentenänderungen (Phasen, sonst geschätzte Regime) für Blöcke, Vorher/Nachher und Austest-Prüfungen |
-| `analysis/Therapy`, `BeforeAfter` | Adhärenz; Vorher/Nachher je Änderung – Entscheidungsregel als reine Funktion über Tages-Arrays |
+| `analysis/Adherence` | was genommen wurde (`IntakeRecord`: Einträge und geplante Einnahmen), Einnahmetreue, Extra-Dosen |
+| `analysis/Therapy`, `BeforeAfter` | Vorher/Nachher je Änderung mit Reaktionen, Symptomlast und Energie – Entscheidungsregel als reine Funktion über Tages-Arrays |
 | `analysis/ChallengeEvaluator`, `Safety` (in `core`) | Exposition, Fenster, Vorschlag, Zufallsrate, Störfaktoren, Vorbedingungen je Stufe; „nur nach ärztlicher Rücksprache“ ohne Permutations-Engine |
 
-Beide Tabellen sind server-eigen (kein `appCsvHeader`): Import und App-Export fassen sie nie an, Gesamtexport und
+Alle drei Tabellen sind keine der alten App (kein `appCsvHeader`): Import und App-Export fassen sie nie an, Gesamtexport und
 Backups enthalten sie. Ein auf dem Handy gelöschtes Lebensmittel bzw. Medikament, das ein Austest bzw. eine Phase noch
 nutzt, kommt beim Import archiviert zurück; solange es genutzt wird, ist es nicht löschbar.
 

@@ -119,24 +119,31 @@ Definitionsgemäß verwandte Paare (Symptomlast ↔ Reaktionen) entfallen. Eine 
 mindestens 20 Werte (der Abzug braucht ≥ 7 Werte im 28-Tage-Fenster) – seltene Messungen fallen sonst als leere
 Zeilen auf. Ruhepuls und Blutdruck stammen aus der Hauptlage (siehe unten).
 
-## Therapiephasen: Vorher/Nachher
+## Dauermedikation: Vorher/Nachher
 
 Code: `analysis/Therapy.kt` (Fenster, Hinweise, Störfaktoren), `analysis/BeforeAfter.kt` (Entscheidungsregel als reine
-Funktion). Ziel ist zu zeigen, was **nach** einer Änderung passiert ist – nicht, ob sie die Ursache war.
+Funktion), `analysis/Adherence.kt` (Einnahmetreue). Ziel ist zu zeigen, was **nach** einer Änderung passiert ist – nicht, ob
+sie die Ursache war.
 
 - **Änderungspunkte** je Medikament aus den Phasen: Start (erste Phase oder Lücke > 1 Tag), Dosiswechsel (direkt
-  folgende Phase mit anderer Tagesmenge = Dosis × Einnahmen), Absetzen (Ende ohne Folgephase).
+  folgende Phase mit anderer Tagesmenge = Dosis × Einnahmen ÷ Rhythmus), Absetzen (Ende ohne Folgephase, auch eine Pause).
+  Bei „alle N Tage“ gilt eine Lücke bis N Tage noch als durchgehend. Geplantes wird erst ausgewertet, wenn es begonnen hat.
 - **Fenster:** 4 ganze Wochen vor der Änderung und 4 Wochen nach der Anlaufzeit (beim Absetzen als Auswaschzeit),
   Wochenblöcke an der Änderung bzw. am Ende der Anlaufzeit ausgerichtet; die Fenster enden an der vorigen bzw. nächsten
   Änderung desselben Medikaments. Ist das Nachher-Fenster noch nicht vollständig, heißt es **läuft noch** – mit den
   bisherigen Zahlen, aber ohne Einordnung, damit wiederholtes Nachschauen keine Fehlalarme erzeugt.
-- **Tage:** nur **Routinetage** (Check-in und mindestens 2 Mahlzeiten). „Beobachtete“ Tage enthalten jeden Tag mit
+- **Tage** für Reaktionen und Symptomlast: nur **Routinetage** (Check-in und mindestens 2 Mahlzeiten). „Beobachtete“ Tage enthalten jeden Tag mit
   Symptom; würde man ruhige Tage später seltener erfassen, entstünde eine Scheinverschlechterung. Die Gegenrechnung mit
   beobachteten Tagen läuft mit, die Oberfläche warnt, wenn sie die Einordnung ändert. Ein Wochenblock zählt ab 4
   Routinetagen, eingeordnet wird ab 3 Blöcken je Seite.
 - **Kennzahlen:** Reaktionen pro 30 Tage (einmal über den ganzen Zeitraum geclustert, alle Quellen, ab Schwere 2; ein
-  ungetimter SYMPTOM-Tag ohne getimte Reaktion zählt als 1) und Symptomlast als Tagesmittel. Unter 4 Reaktionen in
+  ungetimter SYMPTOM-Tag ohne getimte Reaktion zählt als 1), Symptomlast und Energie als Tagesmittel. Unter 4 Reaktionen in
   beiden Fenstern zusammen gibt es nur Zahlen.
+- **Energie** zählt an allen Tagen mit einem Wert, auch wenn sonst nichts eingetragen ist; mehr ist besser. Anders als bei den
+  Routinetagen kann hier vom Befinden abhängen, ob es überhaupt einen Wert gibt: Wer an guten Tagen weniger einträgt und das
+  später ändert, sieht danach besser aus, ohne dass sich etwas geändert hat. Eingeordnet wird deshalb nur, wenn beide Fenster an
+  mindestens 70 % der Tage einen Wert haben und die Anteile höchstens 15 Prozentpunkte auseinanderliegen; sonst heißt es
+  **nicht vergleichbar**, mit den Zahlen, aber ohne Bereich.
 - **Bereich:** je Seite der Quotient θ = Σ Werte / Σ Routinetage über die Blöcke; gepooltes t-Intervall über die
   Block-Residuen e = (Wert_Block − θ·Tage_Block)/mittlere Blockgröße mit K₁ + K₂ − 2 Freiheitsgraden. Mehrtägige
   Schübe machen benachbarte Wochen ähnlich: Die Tag-zu-Tag-Korrelation wird als ρ(k) = w·φᵏ aus Lag 1 und 2 geschätzt
@@ -148,7 +155,7 @@ Funktion). Ziel ist zu zeigen, was **nach** einer Änderung passiert ist – nic
   4-Wochen-Mittel der bis zu 12 Wochen davor), andere Änderungen und Anlaufzeiten in den Fenstern (auch geschätzte),
   Austeste im Zeitraum, Wechsel von Symptom-Tags zu Symptom-Einträgen (Last nicht vergleichbar), wenige oder
   ungleich viele Routinetage, deutlich veränderte Bedarfsmedikation, Einnahmen schon vor dem eingetragenen Start
-  (≥ 50 % des Plans), Einnahmetreue nachher unter 80 %.
+  (≥ 50 % des Plans), Einnahmetreue nachher unter 80 %, Energie vorher und nachher unterschiedlich oft eingetragen.
 - **Anlaufzeit** steht in der Phase (Formular-Vorschlag: Mastzellstabilisator 28, Leukotrien-Antagonist 14, H1/H2 7
   Tage) und ist kein Regler in der Auswertung: In den Testdaten sieht eine Anlaufzeit von 14 Tagen nach dem
   Cromoglicinsäure-Start zufällig „wirksam“ aus, 0 und 28 Tage nicht.
@@ -161,8 +168,19 @@ Reaktionen wird in etwa 9–17 % erkannt, eine Reduktion um 80 % in 16–48 % (S
 „Kein klarer Unterschied“ heißt deshalb meist zu wenig Aussagekraft, nicht „wirkt nicht“. Ein belastbarer
 N-of-1-Nachweis bräuchte Wechsel An/Aus/An in Absprache mit Ärztin oder Arzt.
 
-**Adhärenz:** je Phase und Tag geplante (Einnahmen pro Tag) gegen erfasste Einnahmen; Tage ganz ohne
-Medikamenten-Einträge gelten als „nicht erfasst“ und zählen nicht als vergessen.
+Für die **Energie** ist zusätzlich simuliert, dass vorher bevorzugt gute Tage fehlen (Werte −3 bis +3, φ = 0 und 0,8). Ohne die
+Grenzen zeigt der Vergleich dann bei bis zu 43 % der Änderungen einen Unterschied, den es nicht gibt, mit ihnen bei höchstens
+10 %; sind beide Fenster vollständig gefüllt, sind es 5–8 %. Eine Verbesserung um eine ganze Stufe wird je nach Schwankung in
+26–69 % der Fälle erkannt, um zwei Stufen in 65–100 %.
+
+**Einnahmetreue:** je Phase und Tag geplante gegen genommene Einnahmen.
+- **Zählt ohne Eintragen** ([ADR 0023](adr/0023-standing-medication.md)): Geplant heißt genommen, außer es ist etwas anderes notiert.
+  Ein Eintrag zusätzlich ist eine Extra-Dosis und kann etwas Ausgelassenes am selben Tag ausgleichen. Vor dem Tag, an dem das
+  eingeschaltet wurde, sagt ein fehlender Eintrag nichts; diese Tage zählen nicht mit.
+- **Zählt nur mit Eintrag:** Tage ganz ohne Medikamenten-Einträge gelten als „nicht erfasst“ und nicht als vergessen.
+
+Geplante Einnahmen machen einen Tag nie zu einem beobachteten und kommen in der Auslöser-Analyse nicht vor. Als Störfaktor eines
+Austests zählt weiter jede Extra-Dosis (`IntakeRecord.beyondPlan`): ein Eintrag zusätzlich oder eine höhere Dosis als geplant.
 
 ## Austesten: Auswertung der Stufen
 
@@ -275,7 +293,7 @@ im Stehen Puls jede Minute, Blutdruck in Minute 1, 3, 5 und 10. Ausgewertet wird
   schließt POTS nicht aus (Tagesform, Trinkmenge, Medikamente, Tageszeit). Blutdruckabfall, Abbruch wegen
   Beschwerden, Brustschmerz oder Atemnot → „mit Ärztin/Arzt besprechen“. Schwellen für Erwachsene; für Jugendliche
   (12–19 Jahre) gilt ≥ 40/min (nur als Hinweis).
-- **Rahmenbedingungen** (gelesen, nicht gespeichert): Medikamente der 24 h davor, laufende Therapiephasen, Mahlzeiten
+- **Rahmenbedingungen** (gelesen, nicht gespeichert): Medikamente der 24 h davor (auch nach Plan), laufende Therapiephasen, Mahlzeiten
   und Trinkmenge der 2 h davor, Reaktion in den 24 h davor oder während des Tests. Die Vorabprüfung vor einem
   geführten Test warnt bei einer Reaktion in den letzten 24 h und einer schweren (Grad ≥ 3 oder Atemwege/Kreislauf)
   in 72 h.
@@ -302,7 +320,7 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - **Übersicht** (`/overview`): 7 Tage gegen die Vorwoche, Hinweise der Analyse, letzte Reaktionen.
 - **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“.
 - **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
-- **Medikamente → Therapiephasen**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
+- **Medikamente → Dauermedikation**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
 - **Labor & Dokumente** (`/labs`): Verlauf je Test, Tryptase-Regel; die Regel steht auch bei der verknüpften Reaktion.
 - **Vitals** (`/vitals`): Ruhewerte je Lage mit Einzelmessungen, Stehtests mit Puls- und Blutdruck-Befund; Ruhepuls
   und Blutdruck auch in Trends, Tabelle und Zusammenhängen.
@@ -322,6 +340,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   bleibt durch die Schichtung erhalten.
 - Vorher/Nachher (Phase 4a): t-Intervall über Wochenblöcke mit Korrelations-Korrektur statt Perzentil-Bootstrap
   (14–25 % Fehlalarme bei ~4 Blöcken je Seite) und Routinetage statt beobachteter Tage (ergebnisunabhängig).
+- Energie im Vorher/Nachher (Phase 3f): urteilt nur, wenn beide Zeiträume gut und etwa gleich oft gefüllt sind; geplant war
+  derselbe Vergleich ohne diese Bedingung, der bei selektivem Eintragen bis zu 43 % Fehlalarme gibt.
 - Tryptase-Regel (Phase 4b): „≥“ statt „>“ aus der Skizze, wie im Konsens („mindestens 20 % + 2“); Basis ist der
   nächste Wert ohne Reaktion in den 24 h davor, nicht einfach der nächste.
 - Stehtest (Phase 4c): Puls-Kriterium erst ab zwei Messungen ≥ 30 (eine Spitze heißt „nicht eindeutig“), „entspricht“

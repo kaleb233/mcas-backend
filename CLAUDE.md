@@ -78,10 +78,12 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 ├── service/              Operations (Endpunkt-Verzeichnis: Server-Routen und LocalApi der App), EntryService (CRUD,
 │                         Kataloge, PATCH, Verwendung), DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-
 │                         Timeline), ProfileService (Singleton, Upsert mit baseRev), VitalService (Messungen, Bericht),
+│                         ScheduleService (Phasen, stop/resume/change, Notizen zu Einnahmen) auf SchedulePlan (reine
+│                         Rechenregeln) und StandingIntakes (abgeleitete Einnahmen, ADR 0023),
 │                         WriteContext (Quelle, Merge-Modus), Validation, DtoMapping + VitalDtoMapping (Stored → DTO)
 └── analysis/             Reactions (Ereignisse → Reaktions-Cluster) + NightNormalization (Alt-Aufwachzeiten +24 h),
                           Safety, RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund)
-core/src/main/resources/db/migration/V1__core.sql … V8__sync.sql   (Flyway und Migrations.SCRIPTS)
+core/src/main/resources/db/migration/V1__core.sql … V9__standing_medication.sql   (Flyway und Migrations.SCRIPTS)
 core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt,
                           contract/SyncContract (Fälle des Abgleichs), SyncHistories (Zufallsverläufe), SyncWorld (Testwelt)
 server/src/main/kotlin/com/mcas/server/
@@ -92,11 +94,12 @@ server/src/main/kotlin/com/mcas/server/
 │                         SettingsStore
 ├── analysis/             AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
-│                         Regimens + TherapyChanges (Medikamentenänderungen), Therapy + BeforeAfter (Adhärenz, Vorher/Nachher),
+│                         Regimens + TherapyChanges (Medikamentenänderungen), Adherence (IntakeRecord: Einträge und geplante
+│                         Einnahmen, Einnahmetreue, Extra-Dosen), Therapy + BeforeAfter (Vorher/Nachher, auch Energie),
 │                         ChallengeEvaluator (Austest-Auswertung, „nur nach ärztlicher Rücksprache“, mit core-Safety),
 │                         LabUnits (Einheiten-Arten, exakte Zehnerpotenzen) + LabReport (Reihen, Tryptase-Regel)
 ├── importexport/         ImportSources (App-.db + CSV-ZIP v1), ImportService (Abgleich/Ersetzen), ExportService, Csv
-├── api/                  nur Server-Funktionen: ScheduleService (Therapiephasen anlegen/ändern; die Liste ist in core),
+├── api/                  nur Server-Funktionen: ScheduleSuggestions (Vorschläge für die Dauermedikation),
 │                         ChallengeService (Austeste: CRUD, Auswertung, Vorabprüfung, Status übernehmen),
 │                         LabService (Labortests, Werte, Befund als Batch, Bericht),
 │                         AttachmentService (Upload, Metadaten, Löschen, Ausliefern, Statistik, Aufräumen),
@@ -121,7 +124,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
   V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
-  `attachments`; V5 `vital_entries`, `stand_tests`; V6 `profile` (genau eine Zeile).
+  `attachments`; V5 `vital_entries`, `stand_tests`; V6 `profile` (genau eine Zeile); V9 `intake_exceptions` (was an einer
+  geplanten Einnahme anders war).
   Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
   geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`, die Listen in `profile`) sind `ColType.JSON`
   (ein Feld, Reihenfolge zählt).
@@ -154,6 +158,17 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`GET …/evaluation`) schreibt nie; geänderte Mahlzeit-Links müssen lebend sein und das Lebensmittel enthalten.
 - Therapiephasen: keine Überlappung je Medikament (409 `schedule_overlap`), Dosiswechsel über `POST …/change` (atomar).
   Lebensmittel/Medikamente mit Austest bzw. Phase sind „in use“ und kommen nach Handy-Löschung archiviert zurück.
+- **Dauermedikation** ([ADR 0023](docs/adr/0023-standing-medication.md)): Einnahmen werden aus Phasen und Notizen abgeleitet
+  (`StandingIntakes`), **nie gespeichert**, und machen keinen Tag „erfasst“ oder „beobachtet“. `countsFrom`/`countsUntil` sind
+  Zeitpunkte (0 = zählt nur mit Eintrag bzw. nicht ausgeschaltet); `paused` heißt „bis auf Weiteres aus“, nicht beendet.
+  - Phasen als Ganzes ändert nur `SchedulePlan` (Grundlage: höchste `rev` der Phasen des Medikaments). Dieselbe Anfrage noch
+    einmal ändert nichts, weil dasselbe herauskommt; `SchedulePlanTest` prüft das mit Zufallsfolgen.
+  - Notiz = `intake_exceptions` mit `Ids.intakeId(medicationDefId, date, time)`; hängt am Medikament, nicht an der Phase. Beim
+    Ändern immer `StandingIntakeDto.notedTime` und `rev` schicken. Zurücksetzen heißt `taken = true` ohne Dosis, nie löschen;
+    gelöscht wird sie nur mit der Phase (`ScheduleService.delete`) oder dem Medikament. `taken` und `dose` werden nie gemergt.
+  - Wer Einnahmen zählt oder zeigt, nimmt `IntakeRecord` bzw. `standing` dazu, nicht nur `medication_entries`. Ein Eintrag an
+    einem Tag, der von selbst zählt, ist eine Extra-Dosis.
+  - Nie eine Dosis oder Änderung vorschlagen; Ändern, Pausieren und Beenden zeigen „Änderungen mit Ärztin/Arzt besprechen“.
 - Austest-, Labor-, Datei-, Stehtest- und Profil-Writes zählen nicht zur Analyse-Cache-Version (`AnalysisService.IGNORED_TABLES`);
   `vital_entries` zählt nur für die Zusammenhänge (`version(withVitals = true)`); Phasen schon (Blockgrenzen).
 - Laborwerte ([ADR 0013](docs/adr/0013-labs-files.md)): Wert, Vergleichszeichen, Text, Einheit und Referenz **genau wie
@@ -182,11 +197,11 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
 - **Gemeinsamer Kern** ([ADR 0021](docs/adr/0021-standalone-core.md)): Endpunkte, die auch das Handy beantwortet
-  (Tagebuch, Tage, Reaktionen, Kataloge, Profil, Vitals, Liste der Therapiephasen), gehören in `service/Operations`
+  (Tagebuch, Tage, Reaktionen, Kataloge, Profil, Vitals, Dauermedikation), gehören in `service/Operations`
   – der Server registriert sie von dort, die App ruft sie lokal; das Client-Szenario in den Test-Fixtures muss jeden
   aufrufen. Regeln, die beide brauchen, nur in `core`; `core` bekommt Uhr und Zeitzone übergeben. Nur der Server:
-  Konto, Geräte, Live-Ereignisse, Analyse, Austeste, Labor, Dateien, Stehtest, Berichte, Import/Export, Backups,
-  Therapiephasen anlegen/ändern.
+  Konto, Geräte, Live-Ereignisse, Analyse (samt Vorschlägen für die Dauermedikation), Austeste, Labor, Dateien, Stehtest,
+  Berichte, Import/Export, Backups.
 - **Versionen** ([ADR 0020](docs/adr/0020-api-revisions.md)): `API_VERSION` nur bei Bruch erhöhen, `API_REVISION` bei jeder
   Ergänzung, die ein Client merken kann (mit Zeile im Kommentar). Neue Eingabefelder optional, fehlend = gespeicherten
   Wert behalten; neue Prüfregeln lehnen nichts ab, was vorher galt. Header, Token-Präfix, Ereignisnamen und
@@ -206,7 +221,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`SyncTablesTest`), fehlend = unverändert. Neue Tabelle oder neues Feld, das die App zeigt → `SyncTables`
   (Feldgruppe? Verweis?), `SyncContract.allFields` und die verlangte API-Revision der App. Regeln nur ändern, wenn
   `SyncContractTest` mit vielen Verläufen besteht (`SYNC_RUNS=2000`). Auf dem Server kommt eine gelöschte Zeile nur über
-  `WriteContext.revive` zurück. `mark` (Epoche + höchste `rev`) erkennt auch von außen zurückgesetzte Dateien.
+  `WriteContext.revive` zurück. `mark` (Epoche + höchste `rev`) erkennt auch von außen zurückgesetzte Dateien. Ein Push schreibt
+  oder löscht genau seine Zeilen, nie weitere: Was am Handy mitging, schickt es selbst (sonst verschwindet eine Notiz, die schon
+  zur neu angelegten Phase gehört). Abgelehntes versucht `SyncRun` noch einmal, wenn danach etwas anderes durchging.
 - **Live-Ereignisse:** `RowStore.put` → `ChangeRecorder.record` (Server: `ChangeBus`), `Database.write` meldet nach COMMIT; `/api/events` streamt
   `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
   (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
@@ -241,7 +258,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   verschieben – sonst verschlucken Lücken Reaktionen und die Schwelle fällt). `verdächtig` = z > Schwelle, O ≥ 3, n ≥ 5.
 - Null-Kalibrierung ist ein Test (`AnalysisTest`, auch mit Phasen): Änderungen an der Methode müssen ihn bestehen (≤ 10 % Fehlalarme).
 - Vorher/Nachher (`BeforeAfter`): 4 Wochen je Seite auf Routinetagen, gepooltes t-Intervall mit Korrelations-Korrektur,
-  laufende Fenster ohne Einordnung; Kalibrierung in `TherapyTest` (≤ 10 %). Wortwahl „nach“, nie „durch“.
+  laufende Fenster ohne Einordnung; Kalibrierung in `TherapyTest` (≤ 10 %). Wortwahl „nach“, nie „durch“. Energie zählt an allen
+  Tagen mit Wert, wird aber nur eingeordnet, wenn beide Fenster etwa gleich oft gefüllt sind (`equallyFilled`): Ob sie eingetragen
+  wird, kann vom Befinden abhängen, und dann täuscht der Vergleich (ohne die Grenze bis 43 % Fehlalarme).
 - Nie den Verträglichkeits-Status automatisch setzen; keine „schützend“-Listen; Grad ≥ 3 / Atemwege / Kreislauf im
   Fenster → „mit Arzt besprechen“ (unabhängig von den gewählten Quellen).
 
@@ -337,7 +356,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
 - [x] Phase 3d – Standalone: 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der App (kaleb233/mcas-app-android#4),
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
-- [ ] **Phase 3e – Abgleich** (Plan freigegeben 24.12.2026, ADR 0022): 3e-1 Server und `core` ✓, dann 3e-2 und 3e-3 in der
-  App – Spezifikation in `docs/roadmap.md`
+- [ ] **Phase 3e – Abgleich** (ADR 0022): 3e-1 Server und `core` ✓ (#18), 3e-2 App ✓ (kaleb233/mcas-app-android#8), 3e-3
+  Standalone-Daten mitnehmen (nach 3f)
+- [ ] **Phase 3f – Einfacher erfassen** (Plan freigegeben 25.12.2026, ADR 0023): 3f-1 App: Energie jeden Tag
+  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓, dann 3f-3 in der App und 3f-4 Versuche und übliche
+  Mahlzeiten (eigener Plan) – Spezifikation in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

@@ -27,6 +27,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0020 | [Versionen von App und Server: API-Revision und gemeinsame Protokoll-Regeln](0020-api-revisions.md) | 30.11.2026 |
 | 0021 | [Standalone: eigene Datenbank auf dem Handy, gemeinsame Logik in `core`](0021-standalone-core.md) | 03.12.2026 |
 | 0022 | [Abgleich: Handy mit eigener Datenbank und Server](0022-sync.md) | 24.12.2026 |
+| 0023 | [Dauermedikation: der Plan zählt, nicht die einzelne Einnahme](0023-standing-medication.md) | 25.12.2026 |
 
 Vorlage:
 
