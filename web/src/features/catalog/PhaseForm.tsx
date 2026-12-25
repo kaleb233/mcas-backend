@@ -1,6 +1,6 @@
-import { ActionIcon, Box, Button, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
-import { IconCalendar, IconPlus, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCalendar, IconPlus, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { formatPercent } from '../../lib/analysis';
 import { defaultRampUp } from '../../lib/challenges';
 import { formatDateShort, ISO, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
-import { canCount, cleanTimes, nextTime } from '../../lib/standing';
+import { broughtAlong, canCount, cleanTimes, nextTime } from '../../lib/standing';
 
 /**
  * What the form is about: a new medication, a correction of a phase (from its first day on), or a change from a day on,
@@ -127,8 +127,10 @@ export function PhaseForm({
           onChange={(value) => {
             setMedicationId(value);
             if (phase) return;
-            setRampUp(defaultRampUp(medication(value)?.kind));
-            if (dose === '') setDose(medication(value)?.defaultDose ?? '');
+            const before = medication(medicationId);
+            const picked = medication(value);
+            setRampUp(broughtAlong(rampUp, defaultRampUp(before?.kind), defaultRampUp(picked?.kind)));
+            setDose(broughtAlong(dose, before?.defaultDose ?? null, picked?.defaultDose ?? null));
           }}
           disabled={target.mode !== 'new'}
           searchable
@@ -167,7 +169,18 @@ export function PhaseForm({
         </SimpleGrid>
         <TimesInput value={times} onChange={setTimes} missing={timesMissing} attempted={attempted} />
         {!changing && !over && (
-          <Switch label={t('therapy.counts')} description={t('therapy.countsHint')} checked={counts} onChange={(event) => setCounts(event.currentTarget.checked)} />
+          <Switch
+            label={t('therapy.counts')}
+            description={t(phase?.countsFrom ? 'therapy.countsWhole' : 'therapy.countsHint')}
+            checked={counts}
+            onChange={(event) => setCounts(event.currentTarget.checked)}
+          />
+        )}
+        {/* Editing is about the whole phase: without the switch, nothing it has counted so far is left. */}
+        {!changing && !counts && Boolean(phase?.countsFrom) && (
+          <Alert color="yellow" icon={<IconAlertTriangle size={18} />} title={t('therapy.uncount')}>
+            {t('therapy.uncountText')}
+          </Alert>
         )}
         {!standing && clean.length === 0 && (
           <NumberInput label={t('therapy.timesPerDay')} value={timesPerDay} onChange={setTimesPerDay} min={1} max={24} allowDecimal={false} />

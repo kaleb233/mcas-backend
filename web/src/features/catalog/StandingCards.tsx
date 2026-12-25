@@ -7,7 +7,7 @@ import type { AdherenceDto, CatalogDto, ScheduleDto } from '../../api/types.gen'
 import { currentLocale } from '../../i18n';
 import { formatDateShort, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
-import { planText, samePlan, type RegularMedication } from '../../lib/standing';
+import { latestResume, planText, samePlan, type RegularMedication } from '../../lib/standing';
 import { useModalItem } from '../../lib/useModalItem';
 import { DayInput, type PhaseTarget } from './PhaseForm';
 
@@ -196,9 +196,13 @@ function AskForm({ ask, catalog, onClose }: { ask: Ask; catalog: CatalogDto; onC
   const { item, what } = ask;
   const tomorrow = shiftDate(today(), 1);
   const running = item.state === 'RUNNING';
+  const latest = latestResume(item);
+  // On the last day of all there is no day left to come back on.
+  const comesBack = latest === null || latest >= tomorrow;
   const back = !running && item.planned.length > 0 ? item.planned[0].startDate : null;
-  const [open, setOpen] = useState(what === 'end' || (running ? ask.open === true : back === null));
-  const [day, setDay] = useState<string | null>(back ?? shiftDate(today(), 7));
+  const [open, setOpen] = useState(what === 'end' || !comesBack || (running ? ask.open === true : back === null));
+  const inAWeek = shiftDate(today(), 7);
+  const [day, setDay] = useState<string | null>(back ?? (latest !== null && latest < inAWeek ? latest : inAWeek));
   const unit = catalog.medications.find((med) => med.id === item.medicationId)?.unit ?? '';
   const dropped = open ? item.planned : [];
   const incomplete = !open && !day;
@@ -214,7 +218,7 @@ function AskForm({ ask, catalog, onClose }: { ask: Ask; catalog: CatalogDto; onC
 
   return (
     <Stack>
-      {what === 'pause' && (
+      {what === 'pause' && comesBack && (
         <>
           <SegmentedControl
             value={open ? 'open' : 'day'}
@@ -224,7 +228,9 @@ function AskForm({ ask, catalog, onClose }: { ask: Ask; catalog: CatalogDto; onC
               { value: 'open', label: t('therapy.pauseOpen') },
             ]}
           />
-          {!open && <DayInput label={t('therapy.resumeOn')} description={t('therapy.resumeOnHint')} value={day} onChange={setDay} min={tomorrow} max={running ? (item.phase.endDate ?? undefined) : undefined} />}
+          {!open && (
+            <DayInput label={t('therapy.resumeOn')} description={t('therapy.resumeOnHint')} value={day} onChange={setDay} min={tomorrow} max={latest ?? undefined} />
+          )}
         </>
       )}
       <Text size="sm">

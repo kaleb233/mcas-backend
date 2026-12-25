@@ -421,7 +421,7 @@ export const en: Dictionary = {
   },
   backups: {
     title: 'Server backups',
-    text: 'Automatically every night, plus before every import and restore.',
+    text: 'Automatically every night, plus before every import, every restore and every update that changes the database.',
     create: 'Back up now',
     created: 'Backup created',
     download: 'Download',
@@ -431,7 +431,7 @@ export const en: Dictionary = {
     restored: 'Restored. Safety backup: {{name}}',
     upload: 'Upload a backup file and restore it',
     empty: 'No backups yet.',
-    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore', 'pre-sync': 'before sync' },
+    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore', 'pre-sync': 'before sync', 'pre-update': 'before update' },
     size: 'Size',
   },
   account: {
@@ -933,6 +933,9 @@ export const en: Dictionary = {
     weekly: 'weekly',
     counts: 'Counts as taken without an entry',
     countsHint: 'From now on. Earlier days stay as you logged them.',
+    countsWhole: 'Applies to the whole phase.',
+    uncount: 'The days so far will no longer count either',
+    uncountText: 'In this phase only what you entered then counts. If you turn it on again later, it counts from then on only.',
     medication: 'Medication',
     start: 'Since when',
     startHint: 'The real beginning, even if it was long ago: before/after goes by it.',

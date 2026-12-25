@@ -79,6 +79,16 @@ export function byMedication(intakes: StandingIntakeDto[]): { medicationId: stri
   return [...lines.entries()].map(([medicationId, list]) => ({ medicationId, intakes: list }));
 }
 
+/**
+ * The planned intakes before a reaction, one line per medication and planned dose: that a dose was changed the day before
+ * is what the person looks for.
+ */
+export function byPlan(intakes: StandingIntakeDto[]): { medicationId: string; dose: number | null; intakes: StandingIntakeDto[] }[] {
+  return byMedication(intakes).flatMap(({ medicationId, intakes: list }) =>
+    [...new Set(list.map((intake) => intake.plannedDose))].map((dose) => ({ medicationId, dose, intakes: list.filter((intake) => intake.plannedDose === dose) })),
+  );
+}
+
 /** Whether something was different: left out, or another dose than planned. */
 export function isDifferent(intake: StandingIntakeDto): boolean {
   return !intake.taken || intake.dose !== intake.plannedDose;
@@ -99,6 +109,20 @@ export function countsAlready(intakes: StandingIntakeDto[], medicationId: string
  */
 export function canCount(phase: ScheduleDto | undefined, end: string | null, today: string): boolean {
   return Boolean(phase?.countsFrom) || end === null || end >= today;
+}
+
+/**
+ * The last day on which a medication can go on by itself: the end of what is taken now and planned after that; null if
+ * that is open.
+ */
+export function latestResume(item: RegularMedication): string | null {
+  const last = item.planned.at(-1) ?? (item.state === 'RUNNING' ? item.phase : undefined);
+  return last?.endDate ?? null;
+}
+
+/** What the form shows after another medication was picked: a value that came along with the one before goes with it, a typed one stays. */
+export function broughtAlong(current: number | string, before: number | null, next: number | null): number | string {
+  return current === '' || current === before ? (next ?? '') : current;
 }
 
 /** Clock times as they are saved: valid ones, each once, sorted. */

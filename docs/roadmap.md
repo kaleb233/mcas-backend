@@ -75,7 +75,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
 | **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 ✓ [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 ✓ [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 nach 3f |
-| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 Versuche und übliche Mahlzeiten | 3f-1 [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 mit diesem Stand, **nächster Schritt: 3f-3** |
+| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 Versuche und übliche Mahlzeiten | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), **nächster Schritt: Plan für 3f-4** |
 | 3g ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -289,17 +289,20 @@ in „Heute“, offene Tage der letzten drei Tage.
 **Abweichungen vom Plan (3f-2):** Zeitpunkte statt eines Tages, ab dem es zählt; eine Tabelle auch für andere Dosen; drei Aufrufe
 statt eines; Energie wird nur verglichen, wenn beide Zeiträume etwa gleich oft gefüllt sind. Gründe im ADR.
 
-**3f-3 – App: Dauermedikation** (nächster Schritt, nach dem Server-Update):
-- „Heute“: Karte „Dauermedikation“ mit einer Zeile je Medikament und seinen Uhrzeiten; Antippen einer Uhrzeit: „wie geplant“,
-  „ausgelassen“, „andere Dosis“. Im Tagesverlauf und in der Vorgeschichte einer Reaktion eine einzige Zeile, Ausgelassenes fällt auf.
-- „Alle ›“ und „Mehr“ → „Dauermedikation“: Liste mit Schalter, Pausieren bis …, Dosis oder Zeiten ändern ab … bis …, Beenden,
-  Bearbeiten, zweistufig Löschen; Einrichten mit Dosis, Uhrzeiten, Rhythmus und seit wann. Dieselben Texte wie im Web.
-- Blatt „Medikament“: Hinweis, wenn eine Einnahme in der Nähe schon zählt (`countsAlready` wie im Web).
-- Notfallausweis auch im Standalone-Modus mit den laufenden Phasen.
-- Alle drei Modi über `McasApi`; im Client-Modus mit älterem Server „Server aktualisieren“, der Abgleich verlangt Revision 4.
-  Abgelehnte überlappende Phasen in „Abgleich klären“ mit einem Satz, was zu tun ist.
-- *Tests:* `SyncContract` auf dem gebündelten SQLite, `AppFlowTest` (einrichten, pausieren, auslassen, abgleichen),
-  Screenshot-Matrix, Update-Test von der vorigen Version.
+**Umgesetzt (3f-3 – App: Dauermedikation,** kaleb233/mcas-app-android#10**):**
+- „Heute“ zeigt je Medikament eine Zeile mit den Uhrzeiten; das Blatt dahinter nimmt „ausgelassen“ und „andere Dosis“ auf.
+  „Mehr“ → „Dauermedikation“ mit Schalter, Pausieren, Ändern, Beenden, Berichtigen und Löschen, je Medikament eine eigene Seite.
+- Vorgeschichte, Verlauf und Notfallausweis kennen sie in allen drei Modi. Der Abgleich verlangt Revision 4; zwei Pläne für
+  dieselben Tage klärt man im Verlauf des Medikaments.
+- Ein Handy mit dem Stand der vorigen App lädt nach dem Update einmal alles neu (`SyncTables.signature`), geprüft mit einer
+  nachgebauten Datenbank mit Schema 8.
+
+**Nachgebessert im Web** (gefunden beim Gegenlesen der App): Wer das Zählen bei einer Phase ausschaltet, erfährt vorher, dass auch
+ihre bisherigen Tage nicht mehr zählen. Die Zeile vor einer Reaktion nennt jede geplante Dosis. Eine Pause reicht bis in die
+nächste geplante Phase. Ein anderes Medikament bringt seine eigene übliche Dosis mit.
+
+**Backup vor dem Update** (Wunsch vom 25.12.2026): Bevor eine neue Version die Datenbank ändert, sichert der Server sie selbst
+(`pre-update`). „Backup jetzt“ von Hand ist vor einem Update nicht mehr nötig.
 
 **3f-4 – Versuche und übliche Mahlzeiten** (eigener Plan mit Bildern):
 - „Versuch starten“ an einer Stelle, mit Anfang und Ende: ein Lebensmittel dazu, ein neues Mittel, etwas im Ablauf. Ausgewertet

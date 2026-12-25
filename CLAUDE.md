@@ -152,6 +152,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `Migrations.SCRIPTS` (sonst scheitert `SchemaRunnerTest`); bestehende nie ändern. Nur SQL, keine Java-Migrationen
   (das Handy hat kein Flyway). Tabellen-Umbau nach dem SQLite-Verfahren (neue Tabelle, kopieren, alte löschen,
   umbenennen); beide Ausführer schalten die Fremdschlüssel dabei ab und prüfen sie vor dem Commit (ADR 0021).
+  Vor der Migration sichert der Server selbst (`Services.start` → `BackupService.beforeUpdate`, Art `pre-update`); ohne
+  dieses Backup startet er nicht. Neue Backup-Arten auch in `namePattern` und `backups.kinds` (i18n).
 - Austeste ([ADR 0012](docs/adr/0012-challenges-therapy-phases.md)): Urteil und Verträglichkeit setzt **nur** der Mensch
   (`apply-verdict`), „im Austest“ wird abgeleitet; `status` ≠ `verdict` (UNCLEAR übernimmt nichts); höchstens ein ACTIVE;
   Starten im Sicherheitsfall nur mit frischer Bestätigung (`safetyConfirmedAt`, Server erzwingt 409). Die Auswertung
@@ -166,6 +168,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   - Notiz = `intake_exceptions` mit `Ids.intakeId(medicationDefId, date, time)`; hängt am Medikament, nicht an der Phase. Beim
     Ändern immer `StandingIntakeDto.notedTime` und `rev` schicken. Zurücksetzen heißt `taken = true` ohne Dosis, nie löschen;
     gelöscht wird sie nur mit der Phase (`ScheduleService.delete`) oder dem Medikament. `taken` und `dose` werden nie gemergt.
+  - `countsFrom` auf 0 setzen nimmt auch, was die Phase bisher gezählt hat, und lässt sich nicht zurücknehmen: Formulare sagen das
+    vorher. Zusammenfassungen über mehrere Tage nennen jede geplante Dosis einzeln, sonst verschwindet eine Dosisänderung.
   - Wer Einnahmen zählt oder zeigt, nimmt `IntakeRecord` bzw. `standing` dazu, nicht nur `medication_entries`. Ein Eintrag an
     einem Tag, der von selbst zählt, ist eine Extra-Dosis.
   - Nie eine Dosis oder Änderung vorschlagen; Ändern, Pausieren und Beenden zeigen „Änderungen mit Ärztin/Arzt besprechen“.
@@ -358,8 +362,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
 - [ ] **Phase 3e – Abgleich** (ADR 0022): 3e-1 Server und `core` ✓ (#18), 3e-2 App ✓ (kaleb233/mcas-app-android#8), 3e-3
   Standalone-Daten mitnehmen (nach 3f)
-- [ ] **Phase 3f – Einfacher erfassen** (Plan freigegeben 25.12.2026, ADR 0023): 3f-1 App: Energie jeden Tag
-  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓, dann 3f-3 in der App und 3f-4 Versuche und übliche
-  Mahlzeiten (eigener Plan) – Spezifikation in `docs/roadmap.md`
+- [ ] **Phase 3f – Einfacher erfassen** (Plan freigegeben 25.12.2026, ADR 0023): 3f-1 App: Energie jeden Tag ✓
+  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓ (#19), 3f-3 in der App
+  (kaleb233/mcas-app-android#10), dann 3f-4 Versuche und übliche Mahlzeiten (eigener Plan) – Stand in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

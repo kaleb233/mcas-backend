@@ -79,7 +79,7 @@ Running with `user: "1000:1000"` in the compose file also works; then `./data` m
 ## Data, backups, restore
 
 - `data/mcas.db` – SQLite database (WAL mode; `-wal`/`-shm` files next to it are normal)
-- `data/backups/` – `mcas-YYYYMMDD-HHMMSS-<kind>.db`, kinds: `auto` (nightly), `manual`, `pre-import`, `pre-restore`, `pre-sync` (before a phone with its own database sends its data for the first time)
+- `data/backups/` – `mcas-YYYYMMDD-HHMMSS-<kind>.db`, kinds: `auto` (nightly), `manual`, `pre-import`, `pre-restore`, `pre-sync` (before a phone with its own database sends its data for the first time), `pre-update` (before a new version changes the database)
 - `data/files/<aa>/<sha256>` – photos and documents, stored once per content and never changed
 - `data/cache/` – thumbnails; derived data, safe to delete (they are made again on demand)
 - Retention for `auto`: 14 daily, 8 weekly, 12 monthly; the newest 20 other backups are kept.
@@ -105,8 +105,14 @@ Keep `./data` on a local disk, not on an NFS/SMB share (SQLite locking).
 docker compose pull && docker compose up -d
 ```
 
-Schema migrations run automatically on start. Stop the old container before starting a new one – two
+Schema migrations run automatically on start. Before one changes the database, the server makes a backup of it
+(`pre-update`, also with `MCAS_AUTO_BACKUPS=false`). If that fails, for example because the disk is full, the server does
+not start and leaves the database as it was; the log says why. Stop the old container before starting a new one – two
 servers must never use the same data directory at the same time.
+
+To go back to the version before: stop the container, copy the `pre-update` backup over `data/mcas.db`, delete
+`mcas.db-wal` and `mcas.db-shm`, and start the image of that version (`ghcr.io/kaleb233/mcas-backend:v0.0.N`). What was
+entered after the update is not in that backup.
 
 ## Environment variables
 

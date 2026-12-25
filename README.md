@@ -24,7 +24,7 @@ Ziel: bequem erfassen und auswerten, um als MCAS-Patient herauszufinden, **was g
 - **Lebensmittel & Medikamente** – Histamin-Einschätzung (0–3), Liberator, DAO-Hemmer, Verträglichkeits-Status, wie oft gegessen und wie oft danach eine Reaktion kam, letzter Austest; Medikamenten-Art, Bei-Bedarf, Präparat und Hilfsstoffe
 - **Import aus der App** – Backup (`.db`) oder CSV-Export (`.zip`); erneutes Importieren gleicht ab: Änderungen im Web bleiben erhalten, Löschungen auf dem Handy kommen an, ein versehentlich älteres Backup wird erkannt; Modus „Nur ergänzen“ für alte Aufzeichnungen im App-Format (fügt nur hinzu, Katalogeinträge werden über den Namen zugeordnet)
 - **Export** – CSV im App-Format (wieder in die App importierbar) und Gesamtexport (Datenbank + CSV mit allen Feldern + Fotos und Dokumente)
-- **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import und jeder Wiederherstellung; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
+- **Backups** – Datenbank automatisch jede Nacht (14 Tage / 8 Wochen / 12 Monate), vor jedem Import, jeder Wiederherstellung und jedem Update, das die Datenbank ändert; Download und Wiederherstellung in der Web-App. Fotos und Dokumente liegen in `./data/files` und werden mit dem ganzen `./data` gesichert
 - **Geräte** – Handy per QR-Code koppeln (Einmal-Code, 10 Minuten), jedes Gerät einzeln trennen; gekoppelte Geräte erfassen und sehen alles, dürfen aber nicht importieren, Backups oder den Gesamtexport laden, wiederherstellen oder das Passwort ändern. Was ein anderes Gerät oder ein anderer Tab einträgt, erscheint sofort (Live-Aktualisierung). Handys mit eigener Datenbank gleichen sich mit dem Server ab: Über widersprüchliche Änderungen entscheidet die Person am Handy, nie der Server; vor dem ersten Senden eines Geräts entsteht ein Backup
 - **API** – dokumentiert als OpenAPI 3.1 unter `/api/openapi.json` ([docs/openapi.json](docs/openapi.json)); Einträge mit eigener ID lassen sich gefahrlos wiederholen, Änderungen von zwei Geräten werden feldweise zusammengeführt
 - Deutsch/Englisch, Hell/Dunkel im Teal-Design der App, keine externen Anfragen, keine Telemetrie
@@ -83,7 +83,7 @@ Voraussetzung: Docker mit Compose (Homelab, NAS, Raspberry Pi 4/5 – `amd64` un
 
 Ohne Registry geht es auch: Repository klonen, in der Compose-Datei `build: .` statt `image:` verwenden und `docker compose up -d --build` ausführen.
 
-**Update:** `docker compose pull && docker compose up -d` – Datenbank-Migrationen laufen beim Start automatisch (vorher wird nichts gelöscht; Backups liegen in `data/backups/`).
+**Update:** `docker compose pull && docker compose up -d` – Datenbank-Migrationen laufen beim Start automatisch. Vorher legt der Server selbst ein Backup an (`data/backups/…-pre-update.db`); gelingt das nicht, startet er nicht und lässt die Datenbank unverändert. Zurück zur vorigen Version: [docs/deployment.md](docs/deployment.md#updates).
 
 ### Konfiguration
 

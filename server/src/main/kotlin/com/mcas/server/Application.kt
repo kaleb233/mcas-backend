@@ -105,6 +105,8 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val sync = SyncService(db, store, entries, operations) { conn -> SettingsStore.get(conn, SettingsStore.SERVER_EPOCH).orEmpty() }
 
     fun start(): Services {
+        // Not with the nightly ones: the scheduler starts after the schema has changed. Without this backup nothing changes.
+        if (db.needsUpdate()) backups.beforeUpdate()
         db.start()
         files.start()
         db.write {

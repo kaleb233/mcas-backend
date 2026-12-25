@@ -1,7 +1,21 @@
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
-import { byMedication, canCount, cleanTimes, countsAlready, isDifferent, nextTime, planText, regularMedication, regularMedications, samePlan } from './standing';
+import {
+  broughtAlong,
+  byMedication,
+  byPlan,
+  canCount,
+  cleanTimes,
+  countsAlready,
+  isDifferent,
+  latestResume,
+  nextTime,
+  planText,
+  regularMedication,
+  regularMedications,
+  samePlan,
+} from './standing';
 
 const phase = (changes: Partial<ScheduleDto> = {}): ScheduleDto => ({
   id: 'p1',
@@ -108,6 +122,28 @@ describe('plan and intakes', () => {
       expect(canCount(other, '2026-11-19', TODAY)).toBe(false);
       for (const end of [TODAY, '2026-12-01', null]) expect(canCount(other, end, TODAY)).toBe(true);
     }
+  });
+
+  it('names every planned dose before a reaction', () => {
+    const lines = byPlan([intake('a', 10 * hour), intake('b', 11 * hour), intake('a', 34 * hour, { dose: 20, plannedDose: 20 }), intake('a', 58 * hour, { dose: 5, plannedDose: 20 })]);
+    expect(lines.map((line) => [line.medicationId, line.dose, line.intakes.length])).toEqual([['a', 10, 1], ['a', 20, 2], ['b', 10, 1]]);
+  });
+
+  it('knows until when a medication can come back', () => {
+    const latest = (...phases: Partial<ScheduleDto>[]) => latestResume(regularMedication(phases.map((changes, index) => phase({ id: `p${index}`, ...changes })), TODAY));
+    expect(latest({})).toBeNull();
+    expect(latest({ endDate: TODAY })).toBe(TODAY);
+    // Another dose from tomorrow on: that goes on, so a pause may reach into it.
+    expect(latest({ endDate: TODAY }, { startDate: '2026-11-21' })).toBeNull();
+    expect(latest({ endDate: '2026-11-18', countsUntil: 5 }, { startDate: '2026-11-25', endDate: '2026-12-24' })).toBe('2026-12-24');
+    expect(latest({ endDate: '2026-11-18', countsUntil: 5, paused: true })).toBeNull();
+  });
+
+  it('takes the usual dose of another medication, but never what was typed', () => {
+    expect(broughtAlong('', null, 10)).toBe(10);
+    expect(broughtAlong(10, 10, 200)).toBe(200);
+    expect(broughtAlong(10, 10, null)).toBe('');
+    expect(broughtAlong(7.5, 10, 200)).toBe(7.5);
   });
 
   it('cleans the times of the form', () => {

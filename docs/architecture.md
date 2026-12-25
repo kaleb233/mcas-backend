@@ -306,9 +306,13 @@ Die Methodik steht in [analysis.md](analysis.md). Der Ablauf:
 ### Backups
 
 - `BackupScheduler`: nächtlich zur Uhrzeit `MCAS_BACKUP_TIME` (Standard 03:30).
-- `BackupService`: `VACUUM INTO` nach `/data/backups/mcas-<zeit>-<art>.db`.
+- `BackupService`: `VACUUM INTO` nach `/data/backups/mcas-<zeit>-<art>.db`; den Namen bekommt die Datei erst, wenn sie
+  vollständig ist (`.partial`).
   - Aufbewahrung: 14 Tage, 8 Wochen, 12 Monate.
   - Manuelle und Sicherheits-Backups: jeweils die neuesten 20.
+- Vor einer Migration (`Services.start`, `Database.needsUpdate`): `BackupService.beforeUpdate` legt `pre-update` an, erst
+  danach ändert Flyway das Schema. Scheitert das Backup, startet der Server nicht und die Datenbank bleibt, wie sie ist. Ein
+  Container, der immer wieder neu startet, lässt von demselben Stand nur ein Backup liegen.
 - Wiederherstellung: Sicherheits-Backup, Datei tauschen, neue Server-Epoche, fehlende Seeds ergänzen.
 - Backups enthalten nur die Datenbank. Dateien unter `/data/files` sichert der Betrieb mit dem ganzen Volume;
   `/data/cache` ist abgeleitet und darf fehlen.
