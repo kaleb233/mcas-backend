@@ -18,7 +18,9 @@ const KEYS_BY_TABLE: Record<string, QueryKey[]> = {
   medication_defs: [['catalog'], ['analysis']],
   symptom_defs: [['catalog'], ['analysis']],
   lab_tests: [['catalog'], ['labs']],
-  medication_schedules: [['schedules'], ['analysis'], ['challenges'], ['overview']],
+  // The intakes of the standing medication are worked out from the phases, wherever a day is shown.
+  medication_schedules: [['schedules'], ['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['overview'], ['vitals']],
+  intake_exceptions: [['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['vitals']],
   food_challenges: [['challenges'], ['overview']],
   lab_results: [['labs'], ['day']],
   attachments: [['attachments'], ['files'], ['day'], ['labs']],

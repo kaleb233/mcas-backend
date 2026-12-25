@@ -33,6 +33,7 @@ import { displayName, thumbnailUrl } from '../../lib/attachments';
 import { formatDateShort, ISO, today } from '../../lib/dates';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { cleanInput, inputOf, isDirty } from '../../lib/profile';
+import { isRunning } from '../../lib/standing';
 import { defaultJob, loadJob, PERIOD_PRESETS, periodFrom, REPORT_SECTIONS, saveJob, type ReportJob, type ReportSection } from '../../lib/reports';
 import type { ReportsSearch, ReportsTab } from '../../router';
 import { CardFaces, SupplementSheet } from './EmergencyCard';
@@ -231,7 +232,7 @@ function CardEditor() {
   const clean = cleanInput(draft);
   const preview: ProfileDto = { ...clean, rev: saved.rev, updatedAt: saved.updatedAt };
   const todayIso = today();
-  const phases = (schedules.data ?? []).filter((phase) => phase.startDate <= todayIso && (phase.endDate === null || phase.endDate >= todayIso));
+  const phases = (schedules.data ?? []).filter((phase) => isRunning(phase, todayIso));
 
   const submit = async () => {
     try {

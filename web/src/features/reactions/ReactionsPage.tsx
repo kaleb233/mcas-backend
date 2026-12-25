@@ -22,6 +22,7 @@ import { currentLocale } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { byMedication, isDifferent } from '../../lib/standing';
 import { ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { formatVitals } from '../../lib/vitals';
 import { EntryModal, type EditTarget } from '../journal/EntryModal';
@@ -259,6 +260,8 @@ function History({
   const meds = new Map(catalog.medications.map((m) => [m.id, m]));
   const symptoms = new Map(catalog.symptoms.map((s) => [s.id, s]));
   const shifted = new Set(timeline.shiftedNightIds);
+  const standing = timeline.standing ?? [];
+  const doseOf = (dose: number | null, medicationId: string) => (dose === null ? '' : `${dose.toLocaleString(currentLocale())} ${meds.get(medicationId)?.unit ?? ''}`.trim());
 
   const relative = (time: number) => {
     const diff = (episode.startTime - time) / HOUR;
@@ -339,6 +342,21 @@ function History({
         </Text>
       ),
     })),
+    // What counts by itself is one line below; here is only what was different, for that may matter.
+    ...standing.filter(isDifferent).map((intake) => ({
+      key: `p-${intake.scheduleId}-${intake.timestamp}`,
+      time: intake.timestamp,
+      icon: <IconPill size={16} />,
+      color: 'orange',
+      content: (
+        <Text size="sm" fw={600} c="var(--mcas-notice)">
+          {meds.get(intake.medicationDefId)?.name ?? '?'}{' '}
+          {intake.taken
+            ? t('standing.instead', { dose: doseOf(intake.dose, intake.medicationDefId), planned: doseOf(intake.plannedDose, intake.medicationDefId) })
+            : t('standing.skipped')}
+        </Text>
+      ),
+    })),
     ...timeline.symptoms.map((entry) => {
       const def = symptoms.get(entry.symptomDefId);
       return {
@@ -393,6 +411,20 @@ function History({
   let lastDate = '';
   return (
     <Stack gap={4}>
+      {standing.length > 0 && (
+        <Text size="xs" c="dimmed">
+          {t('standing.title')}:{' '}
+          {byMedication(standing)
+            .map((line) => {
+              const planned = line.intakes.length;
+              const taken = line.intakes.filter((intake) => intake.taken).length;
+              const times = taken < planned ? t('standing.takenOf', { taken, planned }) : t('standing.times', { count: planned });
+              return [meds.get(line.medicationId)?.name ?? '?', doseOf(line.intakes[0].plannedDose, line.medicationId), `(${times})`].filter(Boolean).join(' ');
+            })
+            .join(', ')}
+          {standing.some(isDifferent) ? '' : ` · ${t('standing.asPlanned')}`}
+        </Text>
+      )}
       {rows.map((row) => {
         const date = new Date(row.time).toDateString();
         const header = date !== lastDate;

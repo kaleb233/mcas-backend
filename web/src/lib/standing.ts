@@ -1,0 +1,114 @@
+import type { TFunction } from 'i18next';
+import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
+
+/** Where a regular medication stands: taken now, off until a day or until further notice, starting later, or over. */
+export type MedicationState = 'RUNNING' | 'PAUSED' | 'PLANNED' | 'ENDED';
+
+export interface RegularMedication {
+  medicationId: string;
+  state: MedicationState;
+  /** The phase it is about: the running one, the last one, or the first one planned. */
+  phase: ScheduleDto;
+  /** What starts later, the next one first. */
+  planned: ScheduleDto[];
+  /** All phases, the oldest first. */
+  phases: ScheduleDto[];
+  /** The version of the plan as shown here: what switching it off or on is based on. */
+  rev: number;
+}
+
+export function regularMedication(phases: ScheduleDto[], today: string): RegularMedication {
+  const sorted = [...phases].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const planned = sorted.filter((phase) => phase.startDate > today);
+  const begun = sorted.filter((phase) => phase.startDate <= today);
+  const running = begun.find((phase) => isRunning(phase, today));
+  const last = begun.at(-1);
+  const off = last !== undefined && (last.paused || (last.countsUntil !== 0 && planned.length > 0));
+  const state: MedicationState = running ? 'RUNNING' : off ? 'PAUSED' : planned.length > 0 ? 'PLANNED' : 'ENDED';
+  const phase = running ?? (state === 'PLANNED' ? planned[0] : last) ?? sorted[0];
+  return { medicationId: phase.medicationDefId, state, phase, planned, phases: sorted, rev: Math.max(...phases.map((item) => item.rev)) };
+}
+
+/** Taken on [today] and not switched off. */
+export function isRunning(phase: ScheduleDto, today: string): boolean {
+  return phase.startDate <= today && (phase.endDate === null || phase.endDate >= today) && !phase.countsUntil;
+}
+
+/** The regular medications by state (running first) and name. */
+export function regularMedications(schedules: ScheduleDto[], today: string, name: (id: string) => string): RegularMedication[] {
+  const byMedication = new Map<string, ScheduleDto[]>();
+  for (const phase of schedules) byMedication.set(phase.medicationDefId, [...(byMedication.get(phase.medicationDefId) ?? []), phase]);
+  const order: MedicationState[] = ['RUNNING', 'PAUSED', 'PLANNED', 'ENDED'];
+  return [...byMedication.values()]
+    .map((phases) => regularMedication(phases, today))
+    .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || name(a.medicationId).localeCompare(name(b.medicationId)));
+}
+
+type Plan = Pick<ScheduleDto, 'dose' | 'timesPerDay'> & { times?: string[]; everyDays?: number };
+
+/** Whether two phases mean the same for the person taking it. */
+export function samePlan(a: ScheduleDto, b: ScheduleDto): boolean {
+  return a.dose === b.dose && a.timesPerDay === b.timesPerDay && (a.everyDays ?? 1) === (b.everyDays ?? 1) && (a.times ?? []).join() === (b.times ?? []).join();
+}
+
+/** "10 mg · 08:00, 22:00 · alle 2 Tage" */
+export function planText(plan: Plan, unit: string, t: TFunction, locale: string): string {
+  const times = plan.times ?? [];
+  return (
+    [
+      plan.dose !== null ? `${plan.dose.toLocaleString(locale)} ${unit}`.trim() : '',
+      times.length > 0 ? times.join(', ') : plan.timesPerDay !== null ? t('therapy.perDay', { value: plan.timesPerDay }) : '',
+      rhythmText(plan.everyDays ?? 1, t),
+    ]
+      .filter(Boolean)
+      .join(' · ') || '–'
+  );
+}
+
+export function rhythmText(everyDays: number, t: TFunction): string {
+  if (everyDays <= 1) return '';
+  return everyDays === 7 ? t('therapy.weekly') : t('therapy.everyDays', { value: everyDays });
+}
+
+/** The planned intakes of a day, one line per medication in the order of their first intake. */
+export function byMedication(intakes: StandingIntakeDto[]): { medicationId: string; intakes: StandingIntakeDto[] }[] {
+  const lines = new Map<string, StandingIntakeDto[]>();
+  for (const intake of [...intakes].sort((a, b) => a.timestamp - b.timestamp)) {
+    lines.set(intake.medicationDefId, [...(lines.get(intake.medicationDefId) ?? []), intake]);
+  }
+  return [...lines.entries()].map(([medicationId, list]) => ({ medicationId, intakes: list }));
+}
+
+/** Whether something was different: left out, or another dose than planned. */
+export function isDifferent(intake: StandingIntakeDto): boolean {
+  return !intake.taken || intake.dose !== intake.plannedDose;
+}
+
+const SAME_INTAKE_MS = 2 * 3_600_000;
+
+/** The planned intake that an entry at [timestamp] may repeat: it counts already. */
+export function countsAlready(intakes: StandingIntakeDto[], medicationId: string | null, timestamp: number): StandingIntakeDto | undefined {
+  return intakes
+    .filter((intake) => intake.medicationDefId === medicationId && intake.taken && Math.abs(intake.timestamp - timestamp) <= SAME_INTAKE_MS)
+    .sort((a, b) => Math.abs(a.timestamp - timestamp) - Math.abs(b.timestamp - timestamp))[0];
+}
+
+/**
+ * Whether a phase that ends on [end] can count without entries. One that is over before it is set up is told by its
+ * entries; one that has counted keeps doing so, however long ago it ended.
+ */
+export function canCount(phase: ScheduleDto | undefined, end: string | null, today: string): boolean {
+  return Boolean(phase?.countsFrom) || end === null || end >= today;
+}
+
+/** Clock times as they are saved: valid ones, each once, sorted. */
+export function cleanTimes(times: string[]): string[] {
+  return [...new Set(times.filter((time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time)))].sort();
+}
+
+/** A time for the next intake in the form: the usual ones first, then the first free full hour. */
+export function nextTime(times: string[]): string {
+  const hours = [8, 22, 12, 18, ...Array.from({ length: 24 }, (_, hour) => hour)];
+  const free = hours.map((hour) => `${String(hour).padStart(2, '0')}:00`).find((time) => !times.includes(time));
+  return free ?? '';
+}

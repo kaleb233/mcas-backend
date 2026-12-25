@@ -8,6 +8,8 @@ import type {
   AttachmentInput,
   FileCleanupDto,
   FileStatsDto,
+  IntakeExceptionDto,
+  IntakeExceptionInput,
   LabReportDto,
   LabResultBatchInput,
   LabResultDto,
@@ -22,6 +24,8 @@ import type {
   ScheduleChangeInput,
   ScheduleDto,
   ScheduleInput,
+  ScheduleResumeInput,
+  ScheduleStopInput,
   ScheduleSuggestionDto,
   TherapyReportDto,
   CatalogDto,
@@ -441,10 +445,10 @@ export function useTherapyReport() {
 function useInvalidateSchedules() {
   const client = useQueryClient();
   return () => {
-    void client.invalidateQueries({ queryKey: keys.schedules });
-    void client.invalidateQueries({ queryKey: ['analysis'] });
-    void client.invalidateQueries({ queryKey: keys.challenges });
-    void client.invalidateQueries({ queryKey: keys.overview });
+    // The planned intakes show up wherever a day does.
+    for (const queryKey of [keys.schedules, ['day'], ['days'], ['timeline'], ['analysis'], keys.challenges, keys.overview, ['vitals']]) {
+      void client.invalidateQueries({ queryKey });
+    }
   };
 }
 
@@ -461,6 +465,32 @@ export function useChangeSchedule() {
   const invalidate = useInvalidateSchedules();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: ScheduleChangeInput }) => api.post<ScheduleDto>(`/medication-schedules/${id}/change`, input),
+    onSettled: invalidate,
+  });
+}
+
+/** Switches a regular medication off, until a day or until further notice. */
+export function useStopMedication() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ScheduleStopInput }) => api.post<ScheduleDto[]>(`/medications/${id}/stop`, input),
+    onSettled: invalidate,
+  });
+}
+
+export function useResumeMedication() {
+  const invalidate = useInvalidateSchedules();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ScheduleResumeInput }) => api.post<ScheduleDto[]>(`/medications/${id}/resume`, input),
+    onSettled: invalidate,
+  });
+}
+
+/** Notes that a planned intake was left out or had another dose, or that it was as planned after all. */
+export function useSaveIntakeException() {
+  const invalidate = useInvalidateData();
+  return useMutation({
+    mutationFn: (input: IntakeExceptionInput) => api.put<IntakeExceptionDto>('/intake-exceptions', input),
     onSettled: invalidate,
   });
 }

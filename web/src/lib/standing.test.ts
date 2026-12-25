@@ -1,0 +1,117 @@
+import type { TFunction } from 'i18next';
+import { describe, expect, it } from 'vitest';
+import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
+import { byMedication, canCount, cleanTimes, countsAlready, isDifferent, nextTime, planText, regularMedication, regularMedications, samePlan } from './standing';
+
+const phase = (changes: Partial<ScheduleDto> = {}): ScheduleDto => ({
+  id: 'p1',
+  medicationDefId: 'm1',
+  startDate: '2026-11-01',
+  endDate: null,
+  dose: 10,
+  timesPerDay: 1,
+  rampUpDays: 0,
+  comment: null,
+  rev: 5,
+  createdAt: 0,
+  updatedAt: 0,
+  times: ['22:00'],
+  everyDays: 1,
+  countsFrom: 1,
+  countsUntil: 0,
+  paused: false,
+  ...changes,
+});
+
+const TODAY = '2026-11-20';
+const state = (...phases: Partial<ScheduleDto>[]) => {
+  const result = regularMedication(phases.map((changes, index) => phase({ id: `p${index + 1}`, rev: 5 + index, ...changes })), TODAY);
+  return [result.state, result.phase.id, result.planned.map((item) => item.id), result.rev];
+};
+
+describe('where a regular medication stands', () => {
+  it('runs, also on its last day, unless it was switched off', () => {
+    expect(state({})).toEqual(['RUNNING', 'p1', [], 5]);
+    expect(state({ endDate: TODAY })).toEqual(['RUNNING', 'p1', [], 5]);
+    expect(state({ endDate: TODAY, countsUntil: 9, paused: true })).toEqual(['PAUSED', 'p1', [], 5]);
+    expect(state({ endDate: TODAY, countsUntil: 9 })).toEqual(['ENDED', 'p1', [], 5]);
+  });
+
+  it('knows what comes next', () => {
+    expect(state({ endDate: '2026-11-30' }, { startDate: '2026-12-01', dose: 20 })).toEqual(['RUNNING', 'p1', ['p2'], 6]);
+    expect(state({ endDate: '2026-11-18', countsUntil: 9 }, { startDate: '2026-12-01' })).toEqual(['PAUSED', 'p1', ['p2'], 6]);
+    expect(state({ startDate: '2026-12-05' }, { startDate: '2026-12-01' })).toEqual(['PLANNED', 'p2', ['p2', 'p1'], 6]);
+    expect(state({ endDate: '2026-10-31' }, { startDate: '2026-12-01' })).toEqual(['PLANNED', 'p2', ['p2'], 6]);
+  });
+
+  it('ended when the last phase is over', () => {
+    expect(state({ endDate: '2026-11-10' }, { startDate: '2026-11-11', endDate: '2026-11-19' })).toEqual(['ENDED', 'p2', [], 6]);
+  });
+
+  it('sorts by state and name', () => {
+    const list = [phase({ id: 'a', medicationDefId: 'zinc' }), phase({ id: 'b', medicationDefId: 'aspirin' }), phase({ id: 'c', medicationDefId: 'alpha', endDate: '2026-11-02' })];
+    expect(regularMedications(list, TODAY, (id) => id).map((item) => item.medicationId)).toEqual(['aspirin', 'zinc', 'alpha']);
+  });
+});
+
+describe('plan and intakes', () => {
+  it('compares two phases by what is taken', () => {
+    expect(samePlan(phase(), phase({ id: 'p2', startDate: '2026-12-01', rampUpDays: 7 }))).toBe(true);
+    for (const other of [{ dose: 5 }, { times: ['08:00'] }, { everyDays: 2 }, { timesPerDay: 3 }]) expect(samePlan(phase(), phase(other))).toBe(false);
+  });
+
+  const t = ((key: string, values?: { value: number }) => `${key}${values ? `(${values.value})` : ''}`) as unknown as TFunction;
+
+  it('says dose, times and rhythm', () => {
+    expect(planText(phase({ dose: 2.5, times: ['08:00', '22:00'] }), 'mg', t, 'de')).toBe('2,5 mg · 08:00, 22:00');
+    expect(planText(phase({ times: [], timesPerDay: 4, everyDays: 2 }), 'mg', t, 'de')).toBe('10 mg · therapy.perDay(4) · therapy.everyDays(2)');
+    expect(planText(phase({ dose: null, everyDays: 7 }), 'mg', t, 'de')).toBe('22:00 · therapy.weekly');
+    expect(planText({ dose: null, timesPerDay: null }, 'mg', t, 'de')).toBe('–');
+  });
+
+  const intake = (medicationDefId: string, timestamp: number, changes: Partial<StandingIntakeDto> = {}): StandingIntakeDto => ({
+    medicationDefId,
+    scheduleId: 'p1',
+    date: TODAY,
+    time: '22:00',
+    timestamp,
+    taken: true,
+    dose: 10,
+    plannedDose: 10,
+    notedTime: '22:00',
+    rev: 0,
+    ...changes,
+  });
+  const hour = 3_600_000;
+
+  it('has one line per medication', () => {
+    const lines = byMedication([intake('b', 3 * hour), intake('a', 2 * hour), intake('b', hour)]);
+    expect(lines.map((line) => [line.medicationId, line.intakes.map((item) => item.timestamp / hour)])).toEqual([
+      ['b', [1, 3]],
+      ['a', [2]],
+    ]);
+    expect([intake('a', 0), intake('a', 0, { taken: false, dose: null }), intake('a', 0, { dose: 5 })].map(isDifferent)).toEqual([false, true, true]);
+  });
+
+  it('notices an entry for an intake that counts already', () => {
+    const intakes = [intake('a', 10 * hour), intake('a', 13 * hour), intake('b', 11 * hour), intake('a', 20 * hour, { taken: false })];
+    expect(countsAlready(intakes, 'a', 12 * hour)?.timestamp).toBe(13 * hour);
+    expect(countsAlready(intakes, 'a', 16 * hour)).toBeUndefined();
+    expect(countsAlready(intakes, 'a', 20 * hour)).toBeUndefined();
+    expect(countsAlready(intakes, null, 10 * hour)).toBeUndefined();
+  });
+
+  it('keeps what a phase has counted, however long ago it ended', () => {
+    expect(canCount(phase(), '2026-11-10', TODAY)).toBe(true);
+    // Set up for the past, or never counting: its entries tell about it.
+    for (const other of [undefined, phase({ countsFrom: 0 })]) {
+      expect(canCount(other, '2026-11-19', TODAY)).toBe(false);
+      for (const end of [TODAY, '2026-12-01', null]) expect(canCount(other, end, TODAY)).toBe(true);
+    }
+  });
+
+  it('cleans the times of the form', () => {
+    expect(cleanTimes(['22:00', '', '08:00', '22:00', '25:00', '8:00'])).toEqual(['08:00', '22:00']);
+    expect([[], ['08:00'], ['08:00', '22:00', '12:00', '18:00']].map(nextTime)).toEqual(['08:00', '22:00', '00:00']);
+  });
+});

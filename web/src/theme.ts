@@ -53,6 +53,8 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--mcas-surface-container': '#e9efec',
     '--mcas-surface-container-high': '#e3eae6',
     '--mcas-on-surface-variant': '#3f4945',
+    // Something to notice, as text: readable on both surfaces, unlike the plain orange.
+    '--mcas-notice': '#b3450b',
     '--mcas-outline-variant': '#bfc9c4',
     '--mcas-card': '#ffffff',
   },
@@ -63,6 +65,7 @@ export const cssVariablesResolver: CSSVariablesResolver = () => ({
     '--mcas-surface-container': '#202423',
     '--mcas-surface-container-high': '#2a2f2d',
     '--mcas-on-surface-variant': '#bfc9c4',
+    '--mcas-notice': '#ffa94d',
     '--mcas-outline-variant': '#3f4945',
     '--mcas-card': '#1c201f',
   },
