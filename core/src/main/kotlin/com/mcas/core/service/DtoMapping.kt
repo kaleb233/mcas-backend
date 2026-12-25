@@ -19,6 +19,7 @@ import com.mcas.core.api.MealDto
 import com.mcas.core.api.MedicationDefDto
 import com.mcas.core.api.MedicationEntryDto
 import com.mcas.core.api.NightEntryDto
+import com.mcas.core.api.IntakeExceptionDto
 import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.SymptomDefDto
 import com.mcas.core.api.SymptomEntryDto
@@ -141,6 +142,15 @@ fun Stored.toScheduleDto() = ScheduleDto(
     rev = rev,
     createdAt = long("createdAt"),
     updatedAt = long("updatedAt"),
+    times = clockTimes(),
+    everyDays = int("everyDays"),
+    countsFrom = long("countsFrom"),
+    countsUntil = long("countsUntil"),
+    paused = bool("paused"),
+)
+
+fun Stored.toIntakeExceptionDto() = IntakeExceptionDto(
+    id, str("medicationDefId"), str("date"), str("time"), bool("taken"), doubleOrNull("dose"), rev, long("createdAt"), long("updatedAt"),
 )
 
 fun Stored.toDrinkDto() = DrinkDto(

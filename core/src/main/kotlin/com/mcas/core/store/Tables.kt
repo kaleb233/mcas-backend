@@ -203,7 +203,18 @@ object Tables {
         cols = listOf(
             id(), text("medicationDefId"), text("startDate"), text("endDate", nullable = true), real("dose", nullable = true),
             int("timesPerDay", nullable = true), int("rampUpDays", nullable = true), text("comment", nullable = true),
+            json("times"), int("everyDays", default = 1L), int("countsFrom", default = 0L), int("countsUntil", default = 0L), bool("paused", false),
             created(), updated(),
+        ),
+        fks = listOf(Fk("medicationDefId", "medication_defs")),
+    )
+
+    /** Planned intakes of the standing medication that went differently; the id comes from [com.mcas.core.Ids.intakeId]. */
+    val intakeExceptions = TableSpec(
+        name = "intake_exceptions",
+        cols = listOf(
+            id(), text("medicationDefId", inApp = false), text("date", inApp = false), text("time", inApp = false),
+            bool("taken", true, inApp = false), real("dose", nullable = true, inApp = false), created(), updated(),
         ),
         fks = listOf(Fk("medicationDefId", "medication_defs")),
     )
@@ -293,7 +304,7 @@ object Tables {
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
-        episodes, symptomEntries, medicationSchedules, foodChallenges,
+        episodes, symptomEntries, medicationSchedules, intakeExceptions, foodChallenges,
         labTests, attachments, labResults,
         vitalEntries, standTests, profile,
     )

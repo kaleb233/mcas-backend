@@ -12,6 +12,7 @@ import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.ErrorDto
 import com.mcas.core.api.FoodInput
+import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.McasJson
 import com.mcas.core.api.MealInput
 import com.mcas.core.api.MedicationDefInput
@@ -23,7 +24,10 @@ import com.mcas.core.api.ProfileDiagnosisDto
 import com.mcas.core.api.ProfileInput
 import com.mcas.core.api.ProfileMedicationDto
 import com.mcas.core.api.Protocol
-import com.mcas.core.api.ScheduleDto
+import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleInput
+import com.mcas.core.api.ScheduleResumeInput
+import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
@@ -34,9 +38,9 @@ import com.mcas.core.service.EntryService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
+import com.mcas.core.service.ScheduleService
 import com.mcas.core.service.VitalService
 import com.mcas.core.service.WriteContext
-import com.mcas.core.service.toScheduleDto
 import com.mcas.core.store.RowStore
 import com.mcas.core.store.Seeds
 import com.mcas.core.store.SqlDatabase
@@ -90,6 +94,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
         days = DayService(db, store, zone) { false },
         profile = ProfileService(db, store, zone),
         vitals = VitalService(db, store, entries, zone),
+        schedules = ScheduleService(db, store, entries, zone),
         clock = { now },
         zone = zone,
     )
@@ -121,6 +126,9 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private val night = id(20)
     private val pulse = id(21)
     private val phase = id(22)
+    private val lessPhase = id(29)
+    private val laterPhase = id(30)
+    private val sundayPhase = id(31)
     private val probe = id(23)
     private val tingling = id(24)
     private val lateIntake = id(25)
@@ -247,9 +255,28 @@ internal class ClientScenario(private val db: SqlDatabase) {
         saveProfile(Who.WEB, profile.copy(bloodType = "A+", notes = "vom Web", baseRev = secondProfile))
         expectConflicts(saveProfile(Who.DEVICE, profile.copy(bloodType = "A+", notes = "vom Handy", baseRev = secondProfile), editedAt = now + 100), "notes")
 
-        // A therapy phase as the server stores one from the web (only the server creates them), read by the card.
-        schedule()
+        // Regular medication: a phase of the web app that starts to count without entries on the phone, with less for some days.
+        val phases = ScheduleInput(cetirizine, "2026-11-01", null, 10.0, 1, rampUpDays = 7, id = phase, createdAt = now)
+        call(Who.WEB, Endpoints.schedules.create, phases)
+        expectError(create(Endpoints.schedules.create, ScheduleInput(cetirizine, "2026-11-10", id = lessPhase)), 409, ErrorCodes.SCHEDULE_OVERLAP)
+        expectError(update(Who.DEVICE, Endpoints.schedules.update, phase, phases.copy(times = listOf("8:00"), baseRev = rev("medication_schedules", phase))), 400, ErrorCodes.VALIDATION)
+        update(
+            Who.DEVICE, Endpoints.schedules.update, phase,
+            phases.copy(times = listOf("22:00", "08:00"), countsFrom = at(YESTERDAY, 7, 0), baseRev = rev("medication_schedules", phase)),
+        )
+        // A client that does not know the new fields leaves them alone.
+        update(Who.WEB, Endpoints.schedules.update, phase, phases.copy(comment = "abends mit Wasser", baseRev = rev("medication_schedules", phase)))
+        val less = ScheduleChangeInput(TODAY, 5.0, until = "2026-11-22", baseRev = rev("medication_schedules", phase), newId = lessPhase, returnId = laterPhase)
+        val changed = update(Who.DEVICE, Endpoints.changeSchedule, phase, less)
+        assertEquals(changed.json, update(Who.DEVICE, Endpoints.changeSchedule, phase, less).json, "a repeated change answers with the phase it made")
         get(Endpoints.scheduleList)
+
+        // Yesterday morning was left out, the evening too – no, it was less. Someone who has not seen that is refused.
+        saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "08:00", taken = false, baseRev = 0))
+        saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "22:00", taken = false, baseRev = 0))
+        val noted = rev("intake_exceptions", Ids.intakeId(cetirizine, YESTERDAY, "22:00"))
+        saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "22:00", taken = true, dose = 5.0, baseRev = noted))
+        expectError(saveIntake(IntakeExceptionInput(cetirizine, YESTERDAY, "22:00", taken = true, baseRev = noted)), 409, ErrorCodes.STALE)
 
         // What the app reads.
         get(Endpoints.days, query = mapOf("from" to "2026-11-18", "to" to TODAY))
@@ -306,6 +333,14 @@ internal class ClientScenario(private val db: SqlDatabase) {
         create(Endpoints.episodes.create, EpisodeInput(YESTERDAY, at(YESTERDAY, 20, 0), at(YESTERDAY, 21, 0), 1, id = evening, createdAt = at(YESTERDAY, 21, 5)))
         delete(Endpoints.episodes.delete, evening, rev("episodes", evening))
 
+        // Off until Sunday, the same again after a lost answer, and on again an hour later. What was due meanwhile was left out.
+        val stop = ScheduleStopInput(planRev(phase, lessPhase, laterPhase), resumeOn = "2026-11-22", at = at(TODAY, 7, 30), newId = sundayPhase)
+        val stopped = update(Who.DEVICE, Endpoints.stopMedication, cetirizine, stop)
+        assertEquals(stopped.json, update(Who.DEVICE, Endpoints.stopMedication, cetirizine, stop).json, "a repeated call changes nothing")
+        expectError(update(Who.DEVICE, Endpoints.stopMedication, cetirizine, stop.copy(resumeOn = "2026-11-21")), 409, ErrorCodes.STALE)
+        update(Who.WEB, Endpoints.resumeMedication, cetirizine, ScheduleResumeInput(planRev(phase, lessPhase, sundayPhase, laterPhase), at = at(TODAY, 8, 30)))
+        delete(Endpoints.schedules.delete, laterPhase, rev("medication_schedules", laterPhase))
+
         get(Endpoints.days)
         get(Endpoints.episodeList)
         get(Endpoints.day, path = mapOf("date" to TODAY))
@@ -346,6 +381,11 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private fun patch(date: String, fields: JsonObject) = call(Who.DEVICE, Endpoints.patchDailyLog, fields, path = mapOf("date" to date))
 
     private fun saveProfile(who: Who, input: ProfileInput, editedAt: Long? = null) = call(who, Endpoints.saveProfile, input, editedAt = editedAt)
+
+    private fun saveIntake(input: IntakeExceptionInput) = call(Who.DEVICE, Endpoints.saveIntakeException, input)
+
+    /** What a client sends as the version of a medication's plan: the highest rev of its phases. */
+    private fun planRev(vararg phases: String): Long = phases.maxOf { rev("medication_schedules", it) }
 
     /**
      * Answers one call as the server would, a second after the previous one. Like the app, the device sends its
@@ -400,24 +440,6 @@ internal class ClientScenario(private val db: SqlDatabase) {
         return answer
     }
 
-    /** A therapy phase written as the server's schedule service does from the web (core has no endpoint for it). */
-    private fun schedule() {
-        val createdAt = now
-        now += 1_000
-        step++
-        text.append(String.format(Locale.ROOT, "### %02d web POST /api/medication-schedules (stored as the server does)\n", step))
-        val values = mapOf(
-            "medicationDefId" to cetirizine, "startDate" to "2026-11-01", "endDate" to null, "dose" to 10.0,
-            "timesPerDay" to 1L, "rampUpDays" to null, "comment" to null,
-        )
-        val stored = WriteContext.within(WriteContext(EntryService.SOURCE)) {
-            entries.create(Tables.medicationSchedules, values, id = phase, createdAt = createdAt) { it.toScheduleDto() }
-        }
-        val json = McasJson.encodeToJsonElement(ScheduleDto.serializer(), stored)
-        text.append("< 201\n").append(render(json)).append("\n\n")
-        remember(json)
-    }
-
     /** Notes the rev of every row in an answer, so later calls send the base a client would have. */
     private fun remember(json: JsonElement) {
         when (json) {
@@ -451,6 +473,9 @@ internal class ClientScenario(private val db: SqlDatabase) {
         "position" in json -> "vital_entries"
         "severity" in json -> "symptom_entries"
         "startDate" in json -> "medication_schedules"
+        // A planned intake is worked out and has no row.
+        "scheduleId" in json -> null
+        "taken" in json -> "intake_exceptions"
         "medicationDefId" in json -> "medication_entries"
         "energyLevel" in json -> "daily_logs"
         else -> null

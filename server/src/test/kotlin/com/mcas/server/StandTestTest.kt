@@ -14,6 +14,7 @@ import com.mcas.core.analysis.StandTestEvaluator.ORTHOSTATIC_HYPOTENSION
 import com.mcas.core.analysis.StandTestEvaluator.UNCLEAR
 import com.mcas.core.api.DrinkInput
 import com.mcas.core.api.EpisodeInput
+import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.MealInput
 import com.mcas.core.api.MedicationDefInput
 import com.mcas.core.api.MedicationEntryInput
@@ -259,10 +260,19 @@ class StandTestTest {
         services.entries.createEpisode(EpisodeInput("2026-11-19", at("2026-11-19", "18:00"), at("2026-11-19", "19:30"), grade = 2))
         val test = services.standTests.create(input(baseline + standingPhase(RISE)))
 
+        // Standing medication: the evening counts without an entry, the morning was left out.
+        val standing = services.entries.createMedicationDef(MedicationDefInput(name = "Famotidin", unit = "mg", kind = "H2")).id
+        val phase = services.schedules.create(ScheduleInput(standing, "2026-11-01", dose = 20.0, times = listOf("07:00", "22:00"), countsFrom = at("2026-11-10", "00:00")))
+        services.schedules.note(IntakeExceptionInput(standing, date, "07:00", taken = false, baseRev = 0))
+
         val evaluation = services.standTests.evaluation(test.id)
         val conditions = evaluation.conditions
-        assertEquals(listOf(at("2026-11-19", "21:00")), conditions.medications.map { it.timestamp })
-        assertEquals(listOf(stabilizer.id), conditions.schedules.map { it.medicationDefId })
+        assertEquals(
+            listOf(Triple(at("2026-11-19", "21:00"), med.id, false), Triple(at("2026-11-19", "22:00"), standing, true)),
+            conditions.medications.map { Triple(it.timestamp, it.medicationDefId, it.assumed) },
+        )
+        assertEquals(listOf(stabilizer.id, standing), conditions.schedules.map { it.medicationDefId })
+        services.schedules.delete(phase.id, phase.rev)
         assertEquals(1, conditions.mealsBefore)
         assertEquals(at(date, "07:40"), conditions.lastMealTime)
         assertEquals(500, conditions.fluidBeforeMl)

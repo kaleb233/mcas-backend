@@ -9,7 +9,8 @@ import com.mcas.core.service.EntryService
 import com.mcas.server.api.AttachmentService
 import com.mcas.core.api.ErrorDto
 import com.mcas.server.api.LabService
-import com.mcas.server.api.ScheduleService
+import com.mcas.core.service.ScheduleService
+import com.mcas.server.api.ScheduleSuggestions
 import com.mcas.core.service.ProfileService
 import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
@@ -90,7 +91,8 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val days = DayService(db, store, config.zone, files::exists)
     val entries = EntryService(db, store)
     val analysis = AnalysisService(db, config.zone, clock)
-    val schedules = ScheduleService(db, store, entries)
+    val schedules = ScheduleService(db, store, entries, config.zone)
+    val scheduleSuggestions = ScheduleSuggestions(db, store, config.zone)
     val challenges = ChallengeService(db, store, entries, analysis, config.zone)
     val labs = LabService(db, store, entries, config.zone)
     val vitals = VitalService(db, store, entries, config.zone)
@@ -99,7 +101,7 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val profile = ProfileService(db, store, config.zone)
     val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile)
     /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
-    val operations = Operations(entries, days, profile, vitals, clock, config.zone)
+    val operations = Operations(entries, days, profile, vitals, schedules, clock, config.zone)
     val sync = SyncService(db, store, entries, operations) { conn -> SettingsStore.get(conn, SettingsStore.SERVER_EPOCH).orEmpty() }
 
     fun start(): Services {

@@ -14,6 +14,7 @@ import com.mcas.core.service.EntryService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
+import com.mcas.core.service.ScheduleService
 import com.mcas.core.service.VitalService
 import com.mcas.core.service.WriteContext
 import com.mcas.core.store.Row
@@ -91,7 +92,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
         protected val entries = EntryService(db, store)
         protected val operations = Operations(
             entries, DayService(db, store, SYNC_ZONE) { false }, ProfileService(db, store, SYNC_ZONE), VitalService(db, store, entries, SYNC_ZONE),
-            { now + skew }, SYNC_ZONE,
+            ScheduleService(db, store, entries, SYNC_ZONE), { now + skew }, SYNC_ZONE,
         )
 
         init {
@@ -127,6 +128,10 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
                     Ids.dailyLogId(date)
                 }
                 Tables.profile -> Ids.PROFILE_ID.also { send(Endpoints.saveProfile, Values.rowToJson(row + ("baseRev" to 0L))) }
+                Tables.intakeExceptions -> {
+                    send(Endpoints.saveIntakeException, Values.rowToJson(row + ("baseRev" to 0L)))
+                    assertNotNull(table(spec).idFor(row))
+                }
                 else -> newId().also { send(assertNotNull(table(spec).crud).create, Values.rowToJson(row + ("id" to it))) }
             }
         }
@@ -149,6 +154,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
                     Endpoints.patchDailyLog, Values.rowToJson(changes.toMap()), mapOf("date" to form.fields["date"] as String), mapOf("baseRev" to base),
                 )
                 Tables.profile -> send(Endpoints.saveProfile, JsonObject(table.write(form.fields + changes) + ("baseRev" to JsonPrimitive(form.rev))))
+                Tables.intakeExceptions -> send(Endpoints.saveIntakeException, JsonObject(table.write(form.fields + changes) + ("baseRev" to JsonPrimitive(form.rev))))
                 else -> send(
                     assertNotNull(table.crud).update, JsonObject(table.write(form.fields + changes) + ("baseRev" to JsonPrimitive(form.rev))),
                     mapOf("id" to form.id),
@@ -162,6 +168,13 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             now += 1000
             val endpoint = assertNotNull(table(form.spec).crud).delete
             WriteContext.within(context()) { operations.handle(endpoint, Unit, Call(mapOf("id" to form.id), mapOf("baseRev" to form.rev.toString()))) }
+        }
+
+        /** Something that may change several phases of [medication] at once; [act] gets the rev to send as the base. */
+        fun plan(medication: String, act: Operations.(baseRev: Long, params: Params) -> Unit) {
+            now += 1000
+            val rev = db.read { store.list(it, Tables.medicationSchedules, "deleted = 0 AND medicationDefId = ?", listOf(medication)) }.maxOf { it.rev }
+            WriteContext.within(context()) { operations.act(rev, Call(mapOf("id" to medication))) }
         }
 
         private fun <I> send(endpoint: Endpoint<I, *>, input: JsonObject, path: Map<String, String> = emptyMap(), query: Map<String, String> = emptyMap()) {
@@ -184,6 +197,8 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             Tables.symptomEntries -> mapOf("date" to today, "timestamp" to now, "severity" to 2)
             Tables.vitalEntries -> mapOf("date" to today, "timestamp" to now, "position" to "SITTING", "heartRate" to 70)
             Tables.profile -> table(spec).blank
+            Tables.medicationSchedules -> mapOf("startDate" to today)
+            Tables.intakeExceptions -> mapOf("date" to today, "time" to "22:00", "taken" to false)
             else -> error("${spec.name} is not written here")
         }
     }
@@ -229,7 +244,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             epoch++
         }
 
-        /** Writes a row that core has no endpoint for: therapy phases, food challenges, what an import does. */
+        /** Writes a row that core has no endpoint for: food challenges, what an import does. */
         fun put(spec: TableSpec, vararg fields: Pair<String, Any?>, id: String = newId(), deleted: Boolean = false, source: String = "web"): String {
             now += 1000
             db.write { sql ->
@@ -251,12 +266,15 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
 
         /** One sync over [net]: true if it came to its end, false if the connection broke. */
         fun sync(net: Net = Net()): Boolean = try {
+            var sent = 0
             sync.run(
                 changes = { position ->
                     net.loading()
                     server.changes(number, position, net.pageSize).also(net::loaded)
                 },
                 push = { input ->
+                    // Nobody else writes that much meanwhile: the phone keeps sending the same.
+                    if (++sent > 100) error("the sync of $this never ends; it sends ${input.items}")
                     net.sending(input)
                     server.push(number, input).also(net::answering)
                 },
@@ -317,7 +335,8 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
         }
     }
 
-    private class Call(private val path: Map<String, String>, private val query: Map<String, String>) : Params {
+    /** The parameters of a call. */
+    class Call(private val path: Map<String, String>, private val query: Map<String, String> = emptyMap()) : Params {
         override fun path(name: String): String = path.getValue(name)
 
         override fun query(name: String): String? = query[name]

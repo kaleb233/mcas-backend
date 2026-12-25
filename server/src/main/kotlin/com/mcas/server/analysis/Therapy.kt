@@ -23,7 +23,7 @@ data class EffectResult(
 
 data class TherapyConfounder(val kind: String, val day: Int?, val refId: String? = null, val detail: String? = null, val value: Double? = null)
 
-data class TherapyWeek(val startDay: Int, val segment: String, val burden: Double?, val reactionsPer30: Double?)
+data class TherapyWeek(val startDay: Int, val segment: String, val burden: Double?, val reactionsPer30: Double?, val energy: Double?)
 
 data class ChangeEffect(
     val change: TherapyChange,
@@ -31,6 +31,7 @@ data class ChangeEffect(
     val after: List<IntRange>,
     val reactions: EffectResult,
     val burden: EffectResult,
+    val energy: EffectResult,
     val confounders: List<TherapyConfounder>,
     val weeks: List<TherapyWeek>,
 )
@@ -41,7 +42,8 @@ data class ChallengeExposure(val challengeId: String, val time: Long)
 /**
  * Before/after comparisons for recorded therapy phases (docs/analysis.md): reactions per 30 days and
  * the mean daily burden in [weeks] whole weeks before a change and the same after its ramp-up,
- * counted on routine days only. The decision rule lives in [BeforeAfter].
+ * counted on routine days only, and the mean energy of all days that have a value. The decision rule
+ * lives in [BeforeAfter].
  */
 class TherapyEngine(
     val data: AnalysisData,
@@ -53,8 +55,10 @@ class TherapyEngine(
     private val lastDay = data.days - 1
     private val reactionsPerDay = DoubleArray(data.days)
     private val burdenPerDay = DoubleArray(data.days) { data.burden[it]?.toDouble() ?: 0.0 }
+    /** Every day with an energy value counts, whatever else was entered: there is one for quiet days, too. */
+    private val energyKnown = BooleanArray(data.days) { data.logs[it]?.energy != null }
+    private val energyPerDay = DoubleArray(data.days) { data.logs[it]?.energy?.toDouble() ?: 0.0 }
     private val intakesByMedication: Map<String, IntArray>
-    private val anyIntake = BooleanArray(data.days)
     private val rescuePerDay = IntArray(data.days)
 
     init {
@@ -67,7 +71,6 @@ class TherapyEngine(
         for (med in data.meds) {
             if (med.day !in 0 until data.days) continue
             intakes.getOrPut(med.medicationId) { IntArray(data.days) }[med.day]++
-            anyIntake[med.day] = true
             val info = data.medications[med.medicationId]
             if (info != null && (info.asNeeded || info.kind == "EMERGENCY")) rescuePerDay[med.day]++
         }
@@ -91,6 +94,7 @@ class TherapyEngine(
 
         val reactions = result(reactionsPerDay, before, after, REACTION_SCALE, counts = true, running = running)
         val burden = result(burdenPerDay, before, after, 1.0, counts = false, running = running)
+        val energy = energy(before, after, running)
         val spanStart = before.firstOrNull()?.first ?: c
         val spanEnd = minOf(afterEnd, lastDay)
         return ChangeEffect(
@@ -99,7 +103,8 @@ class TherapyEngine(
             after = after,
             reactions = reactions,
             burden = burden,
-            confounders = confounders(change, before, after, spanStart, spanEnd, reactions.comparison),
+            energy = energy,
+            confounders = confounders(change, before, after, spanStart, spanEnd, reactions.comparison, energy.comparison),
             weeks = weekly(c, rampUp, spanEnd),
         )
     }
@@ -121,6 +126,21 @@ class TherapyEngine(
         return EffectResult(main, aboveUsual, sensitive)
     }
 
+    /**
+     * The mean energy before and after. Unlike the routine days of the other two, the days that have a value may
+     * themselves depend on how the person felt: someone who writes less when they feel well looks better as soon as they
+     * write every day. So there is no verdict unless both windows are filled in about equally well.
+     */
+    private fun energy(before: List<IntRange>, after: List<IntRange>, running: Boolean): EffectResult {
+        val history = before.firstOrNull()?.let { maxOf(0, it.first - HISTORY_DAYS) until it.first }
+        val result = BeforeAfter.compare(energyPerDay, energyKnown, before, after, 1.0, counts = false, running = running, history = history)
+        val comparable = result.low == null || BeforeAfter.equallyFilled(result.before, result.after)
+        // Worse than usual means less energy.
+        val worse = DoubleArray(data.days) { -energyPerDay[it] }
+        val aboveUsual = before.isNotEmpty() && BeforeAfter.aboveUsual(worse, energyKnown, before.first().first, result.before.rate?.let { -it }, 1.0)
+        return EffectResult(if (comparable) result else result.copy(category = EffectCategory.NOT_COMPARABLE, low = null, high = null), aboveUsual, daySelectionSensitive = false)
+    }
+
     private fun confounders(
         change: TherapyChange,
         before: List<IntRange>,
@@ -128,6 +148,7 @@ class TherapyEngine(
         spanStart: Int,
         spanEnd: Int,
         reactions: Comparison,
+        energy: Comparison,
     ): List<TherapyConfounder> {
         val out = mutableListOf<TherapyConfounder>()
         val span = spanStart..spanEnd
@@ -152,6 +173,10 @@ class TherapyEngine(
             out += TherapyConfounder("COVERAGE_GAP", null, value = Stats.round(coverageAfter - coverageBefore, 2))
         }
 
+        if (energy.before.includedDays > 0 && energy.after.includedDays > 0 && !BeforeAfter.equallyFilled(energy.before, energy.after)) {
+            out += TherapyConfounder("ENERGY_COVERAGE", null)
+        }
+
         val rescueBefore = sumOn(before) { rescuePerDay[it].toDouble() }
         val rescueAfter = sumOn(after) { rescuePerDay[it].toDouble() }
         val daysBefore = reactions.before.includedDays
@@ -166,21 +191,15 @@ class TherapyEngine(
 
         val schedule = data.schedules.firstOrNull { it.id == change.scheduleId }
         val intakes = intakesByMedication[change.medicationId]
-        val perDay = schedule?.timesPerDay ?: 1
         if (change.kind == ChangeKind.START && intakes != null && daysBefore > 0) {
             val taken = sumOn(before) { intakes[it].toDouble() }
-            val share = taken / (perDay.toDouble() * daysBefore)
+            val share = taken / ((schedule?.dailyIntakes ?: 1.0) * daysBefore)
             if (share >= TAKEN_BEFORE_SHARE) out += TherapyConfounder("TAKEN_BEFORE", null, value = Stats.round(share, 2))
         }
-        val timesPerDay = schedule?.timesPerDay
-        if (change.kind != ChangeKind.STOP && timesPerDay != null) {
-            var planned = 0
-            var taken = 0
-            for (block in after) for (day in block) {
-                if (day !in 0 until data.days || !anyIntake[day]) continue
-                planned += timesPerDay
-                taken += minOf(timesPerDay, intakes?.get(day) ?: 0)
-            }
+        if (change.kind != ChangeKind.STOP && schedule != null) {
+            val days = after.flatMap { it }.filter { it in 0 until data.days }.map { data.intakes.day(schedule.medicationId, schedule.phase, data.date(it)) }
+            val planned = days.sumOf { it.planned }
+            val taken = days.sumOf { minOf(it.taken, it.planned) }
             if (planned > 0 && taken.toDouble() / planned < MIN_ADHERENCE) {
                 out += TherapyConfounder("LOW_ADHERENCE", null, value = Stats.round(taken.toDouble() / planned, 2))
             }
@@ -209,6 +228,7 @@ class TherapyEngine(
             var burden = 0.0
             var reactions = 0.0
             var n = 0
+            val energy = (start until start + BeforeAfter.WEEK).filter { it in 0 until data.days && energyKnown[it] }.map { energyPerDay[it] }
             for (day in start until start + BeforeAfter.WEEK) {
                 if (day !in 0 until data.days || !routine[day]) continue
                 burden += burdenPerDay[day]
@@ -222,6 +242,7 @@ class TherapyEngine(
                     segment,
                     if (enough) Stats.round(burden / n, 2) else null,
                     if (enough) Stats.round(REACTION_SCALE * reactions / n, 1) else null,
+                    if (energy.size >= BeforeAfter.MIN_BLOCK_DAYS) Stats.round(energy.average(), 2) else null,
                 )
             }
             start += BeforeAfter.WEEK
@@ -239,65 +260,6 @@ class TherapyEngine(
         private const val MAX_COVERAGE_GAP = 0.2
         private const val TAKEN_BEFORE_SHARE = 0.5
         private const val MIN_ADHERENCE = 0.8
-    }
-}
-
-/** Per-day adherence of one phase: planned intakes against the logged ones. */
-data class AdherenceDay(val date: LocalDate, val planned: Int, val taken: Int, val logged: Boolean)
-
-data class AdherenceWeek(val start: LocalDate, val planned: Int, val taken: Int) {
-    val ratio: Double? get() = if (planned > 0) taken.toDouble() / planned else null
-}
-
-data class AdherenceResult(
-    val days: List<AdherenceDay>,
-    val weeks: List<AdherenceWeek>,
-    val planned: Int,
-    /** Taken intakes, capped at the plan per day. */
-    val taken: Int,
-    val extra: Int,
-    val ratio: Double?,
-    val last28Ratio: Double?,
-) {
-    val loggedDays: Int get() = days.count { it.logged }
-    val unloggedDays: Int get() = days.count { !it.logged }
-}
-
-object Adherence {
-    /**
-     * A day without any medication entry counts as not logged rather than missed: only logged days
-     * enter the ratios. Without [timesPerDay] nothing is planned and only intakes are counted.
-     */
-    fun compute(
-        start: LocalDate,
-        end: LocalDate?,
-        timesPerDay: Int?,
-        intakes: Map<LocalDate, Int>,
-        logged: Set<LocalDate>,
-        today: LocalDate,
-    ): AdherenceResult {
-        val last = minOf(end ?: today, today)
-        val days = generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.map { date ->
-            val isLogged = date in logged
-            AdherenceDay(date, if (isLogged) timesPerDay ?: 0 else 0, intakes[date] ?: 0, isLogged)
-        }.toList()
-        val weeks = days.chunked(BeforeAfter.WEEK).map { week ->
-            AdherenceWeek(week.first().date, week.sumOf { it.planned }, week.sumOf { minOf(it.taken, it.planned) })
-        }
-        val planned = days.sumOf { it.planned }
-        val taken = days.sumOf { minOf(it.taken, it.planned) }
-        val extra = days.filter { it.logged && timesPerDay != null }.sumOf { maxOf(0, it.taken - it.planned) }
-        val recent = days.takeLast(28)
-        val recentPlanned = recent.sumOf { it.planned }
-        return AdherenceResult(
-            days = days,
-            weeks = weeks,
-            planned = planned,
-            taken = taken,
-            extra = extra,
-            ratio = if (planned > 0) taken.toDouble() / planned else null,
-            last28Ratio = if (recentPlanned > 0) recent.sumOf { minOf(it.taken, it.planned) }.toDouble() / recentPlanned else null,
-        )
     }
 }
 

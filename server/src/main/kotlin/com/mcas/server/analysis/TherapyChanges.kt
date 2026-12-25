@@ -24,8 +24,9 @@ object TherapyChanges {
     /** A ramp-up end only marks a change when the ramp-up is at least this long. */
     const val RAMP_MIN_DAYS = 7
 
-    /** Phases at most one day apart count as continuous (a dose change, not a stop and a new start). */
-    private const val CONTINUOUS_GAP = 2
+    /** Phases at most one day apart count as continuous (a dose change, not a stop and a new start), or no intake apart. */
+    private fun continues(previous: ScheduleObs, previousEnd: Int, next: ScheduleObs): Boolean =
+        next.startDay - previousEnd <= maxOf(2, previous.phase.everyDays)
 
     fun compute(data: AnalysisData): List<TherapyChange> {
         val changes = mutableListOf<TherapyChange>()
@@ -48,9 +49,8 @@ object TherapyChanges {
         phases.forEachIndexed { index, phase ->
             val previous = phases.getOrNull(index - 1)
             val previousEnd = previous?.endDay
-            val continues = previousEnd != null && phase.startDay - previousEnd <= CONTINUOUS_GAP
             val kind = when {
-                !continues -> ChangeKind.START
+                previousEnd == null || !continues(previous, previousEnd, phase) -> ChangeKind.START
                 !sameLoad(previous, phase) -> ChangeKind.DOSE_CHANGE
                 else -> null
             }
@@ -62,17 +62,17 @@ object TherapyChanges {
             }
             val end = phase.endDay ?: return@forEachIndexed
             val next = phases.getOrNull(index + 1)
-            if (next == null || next.startDay - end > CONTINUOUS_GAP) {
+            if (next == null || !continues(phase, end, next)) {
                 out += TherapyChange(end + 1, ChangeKind.STOP, medicationId, phase.id, phase.rampUpDays)
             }
         }
         return out
     }
 
-    /** Same daily amount (dose × times per day); without both values the pair itself must match. */
+    /** Same daily amount (dose × intakes per day on average); without both values the values themselves must match. */
     private fun sameLoad(a: ScheduleObs, b: ScheduleObs): Boolean {
-        val loadA = if (a.dose != null && a.timesPerDay != null) a.dose * a.timesPerDay else null
-        val loadB = if (b.dose != null && b.timesPerDay != null) b.dose * b.timesPerDay else null
-        return if (loadA != null && loadB != null) Stats.nearlyEqual(loadA, loadB) else a.dose == b.dose && a.timesPerDay == b.timesPerDay
+        val loadA = a.dose?.let { dose -> a.dailyIntakes?.let { it * dose } }
+        val loadB = b.dose?.let { dose -> b.dailyIntakes?.let { it * dose } }
+        return if (loadA != null && loadB != null) Stats.nearlyEqual(loadA, loadB) else a.dose == b.dose && a.dailyIntakes == b.dailyIntakes
     }
 }

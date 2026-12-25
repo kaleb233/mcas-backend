@@ -54,6 +54,21 @@ object Rules {
     val DIASTOLIC = 20L..180L
     val SPO2 = 50L..100L
 
+    /** Standing medication (ADR 0023): how often and for how long. */
+    val INTAKES_PER_DAY = 1L..24L
+    val EVERY_DAYS = 1L..365L
+
+    /** Days a therapy needs to take effect; the before/after comparison starts after them. */
+    val RAMP_UP_DAYS = 0L..180L
+
+    /** The usual ramp-up of a [MEDICATION_KINDS] entry, a proposal for the form that the person can change. */
+    fun defaultRampUp(kind: String?): Int = when (kind) {
+        "STABILIZER" -> 28
+        "LEUKOTRIENE" -> 14
+        "H1", "H2" -> 7
+        else -> 0
+    }
+
     /** A client may date a new row back, but not ahead of the server clock by more than this. */
     const val MAX_CLOCK_SKEW_MS = 5 * 60_000L
 

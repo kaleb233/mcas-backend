@@ -227,8 +227,20 @@ object Endpoints {
     )
     val schedules = crud<ScheduleInput, ScheduleDto>("/api/medication-schedules", "therapy phase", "Therapy", errors = listOf(ErrorCodes.SCHEDULE_OVERLAP))
     val changeSchedule = send<ScheduleChangeInput, ScheduleDto>(
-        Method.POST, "/api/medication-schedules/{id}/change", "End a phase and start the next one with a new dose", "Therapy",
+        Method.POST, "/api/medication-schedules/{id}/change", "End a phase and start the next one with a new dose or other times, for good or up to a day", "Therapy",
         status = 201, errors = listOf(ErrorCodes.STALE, ErrorCodes.SCHEDULE_OVERLAP),
+    )
+    val stopMedication = send<ScheduleStopInput, List<ScheduleDto>>(
+        Method.POST, "/api/medications/{id}/stop", "Switch a regular medication off, until a day or until further notice; answers with its phases", "Therapy",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val resumeMedication = send<ScheduleResumeInput, List<ScheduleDto>>(
+        Method.POST, "/api/medications/{id}/resume", "Switch a regular medication on again; answers with its phases", "Therapy",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val saveIntakeException = send<IntakeExceptionInput, IntakeExceptionDto>(
+        Method.PUT, "/api/intake-exceptions", "Note that a planned intake was left out or had another dose (baseRev 0: nothing noted yet)", "Therapy",
+        errors = listOf(ErrorCodes.STALE),
     )
 
     // ---- Labs ----------------------------------------------------------------------------

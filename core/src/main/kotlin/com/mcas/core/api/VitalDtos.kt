@@ -197,10 +197,16 @@ data class BloodPressureFindingDto(
 )
 
 @Serializable
-data class ConditionMedicationDto(val medicationDefId: String, val timestamp: Long, val dose: Double?)
+data class ConditionMedicationDto(
+    val medicationDefId: String,
+    val timestamp: Long,
+    val dose: Double?,
+    /** It counts without an entry because it is planned (ADR 0023). */
+    val assumed: Boolean = false,
+)
 
 @Serializable
-data class ConditionScheduleDto(val medicationDefId: String, val startDate: String, val dose: Double?, val timesPerDay: Int?)
+data class ConditionScheduleDto(val medicationDefId: String, val startDate: String, val dose: Double?, val timesPerDay: Int?, val everyDays: Int = 1)
 
 /** What else was going on, read from the journal – nothing of it is stored with the test. */
 @Serializable

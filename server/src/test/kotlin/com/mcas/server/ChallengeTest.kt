@@ -13,6 +13,7 @@ import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.FoodDto
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.MealDto
+import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.MealInput
 import com.mcas.core.api.MedicationDefInput
 import com.mcas.core.api.MedicationEntryInput
@@ -187,6 +188,26 @@ class ChallengeTest {
         assertEquals("MASKED", result.steps[2].reason)
         assertEquals("UNCLEAR", result.steps[2].proposal)
         assertEquals("UNCLEAR", result.suggestedVerdict)
+    }
+
+    @Test
+    fun `an intake on top of the standing medication masks a quiet step, the planned ones do not`() = withServices(afterWindows()) { services, _ ->
+        val world = world(services)
+        val medication = services.entries.createMedicationDef(MedicationDefInput("Desloratadin", "mg", 5.0, kind = "H1")).id
+        services.schedules.create(ScheduleInput(medication, "2026-07-24", null, 5.0, times = listOf("22:00"), countsFrom = at("2026-11-01", "00:00")))
+        val challenge = world.birneChallenge()
+        fun last() = world.evaluate(challenge).steps.last().let { it.proposal to it.reason }
+        fun note(taken: Boolean, dose: Double?, baseRev: Long) = services.schedules.note(IntakeExceptionInput(medication, "2026-11-28", "22:00", taken, dose, baseRev)).rev
+        val quiet = last()
+        assertEquals("NONE", quiet.first)
+        val leftOut = note(taken = false, dose = null, baseRev = 0)
+        assertEquals(quiet, last(), "what was left out hides nothing")
+        val more = note(taken = true, dose = 10.0, baseRev = leftOut)
+        assertEquals("UNCLEAR" to "MASKED", last())
+        note(taken = true, dose = null, baseRev = more)
+        assertEquals(quiet, last())
+        services.entries.createMedicationEntry(MedicationEntryInput("2026-11-28", at("2026-11-28", "15:00"), medication, 5.0))
+        assertEquals("UNCLEAR" to "MASKED", last())
     }
 
     // ---- Safety ----------------------------------------------------------------------------

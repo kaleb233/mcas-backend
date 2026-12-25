@@ -28,10 +28,13 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -78,7 +81,7 @@ class TherapyTest {
 
         assertApiError(400, "validation") { services.schedules.change(phase.id, ScheduleChangeInput("2026-09-22", baseRev = phase.rev)) }
         val next = services.schedules.change(phase.id, ScheduleChangeInput("2026-10-20", 200.0, 2, 0, baseRev = phase.rev))
-        val cromoPhases = services.entries.schedules().filter { it.medicationDefId == cromo }.sortedBy { it.startDate }
+        val cromoPhases = services.schedules.list().filter { it.medicationDefId == cromo }.sortedBy { it.startDate }
         assertEquals(listOf("2026-09-22" to "2026-10-19", "2026-10-20" to null), cromoPhases.map { it.startDate to it.endDate })
         assertEquals(2, next.timesPerDay)
         assertEquals(28, cromoPhases.first().rampUpDays)
@@ -93,7 +96,7 @@ class TherapyTest {
     fun `suggestions come from the intake history and leave out what a phase covers`() = withServices { services, _ ->
         val meds = fixture(services)
         val byMedication = { list: List<ScheduleSuggestionDto> -> list.associateBy { it.medicationDefId } }
-        val suggestions = byMedication(services.schedules.suggestions())
+        val suggestions = byMedication(services.scheduleSuggestions.list())
         assertEquals(setOf("Cetirizin", "Famotidin", "Cromoglicinsaeure").map(meds::getValue).toSet(), suggestions.keys)
         val cetirizin = suggestions.getValue(meds.getValue("Cetirizin"))
         assertEquals(Triple("2026-07-24", 2, 10.0), Triple(cetirizin.startDate, cetirizin.timesPerDay, cetirizin.dose))
@@ -103,7 +106,7 @@ class TherapyTest {
         assertEquals(60, cromo.intakeDays)
 
         services.schedules.create(ScheduleInput(meds.getValue("Cromoglicinsaeure"), "2026-09-22", null, 200.0, 4))
-        assertFalse(meds.getValue("Cromoglicinsaeure") in byMedication(services.schedules.suggestions()))
+        assertFalse(meds.getValue("Cromoglicinsaeure") in byMedication(services.scheduleSuggestions.list()))
     }
 
     @Test
@@ -208,6 +211,39 @@ class TherapyTest {
     }
 
     @Test
+    fun `the energy is compared on every day that has a value`() = withServices { services, _ ->
+        val meds = fixture(services)
+        val start = LocalDate.parse("2026-09-22")
+        fun energy(day: Long, value: Int?) {
+            services.entries.patchDailyLog(start.plusDays(day).toString(), buildJsonObject { put("energyLevel", JsonPrimitive(value)) })
+        }
+        // −1 and −2 in turn before; 0, 1, 2 afterwards, with nothing else entered in the last weeks.
+        for (day in -28L..-1L) energy(day, if (day % 2 == 0L) -1 else -2)
+        for (day in 0L..27L) energy(day, (day % 3).toInt())
+        services.db.write { conn ->
+            conn.query("SELECT id FROM meal_entries WHERE date >= '2026-10-06' AND deleted = 0") { it.string(1) }.forEach { services.store.tombstone(conn, Tables.mealEntries, it, "test") }
+        }
+        val phase = services.schedules.create(ScheduleInput(meds.getValue("Cromoglicinsaeure"), "2026-09-22", null, 200.0, 4, 0))
+        val change = services.analysis.therapy().change(phase.id)
+        val effect = change.energy!!
+        assertEquals("ENERGY" to "HIGHER", effect.metric to effect.category)
+        assertEquals(-1.5 to 0.96, effect.before to effect.after)
+        assertTrue(effect.low!! > 0)
+        assertEquals(28 to 28, change.energyDaysBefore to change.energyDaysAfter)
+        assertEquals("TOO_LITTLE_DATA", change.reactions.category, "the other two need days with meals")
+        assertTrue(change.weeks.filter { it.segment == "AFTER" }.all { it.energy != null && it.energy!! > 0 })
+
+        // Before, a quarter of the days is missing, and those were better ones: then a difference says nothing.
+        for (day in -28L..-1L) if (day % 4 == 0L) energy(day, null)
+        val selective = services.analysis.therapy().change(phase.id)
+        assertEquals("NOT_COMPARABLE", selective.energy!!.category)
+        assertNull(selective.energy!!.low)
+        assertEquals(-1.67, selective.energy!!.before)
+        assertTrue(selective.confounders.any { it.kind == "ENERGY_COVERAGE" })
+        assertEquals(21, selective.energyDaysBefore)
+    }
+
+    @Test
     fun `a running window, too little history and confounders are reported`() = withServices { services, _ ->
         val meds = fixture(services)
         val cromo = meds.getValue("Cromoglicinsaeure")
@@ -271,6 +307,46 @@ class TherapyTest {
             assertTrue(reactionAlarms <= reactionTests / 10, "phi=$phi rate=$rate: reactions $reactionAlarms of $reactionTests")
             assertTrue(burdenAlarms <= burdenTests / 10, "phi=$phi rate=$rate: burden $burdenAlarms of $burdenTests")
         }
+    }
+
+    /**
+     * The energy depends on how the person felt, and so may whether it was entered at all. [selection] says how much more
+     * often good days are missing before the change, [share] how many days were entered then; afterwards all are.
+     */
+    @Test
+    fun `no more than 10 percent of energy comparisons see an effect that is not there, even when good days are missing before`() {
+        val random = java.util.Random(815)
+        val start = 84
+        val before = BeforeAfter.weeksBefore(start, 4, 0)
+        val after = BeforeAfter.weeksAfter(start, 4, 111)
+        var worstWithoutRule = 0.0
+        for (phi in listOf(0.0, 0.8)) for ((selection, share) in listOf(0.0 to 1.0, 1.0 to 0.9, 1.0 to 0.7, 3.0 to 0.85, 3.0 to 0.6)) {
+            var tests = 0
+            var alarms = 0
+            var withoutRule = 0
+            repeat(800) {
+                val latent = DoubleArray(112)
+                var state = random.nextGaussian()
+                for (day in latent.indices) {
+                    state = phi * state + sqrt(1 - phi * phi) * random.nextGaussian()
+                    latent[day] = state
+                }
+                val energy = DoubleArray(112) { Math.rint(-0.3 + 1.1 * latent[it] + 0.6 * random.nextGaussian()).coerceIn(-3.0, 3.0) }
+                val score = DoubleArray(start) { day -> selection * energy[day] + random.nextDouble().let { ln(it / (1 - it)) } }
+                val limit = score.sorted()[(share * start).toInt().coerceAtMost(start - 1)]
+                val known = BooleanArray(112) { day -> (day >= start || share == 1.0 || score[day] < limit) && random.nextDouble() >= 0.03 }
+                val result = BeforeAfter.compare(energy, known, before, after, 1.0, counts = false, history = 0 until 56)
+                if (result.low == null) return@repeat
+                tests++
+                if (!result.category.decided()) return@repeat
+                withoutRule++
+                if (BeforeAfter.equallyFilled(result.before, result.after)) alarms++
+            }
+            assertTrue(tests >= 300, "phi=$phi selection=$selection share=$share: only $tests ranges")
+            assertTrue(alarms <= tests / 10, "phi=$phi selection=$selection share=$share: $alarms of $tests")
+            worstWithoutRule = maxOf(worstWithoutRule, withoutRule.toDouble() / tests)
+        }
+        assertTrue(worstWithoutRule > 0.3, "without the rule it would be ${worstWithoutRule}: is it still needed?")
     }
 
     @Test

@@ -50,7 +50,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
 
     /** What waits to be sent, without what waits for an answer. */
     fun pending(): Pending = db.read { sql ->
-        val times = SyncTables.all.filter { !it.serverOnly }.flatMap { table ->
+        val times = SyncTables.all.flatMap { table ->
             listOf(false, true).flatMap { rows.times(sql, table, "${waiting(table, deleted = it)} AND i.rowId IS NULL") }
         }
         Pending(times.size, times.minOrNull())
@@ -101,7 +101,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         val stored = rows.get(sql, table, dto.id)
         val phone = stored?.let(table::content)
         val answered = known?.sent?.lastOrNull()?.takeIf { own }
-        val changedHere = phone != null && !table.serverOnly && known?.localRev != stored.rev &&
+        val changedHere = phone != null && known?.localRev != stored.rev &&
             // Unchanged since it was sent: the server may have tidied it up, a text without the space at its end.
             !(answered != null && phone.sameAs(answered))
         val pasts = when {
@@ -183,7 +183,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         }
         for (issue in memory.issues(sql)) SyncTables.byName(issue.table)?.let { hold(it, memory.known(sql, it, issue.id)) }
 
-        val changed = SyncTables.all.filter { !it.serverOnly }.flatMap { table -> rows.ids(sql, table, waiting(table, deleted = false)).map { table to it } }
+        val changed = SyncTables.all.flatMap { table -> rows.ids(sql, table, waiting(table, deleted = false)).map { table to it } }
         for ((table, id) in changed) {
             if (items.size == limit) return@write SyncPushInput(mark, items)
             val stored = rows.get(sql, table, id)!!
@@ -210,7 +210,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             included += table.name to id
             memory.sending(sql, table, id, content)
         }
-        for (table in SyncTables.all.reversed().filter { !it.serverOnly }) {
+        for (table in SyncTables.all.reversed()) {
             for (id in rows.ids(sql, table, waiting(table, deleted = true))) {
                 if (items.size == limit || table.name to id in skip || table.name to id in held) continue
                 val stored = rows.get(sql, table, id)!!
@@ -389,23 +389,24 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             } ?: SyncQuestion.DELETED_ON_PHONE.takeIf { phone.deleted && open.isNotEmpty() }
             memory.save(sql, Issue(issue.table, issue.id, question, open, issue.code, issue.message))
         }
+        if (isWhole(sql)) repair.dropNotes(sql)
     }
 
     private fun fixLinks(sql: Sql) {
-        if (memory.state(sql, PARTIAL) == null) repair.fixLinks(sql)
+        if (isWhole(sql)) repair.fixLinks(sql)
     }
+
+    /** Not between two pages: what a row links to may still be on its way then. */
+    private fun isWhole(sql: Sql) = memory.state(sql, PARTIAL) == null
 
     // ---- A restored server ---------------------------------------------------------------
 
     /**
      * The server's data was replaced by a backup (`epoch_changed`), or it is another server, and the person wants to
      * join both: everything is compared again without a common past. What the server lacks is sent, what differs is
-     * asked. Rows only the server writes are taken from it as they are.
+     * asked.
      */
     fun startOver() = db.write { sql ->
-        for (table in SyncTables.all.filter { it.serverOnly }) {
-            for (stored in rows.live(sql, table)) rows.change(sql, table, stored, deleted = true)
-        }
         memory.forgetServer(sql)
         for (key in listOf(MARK, CURSOR, PARTIAL, LOADED, LOADING)) memory.setState(sql, key, null)
     }

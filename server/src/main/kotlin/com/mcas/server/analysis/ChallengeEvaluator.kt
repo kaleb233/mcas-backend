@@ -273,13 +273,9 @@ class ChallengeEvaluator(
         val firstDay = dayOfTime(time)
         val lastDay = dayOfTime(end - 1)
         if (changes.any { it.kind == ChangeKind.START && it.day in (firstDay - 7)..lastDay }) return true
-        for (schedule in data.schedules) {
-            val planned = schedule.timesPerDay ?: continue
-            for (day in maxOf(firstDay, schedule.startDay)..minOf(lastDay, schedule.endDay ?: lastDay)) {
-                if (data.meds.count { it.medicationId == schedule.medicationId && it.day == day } > planned) return true
-            }
+        return data.schedules.any { schedule ->
+            (maxOf(firstDay, schedule.startDay)..minOf(lastDay, schedule.endDay ?: lastDay)).any { data.intakes.beyondPlan(schedule.medicationId, schedule.phase, data.date(it)) }
         }
-        return false
     }
 
     private class Chance(val within8h: Double, val withinWindow: Double, val comparisons: Int)

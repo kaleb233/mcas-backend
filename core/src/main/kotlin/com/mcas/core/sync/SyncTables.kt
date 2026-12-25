@@ -40,7 +40,6 @@ class SyncContent(val fields: Row, val deleted: Boolean) {
  *   them, the person chooses between the whole groups – never the name of one medication with the dose of another.
  * @property crud the endpoints whose input a change of the phone is; null for tables with rules of their own
  * @property readOnly fields only the server sets: it sends them but ignores changes to them
- * @property serverOnly only the server writes this table; the phone shows it
  * @property tellsApart fields that make two entries of the same name different things if both have one: tablets of
  *   the same substance from two brands
  */
@@ -49,7 +48,6 @@ class SyncTable internal constructor(
     together: List<List<String>> = emptyList(),
     val crud: Crud<*, *>? = null,
     val readOnly: Set<String> = emptySet(),
-    val serverOnly: Boolean = false,
     private val sameName: ((Row) -> String?)? = null,
     private val tellsApart: List<String> = emptyList(),
 ) {
@@ -144,13 +142,17 @@ class SyncTable internal constructor(
 
     /**
      * Whether both sides compute the id [id] on their own, so each can have the row without knowing of the other's:
-     * the daily log of a date, the profile, built-in symptoms.
+     * the daily log of a date, the profile, what was different about a planned intake, built-in symptoms.
      */
     fun sharedId(id: String): Boolean = when (spec) {
-        Tables.dailyLogs, Tables.profile -> true
+        Tables.dailyLogs, Tables.profile, Tables.intakeExceptions -> true
         Tables.symptomDefs -> id in SYMPTOM_SEEDS
         else -> false
     }
+
+    /** The id that a row with [fields] must have because it is computed from its links; null for all other rows. */
+    fun idFor(fields: Row): String? =
+        if (spec !== Tables.intakeExceptions) null else Ids.intakeId(fields["medicationDefId"] as String, fields["date"] as String, fields["time"] as String)
 
     /**
      * A row nobody has filled in: the past to compare with when phone and server each made their own. What one side
@@ -231,7 +233,11 @@ object SyncTables {
             Tables.symptomEntries, crud = Endpoints.symptomEntries,
             together = listOf(listOf("timestamp", "date", "timeApprox"), listOf("symptomDefId", "severity", "durationMin")),
         ),
-        SyncTable(Tables.medicationSchedules, serverOnly = true),
+        SyncTable(
+            Tables.medicationSchedules, crud = Endpoints.schedules,
+            together = listOf(listOf("startDate", "endDate", "countsFrom", "countsUntil", "paused"), listOf("dose", "times", "timesPerDay", "everyDays")),
+        ),
+        SyncTable(Tables.intakeExceptions, together = listOf(listOf("taken", "dose"))),
         SyncTable(
             Tables.vitalEntries, crud = Endpoints.vitals,
             together = listOf(listOf("timestamp", "date"), listOf("heartRate", "systolic", "diastolic", "spo2", "position")),

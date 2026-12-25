@@ -21,7 +21,7 @@ interface Params {
 
 /**
  * The endpoints that server and phone answer with the same code (ADR 0021): journal, days and episodes, catalogues,
- * profile, vitals and the list of therapy phases, each mapped to its service call with default ranges and parameter
+ * profile, vitals and the regular medication (ADR 0023), each mapped to its service call with default ranges and parameter
  * checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
  * the caller's [WriteContext].
  */
@@ -30,6 +30,7 @@ class Operations(
     private val days: DayService,
     private val profile: ProfileService,
     private val vitals: VitalService,
+    private val schedules: ScheduleService,
     private val clock: () -> Long,
     private val zone: ZoneId,
 ) {
@@ -50,10 +51,13 @@ class Operations(
         handlers[endpoint] = handler as (Any?, Params) -> Any?
     }
 
-    private fun <I, D> crud(endpoints: Crud<I, D>, spec: TableSpec, create: (I) -> D, update: (String, I) -> D) {
+    private fun <I, D> crud(
+        endpoints: Crud<I, D>, spec: TableSpec, create: (I) -> D, update: (String, I) -> D,
+        delete: (String, Long?) -> Unit = { id, baseRev -> entries.delete(spec, id, baseRev) },
+    ) {
         on(endpoints.create) { input, _ -> create(input) }
         on(endpoints.update) { input, p -> update(p.path("id"), input) }
-        on(endpoints.delete) { _, p -> entries.delete(spec, p.path("id"), p.query("baseRev")?.toLongOrNull()) }
+        on(endpoints.delete) { _, p -> delete(p.path("id"), p.query("baseRev")?.toLongOrNull()) }
     }
 
     private fun today(): LocalDate = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate()
@@ -98,7 +102,12 @@ class Operations(
         crud(Endpoints.medications, Tables.medicationDefs, entries::createMedicationDef, entries::updateMedicationDef)
         crud(Endpoints.symptoms, Tables.symptomDefs, entries::createSymptomDef, entries::updateSymptomDef)
 
-        on(Endpoints.scheduleList) { _, _ -> entries.schedules() }
+        on(Endpoints.scheduleList) { _, _ -> schedules.list() }
+        crud(Endpoints.schedules, Tables.medicationSchedules, schedules::create, schedules::update, schedules::delete)
+        on(Endpoints.changeSchedule) { input, p -> schedules.change(p.path("id"), input) }
+        on(Endpoints.stopMedication) { input, p -> schedules.stop(p.path("id"), input) }
+        on(Endpoints.resumeMedication) { input, p -> schedules.resume(p.path("id"), input) }
+        on(Endpoints.saveIntakeException) { input, _ -> schedules.note(input) }
 
         crud(Endpoints.vitals, Tables.vitalEntries, vitals::create, vitals::update)
         on(Endpoints.vitalsReport) { _, p -> vitals.report(p.query("from"), p.query("to")) }

@@ -51,4 +51,10 @@ class SharedRulesTest {
         assertFalse(Rules.discussWithDoctor(2, listOf("SKIN", "GI")))
         assertFalse(Rules.discussWithDoctor(null, emptyList()))
     }
+
+    @Test
+    fun `the ramp-up offered for a new medication depends on its kind and is always allowed`() {
+        assertEquals(listOf(28, 14, 7, 7, 0, 0), listOf("STABILIZER", "LEUKOTRIENE", "H1", "H2", "EMERGENCY", null).map(Rules::defaultRampUp))
+        for (kind in Rules.MEDICATION_KINDS) assertTrue(Rules.defaultRampUp(kind).toLong() in Rules.RAMP_UP_DAYS)
+    }
 }

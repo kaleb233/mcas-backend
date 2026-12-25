@@ -220,7 +220,10 @@ data class AdherenceWeekDto(val weekStart: String, val planned: Int, val taken: 
 @Serializable
 data class AdherenceDayDto(val date: String, val planned: Int, val taken: Int, val logged: Boolean)
 
-/** Planned against logged intakes; days without any medication entry count as not logged, not as missed. */
+/**
+ * Planned against taken intakes. Where they count without an entry, what is planned was taken unless it was left out
+ * (ADR 0023); otherwise entries count, and days without any medication entry are not logged, not missed.
+ */
 @Serializable
 data class AdherenceDto(
     val scheduleId: String,
@@ -235,11 +238,14 @@ data class AdherenceDto(
     val last28Ratio: Double?,
     val weeks: List<AdherenceWeekDto>,
     val days: List<AdherenceDayDto>,
+    /** Intakes that count without an entry, and planned ones that were left out. */
+    val assumed: Int = 0,
+    val skipped: Int = 0,
 )
 
 @Serializable
 data class TherapyEffectDto(
-    /** REACTIONS (per 30 days) or BURDEN (mean per day). */
+    /** REACTIONS (per 30 days), BURDEN or ENERGY (means per day); less is better except for the energy. */
     val metric: String,
     val before: Double?,
     val after: Double?,
@@ -249,7 +255,7 @@ data class TherapyEffectDto(
     val diff: Double?,
     val low: Double?,
     val high: Double?,
-    /** LOWER, HIGHER, NO_CLEAR_DIFFERENCE, COUNTS_ONLY, TOO_LITTLE_DATA or RUNNING. */
+    /** LOWER, HIGHER, NO_CLEAR_DIFFERENCE, COUNTS_ONLY, TOO_LITTLE_DATA, NOT_COMPARABLE (energy only) or RUNNING. */
     val category: String,
     /** The before window was worse than usual: an improvement afterwards is expected anyway. */
     val beforeAboveUsual: Boolean,
@@ -274,6 +280,7 @@ data class TherapyWeekDto(
     val segment: String,
     val burden: Double?,
     val reactionsPer30: Double?,
+    val energy: Double? = null,
 )
 
 @Serializable
@@ -296,6 +303,11 @@ data class TherapyChangeDto(
     val burden: TherapyEffectDto,
     val confounders: List<TherapyConfounderDto>,
     val weeks: List<TherapyWeekDto>,
+    /** The energy on every day that has a value, whatever else was entered; null from servers before API revision 4. */
+    val energy: TherapyEffectDto? = null,
+    /** Days with an energy value before and after the change. */
+    val energyDaysBefore: Int = 0,
+    val energyDaysAfter: Int = 0,
 )
 
 @Serializable

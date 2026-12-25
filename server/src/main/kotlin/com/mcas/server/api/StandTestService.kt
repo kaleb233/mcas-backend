@@ -4,6 +4,7 @@ import com.mcas.core.service.DayService
 import com.mcas.core.service.VitalService
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.Validation
+import com.mcas.core.service.StandingIntakes
 import com.mcas.core.service.toStandTestDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.api.notFound
@@ -79,18 +80,21 @@ class StandTestService(
     internal fun conditions(conn: Sql, test: StandTestDto): StandTestConditionsDto {
         val start = test.startTime
         val end = StandTestEvaluator.endTime(test)
-        val medications = conn.query(
+        val entries = conn.query(
             "SELECT medicationDefId, timestamp, dose FROM medication_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",
             start - DAY_MS, start,
         ) { rs -> ConditionMedicationDto(rs.string(1), rs.getLong(2), rs.getDouble(3).takeUnless { rs.wasNull() }) }
+        val planned = StandingIntakes.between(conn, LocalDate.parse(test.date).minusDays(1), LocalDate.parse(test.date), zone)
+            .filter { it.taken && it.timestamp in (start - DAY_MS)..start }
+            .map { ConditionMedicationDto(it.medicationDefId, it.timestamp, it.dose, assumed = true) }
         val schedules = conn.query(
             """
-            SELECT medicationDefId, startDate, dose, timesPerDay FROM medication_schedules
-            WHERE deleted = 0 AND startDate <= ? AND (endDate IS NULL OR endDate >= ?) ORDER BY startDate
+            SELECT medicationDefId, startDate, dose, timesPerDay, everyDays FROM medication_schedules
+            WHERE deleted = 0 AND startDate <= ?1 AND (endDate IS NULL OR endDate >= ?1) AND (countsUntil = 0 OR countsUntil > ?2) ORDER BY startDate
             """.trimIndent(),
-            test.date, test.date,
+            test.date, start,
         ) { rs ->
-            ConditionScheduleDto(rs.string(1), rs.string(2), rs.getDouble(3).takeUnless { rs.wasNull() }, rs.getInt(4).takeUnless { rs.wasNull() })
+            ConditionScheduleDto(rs.string(1), rs.string(2), rs.getDouble(3).takeUnless { rs.wasNull() }, rs.getInt(4).takeUnless { rs.wasNull() }, rs.getInt(5))
         }
         val meals = conn.query(
             "SELECT timestamp FROM meal_entries WHERE deleted = 0 AND timestamp BETWEEN ? AND ? ORDER BY timestamp",
@@ -104,7 +108,7 @@ class StandTestService(
         val inputs = DayService.reactionInputs(conn, day.minusDays(2).toString(), day.plusDays(1).toString())
         val windows = RestingVitals.reactionWindows(inputs.events, inputs.episodes)
         return StandTestConditionsDto(
-            medications = medications,
+            medications = (entries + planned).sortedBy { it.timestamp },
             schedules = schedules,
             mealsBefore = meals.size,
             lastMealTime = meals.lastOrNull(),

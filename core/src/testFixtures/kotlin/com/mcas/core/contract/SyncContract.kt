@@ -3,9 +3,13 @@ package com.mcas.core.contract
 import com.mcas.core.Ids
 import com.mcas.core.SeedCatalog
 import com.mcas.core.api.ApiException
+import com.mcas.core.api.Endpoints
 import com.mcas.core.api.ErrorCodes
+import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
+import com.mcas.core.api.SyncResultDto
 import com.mcas.core.api.SyncWriteDto
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.TableSpec
@@ -18,6 +22,7 @@ import com.mcas.core.sync.SyncService
 import com.mcas.core.sync.SyncSide
 import com.mcas.core.sync.SyncSide.PHONE
 import com.mcas.core.sync.SyncSide.SERVER
+import com.mcas.core.sync.run
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,6 +34,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** One case of [SyncContract]. [check] gets [SyncContract.DATABASES] databases on the latest schema; it empties them. */
 class SyncCase internal constructor(val name: String, val check: (List<SqlDatabase>) -> Unit) {
@@ -84,7 +90,14 @@ object SyncContract {
         case("a built-in symptom the server does not know yet") { unknownSeed() },
         case("every page can be stored on its own") { pages() },
         case("an interrupted load goes on where it stopped") { interrupted() },
-        case("therapy phases come from the server only") { schedules() },
+        case("the regular medication is planned on both sides") { schedules() },
+        case("phases that make room for each other go through in one sync") { makingRoom() },
+        case("two plans for the same days: one has to give way") { overlapping() },
+        case("a planned intake that went differently is one row everywhere") { intakes() },
+        case("what was noted about intakes moves along when medications become one") { movedNotes() },
+        case("what was noted about intakes goes with the phase") { deletedPhase() },
+        case("a phase that was set up again keeps its notes") { replacedPhase() },
+        case("notes stay or go with their medication and are never asked alone") { notesOfAMedication() },
         case("rows keep who created them") { origins() },
         case("many questions are answered at once") { answerAll() },
         case("the server takes only what fits") { strictServer() },
@@ -178,6 +191,7 @@ object SyncContract {
             "contacts" to JsonArray(listOf(buildJsonObject { put("name", "Alex $name"); put("relation", "Familie"); put("phone", "0123") })),
             "doctors" to JsonArray(listOf(buildJsonObject { put("name", "Praxis $name"); put("specialty", "Allergologie"); put("phone", "0456"); put("address", "Ort") })),
         )
+        fun clock(vararg times: String) = JsonArray(times.map(::JsonPrimitive))
         val first = mapOf(
             Tables.containers to arrayOf("name" to "Becher", "volumeMl" to 300, "sortOrder" to 2, "isActive" to false),
             Tables.foodItems to arrayOf(
@@ -205,6 +219,12 @@ object SyncContract {
                 "endTime" to now + 3_600_000, "grade" to 3, "suspectedFoodIds" to listOf(food), "suspectedTagIds" to listOf(tag), "comment" to "abends",
             ),
             Tables.symptomEntries to arrayOf("timeApprox" to true, "symptomDefId" to symptom, "severity" to 3, "durationMin" to 45, "comment" to "Hände"),
+            Tables.medicationSchedules to arrayOf(
+                "medicationDefId" to medication, "startDate" to "2026-11-01", "endDate" to "2026-11-20", "dose" to 10.0, "timesPerDay" to 2, "rampUpDays" to 7,
+                "comment" to "Phase", "times" to clock("08:00", "22:00"), "everyDays" to 2, "countsFrom" to 1_793_600_000_000L,
+                "countsUntil" to 1_795_200_000_000L, "paused" to true,
+            ),
+            Tables.intakeExceptions to arrayOf("medicationDefId" to medication, "date" to "2026-11-05", "time" to "08:00", "taken" to true, "dose" to 5.0),
             Tables.vitalEntries to arrayOf("position" to "SUPINE", "heartRate" to 66, "systolic" to 118, "diastolic" to 76, "spo2" to 98, "comment" to "liegend"),
             Tables.profile to arrayOf<Pair<String, Any?>>(
                 "name" to "Erika Muster", "birthDate" to "1990-05-01", "bloodType" to "0+", *documents("1"), "emergencyPlan" to "Plan",
@@ -243,6 +263,11 @@ object SyncContract {
             Tables.symptomEntries to arrayOf(
                 "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "timeApprox" to false, "severity" to 1, "durationMin" to null, "comment" to null,
             ),
+            Tables.medicationSchedules to arrayOf(
+                "startDate" to "2026-11-02", "endDate" to null, "dose" to null, "timesPerDay" to 3, "rampUpDays" to null, "comment" to null,
+                "times" to clock(), "everyDays" to 1, "countsFrom" to 0L, "countsUntil" to 0L, "paused" to false,
+            ),
+            Tables.intakeExceptions to arrayOf("taken" to false, "dose" to null),
             Tables.vitalEntries to arrayOf(
                 "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "position" to "STANDING", "heartRate" to 90, "systolic" to null,
                 "diastolic" to null, "spo2" to null, "comment" to null,
@@ -596,6 +621,7 @@ object SyncContract {
         val day = phone.create(Tables.dayTags, "tagId" to myStress)
         val reaction = phone.create(Tables.episodes, "suspectedFoodIds" to listOf(mine), "suspectedTagIds" to listOf(myStress))
         val intake = phone.create(Tables.medicationEntries, "medicationDefId" to myPills)
+        val phase = phone.create(Tables.medicationSchedules, "medicationDefId" to myPills)
         val pen = buildJsonObject { put("medicationDefId", myPills); put("name", "Cetirizin"); put("dose", null as String?); put("instructions", null as String?) }
         phone.create(Tables.profile, "emergencyMeds" to JsonArray(listOf(pen)))
         phone.sync()
@@ -616,6 +642,7 @@ object SyncContract {
         assertEquals(listOf(theirs), server.value(Tables.episodes, reaction, "suspectedFoodIds"))
         assertEquals(listOf(stress), server.value(Tables.episodes, reaction, "suspectedTagIds"))
         assertEquals(pills, server.value(Tables.medicationEntries, intake, "medicationDefId"))
+        assertEquals(pills, server.value(Tables.medicationSchedules, phase, "medicationDefId"))
         assertEquals("Marke", server.value(Tables.medicationDefs, pills, "brand"))
         val saved = (server.value(Tables.profile, Ids.PROFILE_ID, "emergencyMeds") as JsonArray).single() as JsonObject
         assertEquals(JsonPrimitive(pills), saved["medicationDefId"])
@@ -808,6 +835,28 @@ object SyncContract {
             assertFalse(server.isLive(Tables.drinkEntries, drink))
             assertInStep()
         }
+
+        // The same with a note about an intake, which has a way of its own to be saved.
+        val medication = server.create(Tables.medicationDefs)
+        val note = server.create(Tables.intakeExceptions, "medicationDefId" to medication)
+        phone.sync()
+        phone.edit(Tables.intakeExceptions, note, "taken" to true)
+        val change = Late().also { phone.sync(it) }
+        phone.edit(Tables.intakeExceptions, note, "taken" to false)
+        // Even if a server gave no new rev for it, the phone would not go on sending it forever.
+        var tries = 0
+        val done = phone.sync.run(
+            changes = { server.changes(1, it, SyncService.PAGE) },
+            push = { input ->
+                if (++tries > 20) fail("the phone goes on sending ${input.items}")
+                SyncPushResultDto(phone.sync.begin().mark!!, input.items.map { SyncResultDto(it.table, it.id, SyncResultDto.OK, row = SyncService.row(SyncWorld.table(Tables.intakeExceptions), server.stored(Tables.intakeExceptions, it.id)!!)) })
+            },
+        )
+        assertFalse(done)
+        assertTrue(phone.sync())
+        assertEquals("stale", server.push(1, change.input).results.single().status)
+        assertEquals(false, server.value(Tables.intakeExceptions, note, "taken"))
+        assertInStep()
     }
 
     private fun SyncWorld.overtaken() {
@@ -980,7 +1029,7 @@ object SyncContract {
         val deleted = server.create(Tables.drinkEntries)
         val renamed = Ids.symptomId(SeedCatalog.symptoms.first().key)
         val medication = server.create(Tables.medicationDefs)
-        val old = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-01-01")
+        val old = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-01-01")
         phone.sync()
         val backup = server.db.dump()
         // After the backup: changes, a new meal, a deletion, another phase.
@@ -988,7 +1037,8 @@ object SyncContract {
         server.edit(Tables.symptomDefs, renamed, "name" to "Hitzewelle")
         server.delete(Tables.drinkEntries, deleted)
         val meal = server.create(Tables.mealEntries, "foodIds" to listOf(food))
-        val new = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01")
+        server.edit(Tables.medicationSchedules, old, "endDate" to "2026-10-31")
+        val new = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01")
         phone.sync()
         val unsent = phone.create(Tables.drinkEntries, "comment" to "unterwegs")
 
@@ -1002,10 +1052,11 @@ object SyncContract {
         phone.sync.startOver()
         phone.sync()
         assertTrue(server.isLive(Tables.mealEntries, meal) && server.isLive(Tables.drinkEntries, unsent), "what the server lost comes back")
-        assertFalse(phone.isLive(Tables.medicationSchedules, new), "only the server writes therapy phases")
-        assertTrue(phone.isLive(Tables.medicationSchedules, old))
         val issues = phone.sync.issues().associateBy { it.id }
-        assertEquals(setOf(drink, deleted, renamed), issues.keys)
+        assertEquals(setOf(drink, deleted, renamed, old, new), issues.keys)
+        // The old phase is open again on the server, so there is no room for the new one until that is settled.
+        assertEquals(setOf("startDate"), issues.getValue(old).fields)
+        assertEquals(SyncQuestion.REJECTED to ErrorCodes.SCHEDULE_OVERLAP, issues.getValue(new).let { it.question to it.code })
         assertEquals(setOf("volumeMl"), issues.getValue(drink).fields)
         assertEquals(setOf("name"), issues.getValue(renamed).fields)
         assertEquals(SyncQuestion.DELETED_ON_PHONE, issues.getValue(deleted).question)
@@ -1219,19 +1270,214 @@ object SyncContract {
 
     private fun SyncWorld.schedules() {
         val medication = server.create(Tables.medicationDefs)
-        val phase = server.put(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "dose" to 10.0)
+        val phase = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "dose" to 10.0)
         phone.sync()
         assertEquals(10.0, phone.value(Tables.medicationSchedules, phase, "dose"))
-        server.put(Tables.medicationSchedules, "endDate" to "2026-11-10", id = phase)
-        phone.sync()
-        assertEquals("2026-11-10", phone.value(Tables.medicationSchedules, phase, "endDate"))
         // The phone knows that the phase uses the medication.
         assertEquals(ErrorCodes.IN_USE, assertFailsWith<ApiException> { phone.delete(Tables.medicationDefs, medication) }.code)
-        val refused = server.push(1, SyncPushInput(phone.sync.begin().mark!!, listOf(SyncWriteDto("medication_schedules", newId(), 0)))).results.single()
-        assertEquals("rejected", refused.status)
-        server.put(Tables.medicationSchedules, id = phase, deleted = true)
+
+        // Different things in one row; and the same days on both sides are asked.
+        phone.edit(Tables.medicationSchedules, phase, "comment" to "abends")
+        server.edit(Tables.medicationSchedules, phase, "rampUpDays" to 7)
+        phone.sync()
+        assertEquals(listOf("abends", 7L), listOf("comment", "rampUpDays").map { server.value(Tables.medicationSchedules, phase, it) })
+        phone.edit(Tables.medicationSchedules, phase, "endDate" to "2026-11-10")
+        server.edit(Tables.medicationSchedules, phase, "startDate" to "2026-11-03")
+        phone.sync()
+        assertEquals(setOf("startDate"), phone.question().fields)
+        phone.sync.answer("medication_schedules", phase, SyncAnswer.Fields(mapOf("startDate" to PHONE)))
+        phone.sync()
+        assertEquals(listOf("2026-11-01", "2026-11-10"), listOf("startDate", "endDate").map { server.value(Tables.medicationSchedules, phase, it) })
+        assertInStep()
+
+        // Switched off for a while on the phone: two rows change together, and the web app has the same plan.
+        server.edit(Tables.medicationSchedules, phase, "endDate" to null, "times" to JsonArray(listOf(JsonPrimitive("22:00"))), "countsFrom" to now)
+        phone.sync()
+        phone.plan(medication) { rev, p -> handle(Endpoints.stopMedication, ScheduleStopInput(rev, resumeOn = "2027-01-01"), p) }
+        phone.sync()
+        val (before, after) = server.all(SyncWorld.table(Tables.medicationSchedules)).values.filter { !it.deleted }.map { it.fields }.sortedBy { it["startDate"].toString() }
+        // It is the night of 30 November, before the intake of that day.
+        assertEquals(listOf("2026-11-01", "2026-11-29", "2027-01-01", null), listOf(before["startDate"], before["endDate"], after["startDate"], after["endDate"]))
+        assertTrue(before["countsUntil"] != 0L && after["countsUntil"] == 0L)
+        assertInStep()
+
+        server.delete(Tables.medicationSchedules, phase)
         phone.sync()
         assertFalse(phone.isLive(Tables.medicationSchedules, phase))
+        assertInStep()
+    }
+
+    private fun SyncWorld.makingRoom() {
+        val medication = server.create(Tables.medicationDefs)
+        val first = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "endDate" to "2026-11-10")
+        val second = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-11", "endDate" to "2026-11-20")
+        phone.sync()
+        // The later phase makes room for the first; then a third one takes the place of a deleted one. Sent in the wrong order.
+        phone.edit(Tables.medicationSchedules, second, "startDate" to "2026-11-15")
+        phone.edit(Tables.medicationSchedules, first, "endDate" to "2026-11-14")
+        phone.edit(Tables.medicationSchedules, second, "comment" to "später")
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals("2026-11-14" to "2026-11-15", server.value(Tables.medicationSchedules, first, "endDate") to server.value(Tables.medicationSchedules, second, "startDate"))
+        phone.delete(Tables.medicationSchedules, second)
+        val third = phone.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-16")
+        phone.sync()
+        assertTrue(server.isLive(Tables.medicationSchedules, third))
+        assertInStep()
+    }
+
+    private fun SyncWorld.overlapping() {
+        for (byEnding in listOf(true, false)) {
+            val medication = server.create(Tables.medicationDefs)
+            phone.sync()
+            val theirs = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01")
+            val mine = phone.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-10")
+            phone.sync()
+            val issue = phone.question()
+            assertEquals(listOf(mine, SyncQuestion.REJECTED, ErrorCodes.SCHEDULE_OVERLAP), listOf(issue.id, issue.question, issue.code))
+            // The person sees both on the phone and ends the other one, or changes it from the day on which theirs begins.
+            if (byEnding) {
+                phone.edit(Tables.medicationSchedules, theirs, "endDate" to "2026-11-09")
+            } else {
+                phone.plan(medication) { _, _ ->
+                    val input = ScheduleChangeInput("2026-11-10", 5.0, baseRev = phone.stored(Tables.medicationSchedules, theirs)!!.rev, newId = newId())
+                    val changed = handle(Endpoints.changeSchedule, input, SyncWorld.Call(mapOf("id" to theirs)))
+                    assertEquals(mine to 5.0, changed.id to changed.dose)
+                }
+            }
+            phone.sync()
+            assertTrue(server.isLive(Tables.medicationSchedules, mine))
+            assertEquals("2026-11-09", server.value(Tables.medicationSchedules, theirs, "endDate"))
+            assertInStep()
+        }
+    }
+
+    private fun SyncWorld.intakes() {
+        val medication = server.create(Tables.medicationDefs)
+        server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "times" to JsonArray(listOf(JsonPrimitive("22:00"))), "countsFrom" to 1_793_600_000_000L)
+        phone.sync()
+        fun note(side: SyncWorld.Side, date: String, vararg fields: Pair<String, Any?>) =
+            side.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to date, *fields)
+        // The same on both sides is no question, something else is.
+        val same = note(server, "2026-11-05")
+        assertEquals(same, note(phone, "2026-11-05"))
+        val other = note(server, "2026-11-06")
+        note(phone, "2026-11-06", "taken" to true, "dose" to 5.0)
+        phone.sync()
+        val issue = phone.question()
+        assertEquals(other to setOf("taken"), issue.id to issue.fields)
+        phone.sync.answer("intake_exceptions", other, SyncAnswer.Fields(mapOf("taken" to PHONE)))
+        phone.sync()
+        assertEquals(listOf(true, 5.0), listOf("taken", "dose").map { server.value(Tables.intakeExceptions, other, it) })
+        assertInStep()
+        // Taken after all: the row stays and says so everywhere.
+        phone.edit(Tables.intakeExceptions, same, "taken" to true)
+        phone.sync()
+        assertEquals(true, server.value(Tables.intakeExceptions, same, "taken"))
+        // Open while the server's change arrives.
+        val form = phone.open(Tables.intakeExceptions, same)
+        server.edit(Tables.intakeExceptions, same, "taken" to true, "dose" to 20.0)
+        phone.sync()
+        phone.save(form, "taken" to false)
+        assertEquals(setOf("taken"), phone.question().fields)
+        phone.sync.answer("intake_exceptions", same, SyncAnswer.Fields(mapOf("taken" to SERVER)))
+        phone.sync()
+        assertEquals(20.0, server.value(Tables.intakeExceptions, same, "dose"))
+        assertInStep()
+        // The web app does not merge.
+        val stale = server.open(Tables.intakeExceptions, other)
+        server.edit(Tables.intakeExceptions, other, "dose" to 7.5)
+        assertEquals(ErrorCodes.STALE, assertFailsWith<ApiException> { server.save(stale, "taken" to false) }.code)
+    }
+
+    private fun SyncWorld.movedNotes() {
+        val theirs = server.create(Tables.medicationDefs, "name" to "Cetirizin")
+        for (date in listOf("2026-11-05", "2026-11-06")) server.create(Tables.intakeExceptions, "medicationDefId" to theirs, "date" to date)
+        val mine = phone.create(Tables.medicationDefs, "name" to "cetirizin")
+        val notes = listOf("2026-11-05" to false, "2026-11-06" to true, "2026-11-07" to false).map { (date, taken) ->
+            phone.create(Tables.intakeExceptions, "medicationDefId" to mine, "date" to date, "taken" to taken, "dose" to 5.0.takeIf { taken })
+        }
+        phone.sync()
+        for (id in notes) assertTrue(phone.stored(Tables.intakeExceptions, id)!!.deleted && server.stored(Tables.intakeExceptions, id) == null)
+        // The first says the same as the server's, the second something else, the third is new there.
+        fun moved(date: String) = Ids.intakeId(theirs, date, "22:00")
+        assertEquals(moved("2026-11-06") to setOf("taken"), phone.question().let { it.id to it.fields })
+        assertEquals(false, server.value(Tables.intakeExceptions, moved("2026-11-07"), "taken"))
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(5.0, server.value(Tables.intakeExceptions, moved("2026-11-06"), "dose"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.deletedPhase() {
+        val medication = server.create(Tables.medicationDefs)
+        val (first, second) = listOf("2026-11-01" to "2026-11-10", "2026-11-11" to null).map { (start, end) ->
+            server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to start, "endDate" to end)
+        }
+        val early = server.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to "2026-11-05")
+        val late = server.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to "2026-11-15")
+        phone.sync()
+        val unseen = server.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to "2026-11-16")
+        phone.delete(Tables.medicationSchedules, second)
+        assertEquals(listOf(true, false), listOf(early, late).map { phone.isLive(Tables.intakeExceptions, it) })
+        phone.sync()
+        // What the phone did not know then stays, although nobody sees it now.
+        assertEquals(listOf(true, false, true), listOf(early, late, unseen).map { server.isLive(Tables.intakeExceptions, it) })
+        assertInStep()
+        server.delete(Tables.medicationSchedules, first)
+        phone.sync()
+        assertFalse(phone.isLive(Tables.intakeExceptions, early) || phone.isLive(Tables.intakeExceptions, unseen))
+        // Nothing keeps the medication in use any more; a note the server does not know yet goes with it.
+        val lost = phone.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to "2026-11-20")
+        server.delete(Tables.medicationDefs, medication)
+        phone.sync()
+        assertFalse(phone.isLive(Tables.medicationDefs, medication) || phone.isLive(Tables.intakeExceptions, lost))
+        assertInStep()
+    }
+
+    private fun SyncWorld.replacedPhase() {
+        val medication = server.create(Tables.medicationDefs)
+        val wrong = server.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01")
+        phone.sync()
+        // Set up again on the phone; the server refuses the new phase at first, for the wrong one is still there.
+        phone.delete(Tables.medicationSchedules, wrong)
+        val right = phone.create(Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-03")
+        val note = phone.create(Tables.intakeExceptions, "medicationDefId" to medication, "date" to "2026-11-05")
+        phone.sync()
+        assertTrue(server.isLive(Tables.medicationSchedules, right) && !server.isLive(Tables.medicationSchedules, wrong))
+        assertTrue(server.isLive(Tables.intakeExceptions, note), "a note about the new phase does not go with the old one")
+        assertInStep()
+    }
+
+    private fun SyncWorld.notesOfAMedication() {
+        val (gone, planned) = List(2) { server.create(Tables.medicationDefs) }
+        val (first, second) = listOf(gone, planned).map { server.create(Tables.intakeExceptions, "medicationDefId" to it) }
+        phone.sync()
+        // Deleted on the phone with everything noted about it, while the web goes on noting things.
+        for (medication in listOf(gone, planned)) phone.delete(Tables.medicationDefs, medication)
+        for (note in listOf(first, second)) server.edit(Tables.intakeExceptions, note, "taken" to true, "dose" to 5.0)
+        // One of the two is taken regularly by now, so it may stay – and so may the note.
+        server.create(Tables.medicationSchedules, "medicationDefId" to planned, "startDate" to "2026-11-01")
+        phone.sync()
+        assertEquals(setOf(planned, second), phone.sync.issues().map { it.id }.toSet())
+        assertFalse(server.isLive(Tables.medicationDefs, gone) || server.isLive(Tables.intakeExceptions, first))
+        phone.sync.answerAll(SERVER)
+        phone.sync()
+        assertEquals(5.0, phone.value(Tables.intakeExceptions, second, "dose"))
+        assertInStep()
+
+        // The question is there already when the medication goes, too.
+        val medication = server.create(Tables.medicationDefs)
+        val note = server.create(Tables.intakeExceptions, "medicationDefId" to medication)
+        phone.sync()
+        phone.edit(Tables.intakeExceptions, note, "taken" to true)
+        server.edit(Tables.intakeExceptions, note, "taken" to true, "dose" to 5.0)
+        phone.sync()
+        assertEquals(note, phone.question().id)
+        phone.delete(Tables.medicationDefs, medication)
+        assertEquals(emptyList(), phone.sync.issues())
+        phone.sync()
+        assertFalse(server.isLive(Tables.medicationDefs, medication) || server.isLive(Tables.intakeExceptions, note))
         assertInStep()
     }
 
@@ -1294,6 +1540,8 @@ object SyncContract {
         assertEquals("stale", push(SyncWriteDto("drink_entries", newId(), 7, data = volume(500))).single().status)
         assertEquals(300L, server.value(Tables.drinkEntries, drink, "volumeMl"))
         val day = Ids.dailyLogId("2026-11-20")
+        val (medication, unknown) = server.create(Tables.medicationDefs) to newId()
+        fun leftOut(medication: String) = buildJsonObject { put("medicationDefId", medication); put("date", today); put("time", "22:00"); put("taken", false) }
         val wrong = push(
             SyncWriteDto("no_such_table", newId(), 0),
             SyncWriteDto("lab_results", newId(), 0),
@@ -1303,8 +1551,11 @@ object SyncContract {
             SyncWriteDto("daily_logs", newId(), 0, data = buildJsonObject { put("date", "2026-11-20") }),
             SyncWriteDto("daily_logs", day, 0, deleted = false, data = buildJsonObject { put("date", "not a date") }),
             SyncWriteDto("profile", newId(), 0, data = buildJsonObject { put("name", "X") }),
+            SyncWriteDto("medication_schedules", newId(), 0),
+            SyncWriteDto("intake_exceptions", Ids.intakeId(unknown, today, "22:00"), 0, data = leftOut(unknown)),
+            SyncWriteDto("intake_exceptions", Ids.intakeId(medication, today, "21:00"), 0, data = leftOut(medication)),
         )
-        assertEquals(List(8) { "rejected" }, wrong.map { it.status }, wrong.toString())
+        assertEquals(List(11) { "rejected" }, wrong.map { it.status }, wrong.toString())
         // A field this server does not know, or may not be set by a phone, is left out; the rest counts.
         val seed = Ids.symptomId(SeedCatalog.symptoms.first().key)
         val newer = push(

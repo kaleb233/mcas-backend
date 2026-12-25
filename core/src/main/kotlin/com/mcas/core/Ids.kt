@@ -12,7 +12,7 @@ object Ids {
     /** Namespace of the daily log ids (one row per date). */
     val DAILY_LOG_NAMESPACE: UUID = UUID.fromString("9b3f5c2e-6d4a-4e1b-8f7c-2a5d9e0b1c34")
 
-    /** Namespace of built-in symptoms and lab tests and of the profile. */
+    /** Namespace of built-in symptoms and lab tests, of the profile and of the exceptions to the standing medication. */
     val SEED_NAMESPACE: UUID = UUID.fromString("4f6a2c1e-8b3d-4a7f-9e5c-1d2b3c4d5e6f")
 
     /** The one profile row (ADR 0015). */
@@ -27,6 +27,10 @@ object Ids {
     fun symptomId(seedKey: String): String = uuidV5(SEED_NAMESPACE, "symptom:$seedKey").toString()
 
     fun labTestId(seedKey: String): String = uuidV5(SEED_NAMESPACE, "labtest:$seedKey").toString()
+
+    /** What was different about one planned intake (ADR 0023); [time] as `HH:mm`. */
+    fun intakeId(medicationDefId: String, date: String, time: String): String =
+        uuidV5(SEED_NAMESPACE, "intake:$medicationDefId:$date:$time").toString()
 
     /** Canonical lowercase UUID text, the only form clients may send as a row id. */
     fun isValid(id: String): Boolean = UUID_PATTERN.matches(id)

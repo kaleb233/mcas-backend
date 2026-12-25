@@ -3496,7 +3496,7 @@
     "/api/medication-schedules/{id}/change": {
       "post": {
         "operationId": "postMedicationSchedulesByIdChange",
-        "summary": "End a phase and start the next one with a new dose",
+        "summary": "End a phase and start the next one with a new dose or other times, for good or up to a day",
         "tags": [
           "Therapy"
         ],
@@ -3541,6 +3541,154 @@
         "x-error-codes": [
           "stale",
           "schedule_overlap"
+        ]
+      }
+    },
+    "/api/medications/{id}/stop": {
+      "post": {
+        "operationId": "postMedicationsByIdStop",
+        "summary": "Switch a regular medication off, until a day or until further notice; answers with its phases",
+        "tags": [
+          "Therapy"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleStopInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/medications/{id}/resume": {
+      "post": {
+        "operationId": "postMedicationsByIdResume",
+        "summary": "Switch a regular medication on again; answers with its phases",
+        "tags": [
+          "Therapy"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleResumeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/intake-exceptions": {
+      "put": {
+        "operationId": "putIntakeExceptions",
+        "summary": "Note that a planned intake was left out or had another dose (baseRev 0: nothing noted yet)",
+        "tags": [
+          "Therapy"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeExceptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeExceptionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
         ]
       }
     },
@@ -5510,6 +5658,14 @@
             "items": {
               "$ref": "#/components/schemas/AdherenceDayDto"
             }
+          },
+          "assumed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -6568,6 +6724,9 @@
               "null"
             ],
             "format": "double"
+          },
+          "assumed": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -6597,6 +6756,10 @@
               "integer",
               "null"
             ],
+            "format": "int32"
+          },
+          "everyDays": {
+            "type": "integer",
             "format": "int32"
           }
         },
@@ -6984,6 +7147,12 @@
             "items": {
               "$ref": "#/components/schemas/StandTestItemDto"
             }
+          },
+          "standing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandingIntakeDto"
+            }
           }
         },
         "required": [
@@ -7246,6 +7415,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DayVitalsDto"
+            }
+          },
+          "skippedMedicationIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         },
@@ -8356,6 +8531,91 @@
           "serverTime",
           "maxFileBytes",
           "apiVersion"
+        ]
+      },
+      "IntakeExceptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "medicationDefId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "taken": {
+            "type": "boolean"
+          },
+          "dose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "rev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "medicationDefId",
+          "date",
+          "time",
+          "taken",
+          "dose",
+          "rev",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "IntakeExceptionInput": {
+        "type": "object",
+        "properties": {
+          "medicationDefId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "taken": {
+            "type": "boolean"
+          },
+          "dose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "baseRev": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "medicationDefId",
+          "date",
+          "time",
+          "taken",
+          "baseRev"
         ]
       },
       "KpiDto": {
@@ -10221,6 +10481,10 @@
               "null"
             ],
             "format": "double"
+          },
+          "assumed": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -10259,6 +10523,14 @@
               "null"
             ],
             "format": "double"
+          },
+          "assumed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -10775,6 +11047,34 @@
               "string",
               "null"
             ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "times": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "returnId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10837,6 +11137,27 @@
           "updatedAt": {
             "type": "integer",
             "format": "int64"
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countsFrom": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "countsUntil": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paused": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -10914,12 +11235,107 @@
               "null"
             ],
             "format": "int64"
+          },
+          "times": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "countsFrom": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "countsUntil": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "paused": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "medicationDefId",
           "startDate"
         ]
+      },
+      "ScheduleResumeInput": {
+        "type": "object",
+        "properties": {
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "newId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ScheduleStopInput": {
+        "type": "object",
+        "properties": {
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "resumeOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "newId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "ScheduleSuggestionDto": {
         "type": "object",
@@ -10953,6 +11369,12 @@
           "intakeDays": {
             "type": "integer",
             "format": "int32"
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -11489,6 +11911,63 @@
         "required": [
           "phase",
           "minute"
+        ]
+      },
+      "StandingIntakeDto": {
+        "type": "object",
+        "properties": {
+          "medicationDefId": {
+            "type": "string"
+          },
+          "scheduleId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "taken": {
+            "type": "boolean"
+          },
+          "dose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "plannedDose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "notedTime": {
+            "type": "string"
+          },
+          "rev": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "medicationDefId",
+          "scheduleId",
+          "date",
+          "time",
+          "timestamp",
+          "taken",
+          "dose",
+          "plannedDose",
+          "notedTime",
+          "rev"
         ]
       },
       "SymptomDefDto": {
@@ -12179,6 +12658,24 @@
             "items": {
               "$ref": "#/components/schemas/TherapyWeekDto"
             }
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TherapyEffectDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "energyDaysBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "energyDaysAfter": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -12375,6 +12872,13 @@
               "null"
             ],
             "format": "double"
+          },
+          "energy": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
           }
         },
         "required": [
@@ -12453,6 +12957,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VitalDto"
+            }
+          },
+          "standing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandingIntakeDto"
             }
           }
         },

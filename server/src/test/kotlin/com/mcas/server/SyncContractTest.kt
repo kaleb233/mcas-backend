@@ -53,7 +53,10 @@ class SyncContractTest {
                     )
                 }
             }
-            val failures = parts.map { it.get() }.onEach { (history, result) -> println("${history.name}: $result") }.flatMap { it.second.failures }
+            val failures = parts.map { it.get() }.onEach { (history, result) ->
+                println("${history.name}: $result")
+                for (failure in result.failures) println("    " + failure.lineSequence().first())
+            }.flatMap { it.second.failures }
             assertEquals(emptyList(), failures.take(5), "${failures.size} histories failed")
         } finally {
             pool.shutdownNow()
