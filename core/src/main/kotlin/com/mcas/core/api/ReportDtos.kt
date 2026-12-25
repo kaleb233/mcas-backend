@@ -116,6 +116,8 @@ data class ReportMedicationUseDto(
     val asNeeded: Boolean,
     /** As-needed intakes per 30 days of the period. */
     val per30Days: Double?,
+    /** How many of the [intakes] count without an entry because they are planned (ADR 0023). */
+    val assumed: Int = 0,
 )
 
 /** A therapy phase overlapping the period with its adherence inside the period. */
@@ -124,10 +126,13 @@ data class ReportPhaseDto(
     val schedule: ScheduleDto,
     val planned: Int,
     val taken: Int,
-    /** Days with any medication entry; only those count for the adherence. */
+    /** Days that count for the adherence: those with any medication entry, or all where intakes count without one. */
     val loggedDays: Int,
     val days: Int,
     val ratio: Double?,
+    /** Intakes that count without an entry, and planned ones that were left out. */
+    val assumed: Int = 0,
+    val skipped: Int = 0,
 )
 
 @Serializable

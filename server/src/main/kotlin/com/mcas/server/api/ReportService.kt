@@ -3,12 +3,12 @@ package com.mcas.server.api
 import com.mcas.core.service.DayService
 import com.mcas.core.service.ReactionInputs
 import com.mcas.core.service.ProfileService
+import com.mcas.core.service.StandingIntakes
 import com.mcas.core.service.Validation
 import com.mcas.core.service.toChallengeDto
 import com.mcas.core.service.toEpisodeDto
 import com.mcas.core.service.toScheduleDto
 import com.mcas.core.api.badRequest
-import com.mcas.server.analysis.Adherence
 import com.mcas.core.store.string
 import com.mcas.server.analysis.AnalysisData
 import com.mcas.server.analysis.AnalysisService
@@ -60,7 +60,7 @@ class ReportService(
     private val attachments: AttachmentService,
     private val profiles: ProfileService,
 ) {
-    private class Intake(val medicationDefId: String, val date: String, val time: Long, val dose: Double?, val acute: Boolean)
+    private class Intake(val medicationDefId: String, val date: String, val time: Long, val dose: Double?, val acute: Boolean, val assumed: Boolean = false)
 
     fun doctor(fromRaw: String?, toRaw: String?): DoctorReportDto {
         val now = store.now()
@@ -95,15 +95,16 @@ class ReportService(
                 generatedAt = now,
                 profile = profile,
                 runningPhases = store.list(
-                    conn, Tables.medicationSchedules, "deleted = 0 AND startDate <= ? AND (endDate IS NULL OR endDate >= ?)",
-                    listOf(toS, toS), "startDate",
+                    // One that was switched off on the last day is not running any more.
+                    conn, Tables.medicationSchedules, "deleted = 0 AND startDate <= ? AND (endDate IS NULL OR endDate > ? OR endDate = ? AND countsUntil = 0)",
+                    listOf(toS, toS, toS), "startDate",
                 ).map { it.toScheduleDto() },
                 summary = summary(conn, data, inputs, fromS, toS),
                 weeks = weeks(data, from, to),
                 symptoms = symptoms(conn, fromS, toS),
                 reactions = reactions,
-                medications = medicationUse(conn, intakes.filter { it.date in fromS..toS }, data.days),
-                phases = phases(conn, intakes, from, to, today),
+                medications = medicationUse(conn, (intakes + planned(conn, from, to, now)).filter { it.date in fromS..toS }, data.days),
+                phases = phases(data, minOf(today, to)),
                 labs = labValues.groupBy { it.labTestId }.map { (testId, values) -> ReportLabDto(testId, values) },
                 tryptase = labReport.tryptase.filter { it.date in fromS..toS || it.resultId in linkedTryptase }.sortedBy { it.date },
                 triggers = triggers,
@@ -226,6 +227,11 @@ class ReportService(
         )
     }
 
+    /** The planned intakes that count without an entry and were due by [now] (ADR 0023). */
+    private fun planned(conn: Sql, from: LocalDate, to: LocalDate, now: Long): List<Intake> = StandingIntakes.between(conn, from, to, zone)
+        .filter { it.taken && it.timestamp <= now }
+        .map { Intake(it.medicationDefId, it.date, it.timestamp, it.dose, acute = false, assumed = true) }
+
     /** Episodes in the period and critical reactions without one, oldest first. */
     private fun reactions(conn: Sql, inputs: ReactionInputs, intakes: List<Intake>, fromS: String, toS: String): List<ReportReactionDto> {
         val episodes = store.list(conn, Tables.episodes, "deleted = 0 AND date BETWEEN ? AND ?", listOf(fromS, toS)).map { it.toEpisodeDto() }
@@ -278,36 +284,27 @@ class ReportService(
                 intakes = list.size,
                 days = list.map { it.date }.distinct().size,
                 asNeeded = rescue,
-                per30Days = if (rescue && days > 0) Stats.round(list.size * 30.0 / days, 1) else null,
+                per30Days = if (rescue && days > 0) Stats.round(list.count { !it.assumed } * 30.0 / days, 1) else null,
+                assumed = list.count { it.assumed },
             )
         }.sortedWith(compareBy({ it.asNeeded }, { -it.intakes }))
     }
 
-    /** Phases overlapping the period, with the adherence inside the period (only logged days count). */
-    private fun phases(conn: Sql, intakes: List<Intake>, from: LocalDate, to: LocalDate, today: LocalDate): List<ReportPhaseDto> {
-        val fromS = from.toString()
-        val toS = to.toString()
-        val inPeriod = intakes.filter { it.date in fromS..toS }
-        val logged = inPeriod.map { LocalDate.parse(it.date) }.toSet()
-        return store.list(
-            conn, Tables.medicationSchedules, "deleted = 0 AND startDate <= ? AND (endDate IS NULL OR endDate >= ?)",
-            listOf(toS, fromS), "startDate",
-        ).map { it.toScheduleDto() }.map { schedule ->
-            val start = maxOf(LocalDate.parse(schedule.startDate), from)
-            val end = minOf(schedule.endDate?.let(LocalDate::parse) ?: to, to)
-            val counts = inPeriod.filter { it.medicationDefId == schedule.medicationDefId }
-                .groupingBy { LocalDate.parse(it.date) }.eachCount()
-            val result = Adherence.compute(start, end, schedule.timesPerDay, counts, logged, minOf(today, to))
+    /** Phases overlapping the period, with the adherence inside the period up to [last]. */
+    private fun phases(data: AnalysisData, last: LocalDate): List<ReportPhaseDto> =
+        data.schedules.filter { it.phase.start <= data.to && (it.phase.end ?: data.to) >= data.from }.map { schedule ->
+            val result = data.intakes.adherence(schedule.medicationId, schedule.phase, data.from, last)
             ReportPhaseDto(
-                schedule = schedule,
+                schedule = schedule.dto,
                 planned = result.planned,
                 taken = result.taken,
                 loggedDays = result.loggedDays,
                 days = result.days.size,
                 ratio = result.ratio?.let { Stats.round(it, 3) },
+                assumed = result.assumed,
+                skipped = result.skipped,
             )
         }
-    }
 
     private fun foods(conn: Sql): ReportFoodsDto {
         val byTolerance = conn.query(

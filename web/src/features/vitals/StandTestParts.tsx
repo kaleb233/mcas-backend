@@ -446,7 +446,7 @@ export function ConditionsCard({ evaluation }: { evaluation: StandTestEvaluation
       t('standTest.condMeds'),
       c.medications.length
         ? c.medications
-            .map((m) => `${meds.get(m.medicationDefId)?.name ?? '?'}${m.dose != null ? ` ${m.dose.toLocaleString(currentLocale())} ${meds.get(m.medicationDefId)?.unit ?? ''}` : ''} (${timeOf(m.timestamp)})`)
+            .map((m) => `${meds.get(m.medicationDefId)?.name ?? '?'}${m.dose != null ? ` ${m.dose.toLocaleString(currentLocale())} ${meds.get(m.medicationDefId)?.unit ?? ''}` : ''} (${timeOf(m.timestamp)}${m.assumed ? `, ${t('standing.assumed')}` : ''})`)
             .join(', ')
         : t('standTest.none'),
     ],

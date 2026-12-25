@@ -6,32 +6,20 @@ import {
   Group,
   List,
   Modal,
-  NumberInput,
   Paper,
-  Select,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Table,
   Text,
-  Textarea,
   Title,
   Tooltip,
 } from '@mantine/core';
-import { DatePickerInput } from '@mantine/dates';
-import { IconAlertTriangle, IconArrowDownRight, IconArrowUpRight, IconCalendar, IconInfoCircle, IconMinus, IconPlus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowDownRight, IconArrowUpRight, IconInfoCircle, IconMinus, IconPlus } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import type { TFunction } from 'i18next';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  useCatalog,
-  useChangeSchedule,
-  useDeleteSchedule,
-  useSaveSchedule,
-  useScheduleSuggestions,
-  useSchedules,
-  useTherapyReport,
-} from '../../api/hooks';
+import { useCatalog, useResumeMedication, useScheduleSuggestions, useSchedules, useTherapyReport } from '../../api/hooks';
 import type {
   AdherenceDto,
   CatalogDto,
@@ -43,16 +31,14 @@ import type {
 import { EChart, type ChartOption } from '../../components/EChart';
 import { currentLocale } from '../../i18n';
 import { formatNumber, formatPercent } from '../../lib/analysis';
-import { defaultRampUp } from '../../lib/challenges';
-import { formatDateShort, ISO, today } from '../../lib/dates';
+import { formatDateShort, ISO, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { planText, regularMedications, type RegularMedication } from '../../lib/standing';
 import { useModalItem } from '../../lib/useModalItem';
+import { adherenceText, PhaseForm, type PhaseTarget } from './PhaseForm';
+import { StandingCards } from './StandingCards';
 
-type PhaseTarget =
-  | { mode: 'new'; suggestion?: ScheduleSuggestionDto }
-  | { mode: 'edit'; phase: ScheduleDto }
-  | { mode: 'change'; phase: ScheduleDto };
-
+/** The regular medication: what is taken now, how it was before, and what happened after each change. */
 export function TherapyPanel() {
   const { t } = useTranslation();
   const catalog = useCatalog();
@@ -63,10 +49,16 @@ export function TherapyPanel() {
   const phases = schedules.data ?? [];
   const meds = new Map((catalog.data?.medications ?? []).map((med) => [med.id, med]));
   const adherence = new Map((report.data?.adherence ?? []).map((item) => [item.scheduleId, item]));
+  const medications = regularMedications(phases, today(), (id) => meds.get(id)?.name ?? '');
+  const current = medications.filter((item) => item.state !== 'ENDED');
+  const over = new Map(medications.filter((item) => item.state === 'ENDED').map((item) => [item.phase.id, item]));
 
   return (
     <Stack gap="lg">
-      <Group justify="flex-end">
+      <Group justify="space-between" align="flex-start">
+        <Text size="sm" c="dimmed" maw={640}>
+          {t('therapy.intro')} {t('therapy.discuss')}
+        </Text>
         <Button leftSection={<IconPlus size={18} />} onClick={() => editing.open({ mode: 'new' })}>
           {t('therapy.newPhase')}
         </Button>
@@ -76,17 +68,14 @@ export function TherapyPanel() {
           {t('therapy.noPhases')}
         </Alert>
       )}
+      {catalog.data && current.length > 0 && <StandingCards items={current} catalog={catalog.data} adherence={adherence} onOpen={editing.open} />}
       {phases.length > 0 && (
         <Paper className="mcas-card" p="md">
           <Title order={5} mb="sm">
             {t('therapy.timeline')}
           </Title>
           <PhaseTimeline phases={phases} catalog={catalog.data} />
-        </Paper>
-      )}
-      {phases.length > 0 && (
-        <Paper className="mcas-card" p="md">
-          <Table.ScrollContainer minWidth={760}>
+          <Table.ScrollContainer minWidth={760} mt="lg">
             <Table highlightOnHover verticalSpacing="xs">
               <Table.Thead>
                 <Table.Tr>
@@ -110,8 +99,8 @@ export function TherapyPanel() {
                       phase={phase}
                       catalog={catalog.data}
                       adherence={adherence.get(phase.id)}
+                      over={over.get(phase.id)}
                       onEdit={() => editing.open({ mode: 'edit', phase })}
-                      onChange={() => editing.open({ mode: 'change', phase })}
                     />
                   ))}
               </Table.Tbody>
@@ -156,9 +145,11 @@ export function TherapyPanel() {
             {t('therapy.caveat')}
           </Alert>
           <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
-            {report.data?.changes.map((change) => (
-              <BeforeAfterCard key={`${change.scheduleId}-${change.kind}`} change={change} catalog={catalog.data} />
-            ))}
+            {[...(report.data?.changes ?? [])]
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .map((change) => (
+                <BeforeAfterCard key={`${change.scheduleId}-${change.kind}`} change={change} catalog={catalog.data} />
+              ))}
           </SimpleGrid>
         </Stack>
       )}
@@ -166,7 +157,7 @@ export function TherapyPanel() {
         opened={editing.opened}
         onClose={editing.close}
         onExitTransitionEnd={editing.onExitTransitionEnd}
-        title={<Text fw={700}>{editing.item?.mode === 'change' ? t('therapy.changeDose') : t('therapy.tabs.phases')}</Text>}
+        title={<Text fw={700}>{t(editing.item ? FORM_TITLES[editing.item.mode] : 'therapy.tabs.phases')}</Text>}
         size="lg"
       >
         {editing.item !== null && catalog.data && (
@@ -182,59 +173,69 @@ export function TherapyPanel() {
   );
 }
 
-function doseLabel(phase: { dose: number | null; timesPerDay: number | null }, unit: string, t: TFunction) {
-  const dose = phase.dose !== null ? `${phase.dose.toLocaleString()} ${unit}` : '';
-  const times = phase.timesPerDay !== null ? t('therapy.perDay', { value: phase.timesPerDay }) : '';
-  return [dose, times].filter(Boolean).join(' · ') || '–';
-}
+const FORM_TITLES = { new: 'therapy.newPhase', edit: 'therapy.editPhase', change: 'therapy.changeTitle' };
 
 function PhaseRow({
   phase,
   catalog,
   adherence,
+  over,
   onEdit,
-  onChange,
 }: {
   phase: ScheduleDto;
   catalog: CatalogDto | undefined;
   adherence: AdherenceDto | undefined;
+  /** Set on the last phase of a medication that is not taken any more. */
+  over: RegularMedication | undefined;
   onEdit: () => void;
-  onChange: () => void;
 }) {
   const { t } = useTranslation();
   const locale = currentLocale();
+  const resume = useResumeMedication();
   const med = catalog?.medications.find((item) => item.id === phase.medicationDefId);
   return (
     <Table.Tr style={{ cursor: 'pointer' }} onClick={onEdit}>
       <Table.Td fw={600}>{med?.name ?? '?'}</Table.Td>
-      <Table.Td>{formatDateShort(phase.startDate, locale)}</Table.Td>
-      <Table.Td>{phase.endDate ? formatDateShort(phase.endDate, locale) : <Badge variant="light">{t('therapy.ongoing')}</Badge>}</Table.Td>
-      <Table.Td>{doseLabel(phase, med?.unit ?? '', t)}</Table.Td>
+      <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateShort(phase.startDate, locale)}</Table.Td>
+      <Table.Td style={{ whiteSpace: 'nowrap' }}>
+        <Group gap={6}>
+          {phase.endDate && formatDateShort(phase.endDate, locale)}
+          {phase.startDate > today() ? (
+            <Badge variant="light" color="gray">
+              {t('therapy.planned')}
+            </Badge>
+          ) : (
+            !phase.endDate && <Badge variant="light">{t('therapy.ongoing')}</Badge>
+          )}
+        </Group>
+      </Table.Td>
+      <Table.Td>{planText(phase, med?.unit ?? '', t, locale)}</Table.Td>
       <Table.Td>{phase.rampUpDays ?? 0}</Table.Td>
       <Table.Td>
         {adherence?.last28Ratio !== null && adherence?.last28Ratio !== undefined ? (
-          <Tooltip label={t('therapy.adherenceHint')} withArrow multiline w={260}>
+          <Tooltip label={adherenceText(adherence, t)} withArrow multiline w={260}>
             <Text size="sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
               {formatPercent(adherence.last28Ratio, locale)}
             </Text>
           </Tooltip>
         ) : (
           <Text size="xs" c="dimmed">
-            {phase.timesPerDay === null ? t('therapy.noPlan') : '–'}
+            {phase.timesPerDay === null || phase.timesPerDay === undefined ? t('therapy.noPlan') : '–'}
           </Text>
         )}
       </Table.Td>
       <Table.Td>
-        {!phase.endDate && (
+        {over && (
           <Button
             size="xs"
             variant="subtle"
+            loading={resume.isPending}
             onClick={(event) => {
               event.stopPropagation();
-              onChange();
+              resume.mutateAsync({ id: over.medicationId, input: { baseRev: over.rev } }).catch(notifyError);
             }}
           >
-            {t('therapy.changeDose')}
+            {t('therapy.takeAgain')}
           </Button>
         )}
       </Table.Td>
@@ -252,7 +253,7 @@ function SuggestionRow({ suggestion, catalog, onAdopt }: { suggestion: ScheduleS
         <Text fw={600}>{med?.name ?? '?'}</Text>
         <Text size="xs" c="dimmed">
           {formatDateShort(suggestion.startDate, locale)} – {suggestion.endDate ? formatDateShort(suggestion.endDate, locale) : t('therapy.ongoing')} ·{' '}
-          {doseLabel(suggestion, med?.unit ?? '', t)} · {t('therapy.intakeDays', { value: suggestion.intakeDays })}
+          {planText(suggestion, med?.unit ?? '', t, locale)} · {t('therapy.intakeDays', { value: suggestion.intakeDays })}
         </Text>
       </Stack>
       <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={onAdopt}>
@@ -268,7 +269,9 @@ function PhaseTimeline({ phases, catalog }: { phases: ScheduleDto[]; catalog: Ca
   const locale = currentLocale();
   const now = today();
   const first = phases.reduce((min, phase) => (phase.startDate < min ? phase.startDate : min), now);
-  const last = phases.reduce((max, phase) => ((phase.endDate ?? now) > max ? (phase.endDate ?? now) : max), now);
+  // Two weeks of an open phase that starts later, so there is something to see of it.
+  const reach = (phase: ScheduleDto) => phase.endDate ?? (phase.startDate > now ? shiftDate(phase.startDate, 13) : now);
+  const last = phases.reduce((max, phase) => (reach(phase) > max ? reach(phase) : max), now);
   const total = Math.max(1, dayjs(last).diff(dayjs(first), 'day') + 1);
   const position = (date: string) => (dayjs(date).diff(dayjs(first), 'day') / total) * 100;
   const rows = new Map<string, ScheduleDto[]>();
@@ -288,12 +291,13 @@ function PhaseTimeline({ phases, catalog }: { phases: ScheduleDto[]; catalog: Ca
             <Box pos="relative" h={24} style={{ flex: 1, background: 'var(--mcas-surface-container)', borderRadius: 6 }}>
               {list.map((phase) => {
                 const left = position(phase.startDate);
-                const width = Math.max(0.8, position(dayjs(phase.endDate ?? now).add(1, 'day').format(ISO)) - left);
+                // An open phase goes on, also beyond today when something later is planned.
+                const width = Math.max(0.8, position(dayjs(phase.endDate ?? last).add(1, 'day').format(ISO)) - left);
                 return (
                   <Tooltip
                     key={phase.id}
                     withArrow
-                    label={`${formatDateShort(phase.startDate, locale)} – ${phase.endDate ? formatDateShort(phase.endDate, locale) : t('therapy.ongoing')} · ${doseLabel(phase, unit(medicationId), t)}`}
+                    label={`${formatDateShort(phase.startDate, locale)} – ${phase.endDate ? formatDateShort(phase.endDate, locale) : t('therapy.ongoing')} · ${planText(phase, unit(medicationId), t, locale)}`}
                   >
                     <Box
                       pos="absolute"
@@ -305,7 +309,7 @@ function PhaseTimeline({ phases, catalog }: { phases: ScheduleDto[]; catalog: Ca
                       style={{ borderRadius: 5, borderLeft: '3px solid var(--mantine-primary-color-filled)', overflow: 'hidden' }}
                     >
                       <Text size="10px" px={4} lh="20px" truncate>
-                        {doseLabel(phase, unit(medicationId), t)}
+                        {planText(phase, unit(medicationId), t, locale)}
                       </Text>
                     </Box>
                   </Tooltip>
@@ -329,6 +333,8 @@ function PhaseTimeline({ phases, catalog }: { phases: ScheduleDto[]; catalog: Ca
   );
 }
 
+type Metric = 'burden' | 'energy';
+
 const SEGMENT_COLORS: Record<string, string> = { EARLIER: '#cfd8dc', BEFORE: '#e65100', RAMP_UP: '#90a4ae', AFTER: '#006b5e' };
 
 const CATEGORY_ICONS: Record<string, ReactNode> = {
@@ -337,11 +343,15 @@ const CATEGORY_ICONS: Record<string, ReactNode> = {
   NO_CLEAR_DIFFERENCE: <IconMinus size={12} />,
 };
 
-function EffectRow({ effect }: { effect: TherapyEffectDto }) {
+function EffectRow({ effect, children }: { effect: TherapyEffectDto; children?: ReactNode }) {
   const { t } = useTranslation();
   const locale = currentLocale();
   const digits = effect.metric === 'BURDEN' ? 2 : 1;
-  const color = effect.category === 'LOWER' ? 'teal' : effect.category === 'HIGHER' ? 'red' : 'gray';
+  // More energy is better, fewer reactions and less burden are.
+  const energy = effect.metric === 'ENERGY';
+  const better = energy ? 'HIGHER' : 'LOWER';
+  const color = effect.category === better ? 'teal' : effect.category === 'LOWER' || effect.category === 'HIGHER' ? 'red' : 'gray';
+  const improvement = energy ? effect.high : effect.low !== null ? -effect.low : null;
   return (
     <Stack gap={2}>
       <Group justify="space-between" wrap="nowrap" align="flex-start">
@@ -355,6 +365,7 @@ function EffectRow({ effect }: { effect: TherapyEffectDto }) {
       <Text size="sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
         {t('therapy.beforeShort')} {formatNumber(effect.before, locale, digits)} → {t('therapy.afterShort')} {formatNumber(effect.after, locale, digits)}
       </Text>
+      {children}
       {effect.low !== null && effect.high !== null && effect.diff !== null && (
         <Text size="xs" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>
           {t('therapy.diff', {
@@ -362,7 +373,7 @@ function EffectRow({ effect }: { effect: TherapyEffectDto }) {
             low: formatNumber(effect.low, locale, digits),
             high: formatNumber(effect.high, locale, digits),
           })}
-          {effect.category === 'NO_CLEAR_DIFFERENCE' && effect.low < 0 && ` · ${t('therapy.notExcluded', { value: formatNumber(-effect.low, locale, digits) })}`}
+          {effect.category === 'NO_CLEAR_DIFFERENCE' && improvement !== null && improvement > 0 && ` · ${t('therapy.notExcluded', { value: formatNumber(improvement, locale, digits) })}`}
         </Text>
       )}
     </Stack>
@@ -373,24 +384,28 @@ function BeforeAfterCard({ change, catalog }: { change: TherapyChangeDto; catalo
   const { t } = useTranslation();
   const locale = currentLocale();
   const name = (id: string | null) => catalog?.medications.find((med) => med.id === id)?.name ?? catalog?.foods.find((food) => food.id === id)?.name ?? '?';
+  const effects = [change.reactions, change.burden, ...(change.energy ? [change.energy] : [])];
   const notes: string[] = [];
-  if (change.burden.beforeAboveUsual || change.reactions.beforeAboveUsual) notes.push(t('therapy.aboveUsual'));
-  if (change.burden.daySelectionSensitive || change.reactions.daySelectionSensitive) notes.push(t('therapy.sensitive'));
-  if (change.reactions.category === 'NO_CLEAR_DIFFERENCE' || change.burden.category === 'NO_CLEAR_DIFFERENCE') notes.push(t('therapy.lowPower'));
+  if (effects.some((effect) => effect.beforeAboveUsual)) notes.push(t('therapy.aboveUsual'));
+  if (effects.some((effect) => effect.daySelectionSensitive)) notes.push(t('therapy.sensitive'));
+  if (effects.some((effect) => effect.category === 'NO_CLEAR_DIFFERENCE')) notes.push(t('therapy.lowPower'));
+  const weeksWith = (metric: Metric) => change.weeks.filter((week) => week[metric] !== null && week[metric] !== undefined).length;
+  const [metric, setMetric] = useState<Metric>(weeksWith('energy') > weeksWith('burden') ? 'energy' : 'burden');
+  const label = t(`therapy.metrics.${metric === 'energy' ? 'ENERGY' : 'BURDEN'}`);
 
   const option: ChartOption = {
     grid: { left: 36, right: 8, top: 10, bottom: 22 },
     tooltip: { trigger: 'axis' },
     xAxis: { type: 'category', data: change.weeks.map((week) => formatDateShort(week.weekStart, locale)), axisLabel: { fontSize: 9 } },
-    yAxis: { type: 'value', minInterval: 0.5, axisLabel: { fontSize: 9 } },
+    yAxis: metric === 'energy' ? { type: 'value', min: -3, max: 3, interval: 3, axisLabel: { fontSize: 9 } } : { type: 'value', minInterval: 0.5, axisLabel: { fontSize: 9 } },
     series: [
       {
-        name: t('therapy.metrics.BURDEN'),
+        name: label,
         type: 'bar',
         barMaxWidth: 12,
         data: change.weeks.map((week) => ({
-          value: week.burden,
-          itemStyle: { color: SEGMENT_COLORS[week.segment] ?? SEGMENT_COLORS.EARLIER, borderRadius: [3, 3, 0, 0] },
+          value: week[metric] ?? null,
+          itemStyle: { color: SEGMENT_COLORS[week.segment] ?? SEGMENT_COLORS.EARLIER, borderRadius: (week[metric] ?? 0) < 0 ? [0, 0, 3, 3] : [3, 3, 0, 0] },
         })),
       },
     ],
@@ -418,12 +433,30 @@ function BeforeAfterCard({ change, catalog }: { change: TherapyChangeDto; catalo
         </Text>
         <EffectRow effect={change.reactions} />
         <EffectRow effect={change.burden} />
+        {change.energy && (
+          <EffectRow effect={change.energy}>
+            <Text size="xs" c="dimmed">
+              {t('therapy.energyDays', { before: change.energyDaysBefore ?? 0, after: change.energyDaysAfter ?? 0 })}
+            </Text>
+          </EffectRow>
+        )}
         {change.weeks.length > 0 && (
           <Stack gap={2}>
             <Group justify="space-between" wrap="wrap" gap={6}>
-              <Text size="xs" c="dimmed">
-                {t('therapy.weeks')} · {t('therapy.metrics.BURDEN')}
-              </Text>
+              <Group gap={6}>
+                <Text size="xs" c="dimmed">
+                  {t('therapy.weeks')}
+                </Text>
+                <SegmentedControl
+                  size="xs"
+                  value={metric}
+                  onChange={(value) => setMetric(value as Metric)}
+                  data={[
+                    { value: 'energy', label: t('therapy.weeksEnergy') },
+                    { value: 'burden', label: t('therapy.weeksBurden') },
+                  ]}
+                />
+              </Group>
               <Group gap={8}>
                 {Object.entries(SEGMENT_COLORS)
                   .filter(([segment]) => change.weeks.some((week) => week.segment === segment))
@@ -463,203 +496,5 @@ function BeforeAfterCard({ change, catalog }: { change: TherapyChangeDto; catalo
         )}
       </Stack>
     </Paper>
-  );
-}
-
-function PhaseForm({
-  target,
-  catalog,
-  adherence,
-  onClose,
-}: {
-  target: PhaseTarget;
-  catalog: CatalogDto;
-  adherence: AdherenceDto | undefined;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const locale = currentLocale();
-  const save = useSaveSchedule();
-  const change = useChangeSchedule();
-  const remove = useDeleteSchedule();
-  const phase = target.mode === 'new' ? undefined : target.phase;
-  const suggestion = target.mode === 'new' ? target.suggestion : undefined;
-  const medications = catalog.medications.filter((med) => med.isActive || med.id === phase?.medicationDefId);
-  const [medicationId, setMedicationId] = useState<string | null>(phase?.medicationDefId ?? suggestion?.medicationDefId ?? null);
-  const [start, setStart] = useState<string>(target.mode === 'change' ? today() : (phase?.startDate ?? suggestion?.startDate ?? today()));
-  const [end, setEnd] = useState<string | null>(phase?.endDate ?? suggestion?.endDate ?? null);
-  const [dose, setDose] = useState<number | string>(phase?.dose ?? suggestion?.dose ?? '');
-  const [timesPerDay, setTimesPerDay] = useState<number | string>(phase?.timesPerDay ?? suggestion?.timesPerDay ?? '');
-  const initialRampUp = phase?.rampUpDays ?? defaultRampUp(catalog.medications.find((med) => med.id === medicationId)?.kind);
-  const [rampUp, setRampUp] = useState<number | string>(target.mode === 'change' ? 0 : initialRampUp);
-  const [comment, setComment] = useState(phase?.comment ?? '');
-  const [confirming, setConfirming] = useState(false);
-  const busy = save.isPending || change.isPending;
-  const numberOrNull = (value: number | string) => (value === '' ? null : Number(value));
-
-  const submit = async () => {
-    if (!medicationId) return;
-    try {
-      if (target.mode === 'change') {
-        await change.mutateAsync({
-          id: target.phase.id,
-          input: {
-            date: start,
-            dose: numberOrNull(dose),
-            timesPerDay: numberOrNull(timesPerDay),
-            rampUpDays: numberOrNull(rampUp),
-            comment: comment.trim() || null,
-            baseRev: target.phase.rev,
-          },
-        });
-      } else {
-        await save.mutateAsync({
-          id: phase?.id,
-          input: {
-            medicationDefId: medicationId,
-            startDate: start,
-            endDate: end,
-            dose: numberOrNull(dose),
-            timesPerDay: numberOrNull(timesPerDay),
-            rampUpDays: numberOrNull(rampUp),
-            comment: comment.trim() || null,
-            baseRev: phase?.rev ?? null,
-          },
-        });
-      }
-      onClose();
-    } catch (error) {
-      notifyError(error);
-    }
-  };
-
-  const dateInput = (label: string, value: string | null, onChange: (value: string | null) => void, clearable = false) => (
-    <DatePickerInput
-      label={label}
-      value={value}
-      onChange={(next) => onChange(next ? dayjs(next).format(ISO) : null)}
-      valueFormatter={({ date }) => (date ? formatDateShort(dayjs(date as string).format(ISO), locale) : '')}
-      leftSection={<IconCalendar size={16} />}
-      clearable={clearable}
-      placeholder={clearable ? t('therapy.ongoing') : undefined}
-    />
-  );
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <Stack>
-        <Select
-          label={t('therapy.medication')}
-          data={medications.map((med) => ({ value: med.id, label: med.name }))}
-          value={medicationId}
-          onChange={(value) => {
-            setMedicationId(value);
-            if (!phase) setRampUp(defaultRampUp(catalog.medications.find((med) => med.id === value)?.kind));
-          }}
-          disabled={target.mode !== 'new'}
-          searchable
-          required
-        />
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          {dateInput(target.mode === 'change' ? t('therapy.changeDate') : t('therapy.start'), start, (value) => value && setStart(value))}
-          {target.mode !== 'change' && dateInput(t('therapy.end'), end, setEnd, true)}
-        </SimpleGrid>
-        <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <NumberInput label={t('therapy.dose')} value={dose} onChange={setDose} min={0} decimalScale={3} />
-          <NumberInput label={t('therapy.timesPerDay')} value={timesPerDay} onChange={setTimesPerDay} min={1} max={24} allowDecimal={false} />
-          <NumberInput label={t('therapy.rampUp')} value={rampUp} onChange={setRampUp} min={0} max={180} allowDecimal={false} />
-        </SimpleGrid>
-        <Text size="xs" c="dimmed">
-          {t('therapy.rampUpHint')}
-        </Text>
-        <Textarea label={t('common.comment')} value={comment} onChange={(e) => setComment(e.currentTarget.value)} autosize minRows={1} />
-        {adherence && <AdherenceDetail adherence={adherence} />}
-        <Group justify="space-between" mt="md">
-          {target.mode === 'edit' ? (
-            <Button
-              variant={confirming ? 'filled' : 'subtle'}
-              color="red"
-              loading={remove.isPending}
-              onClick={async () => {
-                if (!confirming) return setConfirming(true);
-                try {
-                  await remove.mutateAsync({ id: target.phase.id, rev: target.phase.rev });
-                  onClose();
-                } catch (error) {
-                  notifyError(error);
-                  setConfirming(false);
-                }
-              }}
-            >
-              {confirming ? t('common.reallyDelete') : t('therapy.deletePhase')}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Group gap="sm">
-            <Button variant="default" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" loading={busy} disabled={!medicationId}>
-              {t('common.save')}
-            </Button>
-          </Group>
-        </Group>
-      </Stack>
-    </form>
-  );
-}
-
-/** Weekly adherence as bars and the last 12 weeks as a day grid. */
-function AdherenceDetail({ adherence }: { adherence: AdherenceDto }) {
-  const { t } = useTranslation();
-  const locale = currentLocale();
-  const recent = useMemo(() => adherence.days.slice(-84), [adherence.days]);
-  const option: ChartOption = {
-    grid: { left: 36, right: 8, top: 10, bottom: 22 },
-    tooltip: { trigger: 'axis', valueFormatter: (value: number) => formatPercent(value, locale) },
-    xAxis: { type: 'category', data: adherence.weeks.map((week) => formatDateShort(week.weekStart, locale)), axisLabel: { fontSize: 9 } },
-    yAxis: { type: 'value', min: 0, max: 1, axisLabel: { fontSize: 9, formatter: (value: number) => formatPercent(value, locale) } },
-    series: [{ name: t('therapy.adherence'), type: 'bar', barMaxWidth: 12, data: adherence.weeks.map((week) => week.ratio), itemStyle: { color: '#006b5e' } }],
-  };
-  return (
-    <Stack gap={6}>
-      <Text size="sm" fw={500}>
-        {t('therapy.adherence')}
-      </Text>
-      <Text size="xs" c="dimmed">
-        {t('therapy.adherenceDetail', {
-          taken: adherence.taken,
-          planned: adherence.planned,
-          logged: adherence.loggedDays,
-          unlogged: adherence.unloggedDays,
-        })}
-      </Text>
-      {adherence.weeks.some((week) => week.ratio !== null) && <EChart option={option} height={110} />}
-      <Group gap={2}>
-        {recent.map((day) => {
-          const ratio = day.planned > 0 ? Math.min(1, day.taken / day.planned) : null;
-          const background = !day.logged
-            ? 'var(--mcas-surface-container-high)'
-            : ratio === null
-              ? 'var(--mcas-outline-variant)'
-              : ratio >= 1
-                ? 'var(--mantine-color-teal-6)'
-                : ratio > 0
-                  ? 'var(--mantine-color-yellow-5)'
-                  : 'var(--mantine-color-red-6)';
-          return (
-            <Tooltip key={day.date} label={`${formatDateShort(day.date, locale)}: ${day.logged ? `${day.taken}/${day.planned}` : '–'}`} withArrow>
-              <Box w={10} h={10} style={{ borderRadius: 2, background }} />
-            </Tooltip>
-          );
-        })}
-      </Group>
-    </Stack>
   );
 }

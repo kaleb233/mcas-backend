@@ -8,7 +8,9 @@ import com.mcas.core.api.DoctorReportDto
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.LabResultInput
+import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.MedicationDefInput
+import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.MedicationEntryInput
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.StandTestInput
@@ -52,6 +54,34 @@ class ReportTest {
         .toByteArray()
 
     private fun maxRev(services: Services) = services.db.read { conn -> conn.query("SELECT COALESCE(MAX(rev), 0) FROM change_log") { it.getLong(1) }.first() }
+
+    @Test
+    fun `the standing medication is counted as planned, and what was left out is named`() {
+        val clock = TestClock(at("2026-11-30", "12:00"))
+        withServices(clock) { services, _ ->
+            fun medication(name: String) = services.entries.createMedicationDef(MedicationDefInput(name = name, unit = "mg")).id
+            val taken = medication("Cetirizin")
+            val stopped = medication("Famotidin")
+            for (id in listOf(taken, stopped)) {
+                services.schedules.create(ScheduleInput(id, "2026-10-01", null, 10.0, times = listOf("08:00", "22:00"), countsFrom = at("2026-11-21", "00:00")))
+            }
+            services.schedules.note(IntakeExceptionInput(taken, "2026-11-25", "22:00", taken = false, baseRev = 0))
+            services.entries.createMedicationEntry(MedicationEntryInput("2026-11-22", at("2026-11-22", "15:00"), taken, 10.0))
+            val off = services.schedules.list().single { it.medicationDefId == stopped }
+            services.schedules.stop(stopped, ScheduleStopInput(off.rev, ended = true))
+
+            val report = services.reports.doctor("2026-11-01", "2026-11-30")
+            // 21 to 29 November two a day, the 30th until noon one; one left out, one on top.
+            val use = report.medications.single { it.medicationDefId == taken }
+            assertEquals(listOf(19, 18, 10), listOf(use.intakes, use.assumed, use.days))
+            val phase = report.phases.single { it.schedule.medicationDefId == taken }
+            assertEquals(listOf(19, 18, 18, 1), listOf(phase.planned, phase.taken, phase.assumed, phase.skipped))
+            assertEquals(10 to 30, phase.loggedDays to phase.days)
+            assertEquals(0.947, phase.ratio)
+            assertEquals(listOf(taken), report.runningPhases.map { it.medicationDefId }, "the other was switched off today")
+            assertEquals(2, report.phases.size)
+        }
+    }
 
     @Test
     fun `the report puts the period together with the existing rules`() = withServices { services, _ ->

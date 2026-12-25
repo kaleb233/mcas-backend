@@ -186,6 +186,16 @@ data class ScheduleDto(
     val rev: Long,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Clock times of a day, sorted, as `HH:mm`. With them [timesPerDay] is their number. */
+    val times: List<String> = emptyList(),
+    /** 1: every day; n: every n-th day from [startDate]. */
+    val everyDays: Int = 1,
+    /** From this moment on (epoch ms) every planned intake counts without an entry (ADR 0023); 0: never. */
+    val countsFrom: Long = 0,
+    /** Switched off at this moment (epoch ms): later intakes of the last day do not count; 0: not switched off. */
+    val countsUntil: Long = 0,
+    /** Switched off until further notice; false for a phase that has ended. */
+    val paused: Boolean = false,
 )
 
 @Serializable
@@ -202,9 +212,18 @@ data class ScheduleInput(
     val id: String? = null,
     /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
     val createdAt: Long? = null,
+    /** As in [ScheduleDto]. When updating, a field that is left out (or null) keeps its value; `[]` and 0 clear it. */
+    val times: List<String>? = null,
+    val everyDays: Int? = null,
+    val countsFrom: Long? = null,
+    val countsUntil: Long? = null,
+    val paused: Boolean? = null,
 )
 
-/** Ends a phase the day before [date] and starts a new one with the new dose from [date]. */
+/**
+ * Another dose, other times or another rhythm from [date] on: ends the phase the day before and starts a new one. With
+ * [until] the phase goes on as it was on the day after.
+ */
 @Serializable
 data class ScheduleChangeInput(
     val date: String,
@@ -214,6 +233,39 @@ data class ScheduleChangeInput(
     val comment: String? = null,
     val baseRev: Long? = null,
     /** Client-generated UUID of the new phase; repeating the change returns that phase. */
+    val newId: String? = null,
+    /** Last day of the change; without it the change stays. */
+    val until: String? = null,
+    /** Clock times of the new phase; left out they stay. */
+    val times: List<String>? = null,
+    val everyDays: Int? = null,
+    /** Client-generated UUID of the phase after [until]. */
+    val returnId: String? = null,
+)
+
+/** Switches a medication off: from this moment on nothing counts any more. */
+@Serializable
+data class ScheduleStopInput(
+    /** The highest `rev` of the medication's phases as the person saw them. */
+    val baseRev: Long? = null,
+    /** First day on which it is taken again; without it, it stays off until it is switched on. */
+    val resumeOn: String? = null,
+    /** Ended for good, not only switched off. */
+    val ended: Boolean = false,
+    /** When the person did it (epoch ms); default: now. Repeating the call with the same moment changes nothing. */
+    val at: Long? = null,
+    /** Client-generated UUID of the phase that starts on [resumeOn]. */
+    val newId: String? = null,
+)
+
+/** Switches a medication on again, with the dose and times it had. */
+@Serializable
+data class ScheduleResumeInput(
+    /** The highest `rev` of the medication's phases as the person saw them. */
+    val baseRev: Long? = null,
+    /** When the person did it (epoch ms); default: now. */
+    val at: Long? = null,
+    /** Client-generated UUID of the new phase; not needed where the last one goes on. */
     val newId: String? = null,
 )
 
@@ -226,6 +278,58 @@ data class ScheduleSuggestionDto(
     val timesPerDay: Int?,
     val dose: Double?,
     val intakeDays: Int,
+    /** Usual clock times (`HH:mm`), one per intake of a day; empty where they vary too much. */
+    val times: List<String> = emptyList(),
+)
+
+/**
+ * One planned intake of the standing medication. It counts without an entry, unless the person noted that it went
+ * differently: left out ([taken] false) or with another dose.
+ */
+@Serializable
+data class StandingIntakeDto(
+    val medicationDefId: String,
+    val scheduleId: String,
+    val date: String,
+    /** `HH:mm` */
+    val time: String,
+    val timestamp: Long,
+    val taken: Boolean,
+    /** The dose that counts, and the planned one. */
+    val dose: Double?,
+    val plannedDose: Double?,
+    /** The time under which the person's note is kept, to be sent when changing it; [time] unless the plan was corrected since. */
+    val notedTime: String,
+    /** `rev` of the note, the baseRev for changing it; 0: there is none. */
+    val rev: Long,
+)
+
+/** What the person noted about one planned intake (ADR 0023). */
+@Serializable
+data class IntakeExceptionDto(
+    val id: String,
+    val medicationDefId: String,
+    val date: String,
+    val time: String,
+    val taken: Boolean,
+    /** Another dose than planned; null: the planned one. */
+    val dose: Double?,
+    val rev: Long,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+/** One planned intake that went differently, or as planned after all ([taken] without [dose]). */
+@Serializable
+data class IntakeExceptionInput(
+    val medicationDefId: String,
+    val date: String,
+    /** The planned time or, where there is a note already, [StandingIntakeDto.notedTime]; `HH:mm`. */
+    val time: String,
+    val taken: Boolean,
+    val dose: Double? = null,
+    /** 0: nothing noted yet. */
+    val baseRev: Long,
 )
 
 // ---- Food challenges -----------------------------------------------------------------------
@@ -519,6 +623,8 @@ data class DayDetailDto(
     val attachments: List<AttachmentDto>,
     val vitals: List<VitalDto>,
     val standTests: List<StandTestItemDto>,
+    /** Standing medication of the whole day by time, also what is still to come today. */
+    val standing: List<StandingIntakeDto> = emptyList(),
 )
 
 @Serializable
@@ -547,6 +653,8 @@ data class DaySummaryDto(
     val maxEpisodeGrade: Int?,
     /** Resting values per body position (medians outside reactions); only positions measured that day. */
     val vitals: List<DayVitalsDto>,
+    /** Medications of the standing medication that were left out that day, once per intake. */
+    val skippedMedicationIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -577,6 +685,8 @@ data class TimelineDto(
     /** Night entries whose wake time was shifted by +24 h (legacy app bug, see DayService). */
     val shiftedNightIds: List<String>,
     val vitals: List<VitalDto>,
+    /** Standing medication whose time has come, by time. */
+    val standing: List<StandingIntakeDto> = emptyList(),
 )
 
 // ---- History, info, auth -----------------------------------------------------------------

@@ -140,6 +140,7 @@ export interface DayDetailDto {
   attachments: AttachmentDto[];
   vitals: VitalDto[];
   standTests: StandTestItemDto[];
+  standing?: StandingIntakeDto[];
 }
 
 export interface DailyLogDto {
@@ -337,6 +338,19 @@ export interface StandTestReadingDto {
   symptoms?: string[];
 }
 
+export interface StandingIntakeDto {
+  medicationDefId: string;
+  scheduleId: string;
+  date: string;
+  time: string;
+  timestamp: number;
+  taken: boolean;
+  dose: number | null;
+  plannedDose: number | null;
+  notedTime: string;
+  rev: number;
+}
+
 export interface DaySummaryDto {
   date: string;
   dailyLog: DailyLogDto | null;
@@ -351,6 +365,7 @@ export interface DaySummaryDto {
   reactionCount: number;
   maxEpisodeGrade: number | null;
   vitals: DayVitalsDto[];
+  skippedMedicationIds?: string[];
 }
 
 export interface DayMedicationDto {
@@ -575,6 +590,7 @@ export interface TimelineDto {
   dailyLogs: DailyLogDto[];
   shiftedNightIds: string[];
   vitals: VitalDto[];
+  standing?: StandingIntakeDto[];
 }
 
 export interface TriggerReportDto {
@@ -804,6 +820,11 @@ export interface ScheduleDto {
   rev: number;
   createdAt: number;
   updatedAt: number;
+  times?: string[];
+  everyDays?: number;
+  countsFrom?: number;
+  countsUntil?: number;
+  paused?: boolean;
 }
 
 export interface ScheduleInput {
@@ -817,6 +838,11 @@ export interface ScheduleInput {
   baseRev?: number | null;
   id?: string | null;
   createdAt?: number | null;
+  times?: string[] | null;
+  everyDays?: number | null;
+  countsFrom?: number | null;
+  countsUntil?: number | null;
+  paused?: boolean | null;
 }
 
 export interface ScheduleChangeInput {
@@ -827,6 +853,10 @@ export interface ScheduleChangeInput {
   comment?: string | null;
   baseRev?: number | null;
   newId?: string | null;
+  until?: string | null;
+  times?: string[] | null;
+  everyDays?: number | null;
+  returnId?: string | null;
 }
 
 export interface ScheduleSuggestionDto {
@@ -836,6 +866,42 @@ export interface ScheduleSuggestionDto {
   timesPerDay: number | null;
   dose: number | null;
   intakeDays: number;
+  times?: string[];
+}
+
+export interface ScheduleStopInput {
+  baseRev?: number | null;
+  resumeOn?: string | null;
+  ended?: boolean;
+  at?: number | null;
+  newId?: string | null;
+}
+
+export interface ScheduleResumeInput {
+  baseRev?: number | null;
+  at?: number | null;
+  newId?: string | null;
+}
+
+export interface IntakeExceptionDto {
+  id: string;
+  medicationDefId: string;
+  date: string;
+  time: string;
+  taken: boolean;
+  dose: number | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface IntakeExceptionInput {
+  medicationDefId: string;
+  date: string;
+  time: string;
+  taken: boolean;
+  dose?: number | null;
+  baseRev: number;
 }
 
 export interface TherapyReportDto {
@@ -858,6 +924,8 @@ export interface AdherenceDto {
   last28Ratio: number | null;
   weeks: AdherenceWeekDto[];
   days: AdherenceDayDto[];
+  assumed?: number;
+  skipped?: number;
 }
 
 export interface AdherenceWeekDto {
@@ -892,6 +960,9 @@ export interface TherapyChangeDto {
   burden: TherapyEffectDto;
   confounders: TherapyConfounderDto[];
   weeks: TherapyWeekDto[];
+  energy?: TherapyEffectDto | null;
+  energyDaysBefore?: number;
+  energyDaysAfter?: number;
 }
 
 export interface TherapyEffectDto {
@@ -921,6 +992,7 @@ export interface TherapyWeekDto {
   segment: string;
   burden: number | null;
   reactionsPer30: number | null;
+  energy?: number | null;
 }
 
 export interface ChallengeDto {
@@ -1293,6 +1365,7 @@ export interface ConditionMedicationDto {
   medicationDefId: string;
   timestamp: number;
   dose: number | null;
+  assumed?: boolean;
 }
 
 export interface ConditionScheduleDto {
@@ -1300,6 +1373,7 @@ export interface ConditionScheduleDto {
   startDate: string;
   dose: number | null;
   timesPerDay: number | null;
+  everyDays?: number;
 }
 
 export interface StandTestPrecheckDto {
@@ -1465,6 +1539,7 @@ export interface ReportMedicationUseDto {
   days: number;
   asNeeded: boolean;
   per30Days: number | null;
+  assumed?: number;
 }
 
 export interface ReportPhaseDto {
@@ -1474,6 +1549,8 @@ export interface ReportPhaseDto {
   loggedDays: number;
   days: number;
   ratio: number | null;
+  assumed?: number;
+  skipped?: number;
 }
 
 export interface ReportLabDto {

@@ -158,9 +158,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     serve(Endpoints.challengeEvaluation) { io { s.challenges.evaluation(path("id")) } }
     serve(Endpoints.applyVerdict) { io { s.challenges.applyVerdict(path("id"), input) } }
 
-    serve(Endpoints.scheduleSuggestions) { io { s.schedules.suggestions() } }
-    crud(Endpoints.schedules, Tables.medicationSchedules, s.entries, s.schedules::create, s.schedules::update)
-    serve(Endpoints.changeSchedule) { io { s.schedules.change(path("id"), input) } }
+    serve(Endpoints.scheduleSuggestions) { io { s.scheduleSuggestions.list() } }
 
     crud(Endpoints.labTests, Tables.labTests, s.entries, s.labs::createTest, s.labs::updateTest)
     serve(Endpoints.labResultList) { io { s.labs.results(query("testId"), query("episodeId"), query("from"), query("to")) } }

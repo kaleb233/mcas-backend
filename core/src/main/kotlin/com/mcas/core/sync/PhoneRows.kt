@@ -59,6 +59,11 @@ internal class PhoneRows(private val store: RowStore) {
         foodIds = foodIds(fields) ?: stored.foodIds,
     )
 
+    /** Stores what [stored] said under another [id]: sent like something the person has entered. */
+    fun add(sql: Sql, table: SyncTable, id: String, fields: Row, stored: Stored): Long = store.put(
+        sql, table.spec, stored.data + fields + mapOf("id" to id, "updatedAt" to maxOf(now(), stored.updatedAt)), WriteContext.LOCAL,
+    )
+
     private fun foodIds(fields: Row): List<String>? = (fields[Tables.FOOD_IDS] as? List<*>)?.map { it.toString() }
 
     private companion object {

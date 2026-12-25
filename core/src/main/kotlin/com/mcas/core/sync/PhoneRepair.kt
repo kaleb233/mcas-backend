@@ -3,6 +3,7 @@ package com.mcas.core.sync
 import com.mcas.core.merge.FieldValues
 import com.mcas.core.service.WriteContext
 import com.mcas.core.store.References
+import com.mcas.core.store.Row
 import com.mcas.core.store.RowStore
 import com.mcas.core.store.Sql
 import com.mcas.core.store.Stored
@@ -58,10 +59,26 @@ internal class PhoneRepair(private val store: RowStore, private val rows: PhoneR
         for (child in SyncTables.all) {
             for (id in linking(sql, child, table, mine.id)) {
                 val stored = rows.get(sql, child, id)!!
-                child.relinked(child.content(stored).fields, table.name, mine.id, other.id)?.let { rows.change(sql, child, stored, it) }
+                val fields = child.relinked(child.content(stored).fields, table.name, mine.id, other.id) ?: continue
+                if (child.idFor(fields) == null) rows.change(sql, child, stored, fields) else move(sql, child, stored, fields)
             }
         }
         rows.change(sql, table, mine, deleted = true)
+    }
+
+    /** What the id of a row is computed from is another now, so the row becomes another one: one the server may have, too. */
+    private fun move(sql: Sql, table: SyncTable, stored: Stored, fields: Row) {
+        if (stored.deleted) return
+        rows.change(sql, table, stored, deleted = true)
+        val id = table.idFor(fields)!!
+        val other = rows.get(sql, table, id)
+        if (other == null || other.deleted) {
+            rows.add(sql, table, id, fields, stored)
+            return
+        }
+        val merged = GroupMerge.merge(table, listOf(table.blank), fields, table.content(other).fields)
+        rows.change(sql, table, other, merged.fields)
+        if (merged.open.isNotEmpty()) memory.ask(sql, table, id, null, merged.open)
     }
 
     /** The rows of [child], deleted ones too, that may link to the entry [id] of [target]. */
@@ -85,15 +102,15 @@ internal class PhoneRepair(private val store: RowStore, private val rows: PhoneR
     /**
      * No live row keeps a link to a deleted one. A catalogue entry that the server deleted but the phone uses comes
      * back archived; one deleted on the phone that the server uses is asked. Entries of a deleted reaction stay,
-     * without the link – while its deletion is a question they keep it, for the person may keep the reaction.
+     * without the link – while its deletion is a question they keep it, for the person may keep the reaction. The same
+     * goes for what was noted about planned intakes, except that it is deleted with the medication.
      */
     fun fixLinks(sql: Sql) {
         for (child in SyncTables.all) {
             for (fk in child.spec.fks) {
                 val parent = fk.refTable
                 if (Tables.byName(parent)!!.isCatalog) continue
-                val gone = "SELECT id FROM $parent WHERE deleted = 1 AND id NOT IN (SELECT rowId FROM sync_issues WHERE tbl = '$parent')"
-                for (id in rows.ids(sql, child, "t.deleted = 0 AND t.${fk.column} IN ($gone)")) {
+                for (id in rows.ids(sql, child, "t.deleted = 0 AND t.${fk.column} IN (${gone(parent)})")) {
                     rows.change(sql, child, rows.get(sql, child, id)!!, mapOf(fk.column to null))
                 }
             }
@@ -114,8 +131,22 @@ internal class PhoneRepair(private val store: RowStore, private val rows: PhoneR
             rows.change(sql, table, rows.get(sql, table, issue.id)!!, mapOf("isActive" to false))
             memory.save(sql, Issue(issue.table, issue.id, null, issue.fields))
         }
+        dropNotes(sql)
         unlinkMedications(sql)
     }
+
+    /** What was noted about the intakes of a medication that is gone goes with it, and nothing about it is worth a question. */
+    fun dropNotes(sql: Sql) {
+        val table = SyncTables.byName(Tables.intakeExceptions.name)!!
+        for (id in rows.ids(sql, table, "(t.deleted = 0 OR i.rowId IS NOT NULL) AND t.medicationDefId IN (${gone(Tables.medicationDefs.name)})")) {
+            val stored = rows.get(sql, table, id)!!
+            if (!stored.deleted) rows.change(sql, table, stored, deleted = true)
+            memory.close(sql, table.name, id)
+        }
+    }
+
+    /** The rows of [table] that are deleted for good, not just until the person decides. */
+    private fun gone(table: String) = "SELECT id FROM $table WHERE deleted = 1 AND id NOT IN (SELECT rowId FROM sync_issues WHERE tbl = '$table')"
 
     /**
      * The profile names its emergency medications itself; the link to the catalogue is extra and does not count as

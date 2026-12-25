@@ -15,6 +15,7 @@ import { formatDateShort, timeOf, today } from '../../lib/dates';
 import { flagOf, formatLabValue, formatReference, labTestName, ruleFormula } from '../../lib/labs';
 import { sortIntolerances } from '../../lib/profile';
 import { defaultJob, loadJob, reportTitle, type ReportJob } from '../../lib/reports';
+import { isRunning, planText } from '../../lib/standing';
 import { symptomName } from '../../lib/symptoms';
 import { CardFaces, SupplementSheet } from './EmergencyCard';
 
@@ -76,10 +77,6 @@ function Toolbar({ ready, hint, warning }: { ready: boolean; hint: string; warni
   );
 }
 
-function runningPhases<T extends { startDate: string; endDate: string | null }>(phases: T[], date: string): T[] {
-  return phases.filter((phase) => phase.startDate <= date && (phase.endDate === null || phase.endDate >= date));
-}
-
 // ---- Emergency card ------------------------------------------------------------------------------
 
 export function PrintCardPage() {
@@ -103,7 +100,7 @@ export function PrintCardPage() {
       {loaded && profile.data && (
         <div className="mcas-ec-page" ref={root} data-ready={ready ? 'true' : undefined} data-testid="print-card">
           <CardFaces profile={profile.data} onOverflow={setOverflow} />
-          <SupplementSheet profile={profile.data} catalog={catalog.data} phases={runningPhases(schedules.data ?? [], today())} />
+          <SupplementSheet profile={profile.data} catalog={catalog.data} phases={(schedules.data ?? []).filter((phase) => isRunning(phase, today()))} />
           <div className="mcas-ec-check">
             <div className="line" />
             {de('card.checkLine')} / {en('card.checkLine')}
@@ -216,9 +213,7 @@ function ProfileBlock({ profile, report, catalog }: { profile: ProfileDto; repor
               : report.runningPhases
                   .map((phase) => {
                     const med = meds.get(phase.medicationDefId);
-                    const dose = phase.dose !== null ? ` ${formatNumber(phase.dose, 'de-DE', 2)} ${med?.unit ?? ''}` : '';
-                    const times = phase.timesPerDay ? ` × ${phase.timesPerDay}` : '';
-                    return `${med?.name ?? '?'}${dose}${times}`;
+                    return `${med?.name ?? '?'} ${planText(phase, med?.unit ?? '', t, currentLocale())}`;
                   })
                   .join('; ')}
           </td>
@@ -447,7 +442,10 @@ function MedicationsSection({ report, catalog }: { report: DoctorReportDto; cata
             {report.medications.map((use) => (
               <tr key={use.medicationDefId}>
                 <td>{meds.get(use.medicationDefId)?.name ?? '?'}</td>
-                <td>{use.intakes}</td>
+                <td>
+                  {use.intakes}
+                  {use.assumed ? ` ${t('reports.print.assumed', { n: use.assumed })}` : ''}
+                </td>
                 <td>{use.days}</td>
                 <td>{use.asNeeded ? t('reports.print.per30', { n: formatNumber(use.per30Days, locale) }) : ''}</td>
               </tr>
@@ -455,6 +453,7 @@ function MedicationsSection({ report, catalog }: { report: DoctorReportDto; cata
           </tbody>
         </table>
       )}
+      {report.medications.some((use) => use.assumed) && <p className="small muted">{t('reports.print.assumedNote')}</p>}
       {report.phases.length > 0 && (
         <>
           <h3>{t('reports.print.phases')}</h3>
@@ -476,14 +475,12 @@ function MedicationsSection({ report, catalog }: { report: DoctorReportDto; cata
                     <td>
                       {formatDateShort(phase.schedule.startDate, locale)} – {phase.schedule.endDate ? formatDateShort(phase.schedule.endDate, locale) : t('reports.print.ongoing')}
                     </td>
-                    <td>
-                      {phase.schedule.dose !== null ? `${formatNumber(phase.schedule.dose, locale, 2)} ${med?.unit ?? ''}` : '–'}
-                      {phase.schedule.timesPerDay ? ` × ${phase.schedule.timesPerDay}` : ''}
-                    </td>
+                    <td>{planText(phase.schedule, med?.unit ?? '', t, locale)}</td>
                     <td>
                       {phase.ratio !== null
-                        ? t('reports.print.adherenceValue', {
+                        ? t(phase.assumed || phase.skipped ? 'reports.print.adherenceStanding' : 'reports.print.adherenceValue', {
                             ratio: (phase.ratio * 100).toLocaleString(locale, { maximumFractionDigits: 0 }),
+                            skipped: phase.skipped ?? 0,
                             logged: phase.loggedDays,
                             days: phase.days,
                           })

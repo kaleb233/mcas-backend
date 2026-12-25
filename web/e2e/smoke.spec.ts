@@ -210,7 +210,7 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
   await page.keyboard.press('Escape');
   await expect(safety).toBeHidden();
 
-  // Therapy phases: adopt the cromoglicin regimen found in the intakes.
+  // Regular medication: adopt the cromoglicin regimen found in the intakes. It goes on, so the end (the last day of the test data) goes.
   await page.goto('/medications');
   await expect(page.getByRole('heading', { name: 'Vorschläge aus deinen Einnahmen' })).toBeVisible();
   await page
@@ -221,11 +221,14 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
     .getByRole('button', { name: 'Übernehmen' })
     .click();
   dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Datum entfernen' }).click();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Phasen-Zeitleiste' })).toBeVisible();
+  await expect(page.locator('[data-medication="Cromoglicinsaeure"]')).toContainText('Zählt ohne Eintragen als genommen.');
+  await expect(page.getByRole('heading', { name: 'Verlauf' })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Cromoglicinsaeure · Start/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Reaktionen pro 30 Tage').first()).toBeVisible();
+  await expect(page.getByText('Energie (Tagesmittel)').first()).toBeVisible();
   await page.waitForTimeout(400);
   await shot(page, '16-therapy');
 
@@ -234,6 +237,125 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
   await expect(page.getByText('Phasen & Austests')).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, '17-trends-bands');
+});
+
+test('regular medication counts by itself, and only what was different is noted', async ({ page }) => {
+  await login(page);
+  const catalog = (await (await page.request.get('/api/catalog')).json()) as { medications: { id: string; name: string }[] };
+  const cetirizin = catalog.medications.find((med) => med.name === 'Cetirizin')!.id;
+
+  // Set up in the form: without a time it cannot count by itself.
+  await page.goto('/medications');
+  await page.getByRole('button', { name: 'Dauermedikation einrichten' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Medikament' }).click();
+  await page.getByRole('option', { name: 'Ketotifen', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Mindestens eine Uhrzeit')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Uhrzeit', exact: true }).click();
+  await dialog.getByLabel('Uhrzeit 1').fill('07:30');
+  await dialog.getByLabel('Dosis je Einnahme').fill('1');
+  await shot(page, '17b-standing-form');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  const card = page.locator('[data-medication="Ketotifen"]');
+  await expect(card).toContainText('1 mg · 07:30');
+  const taken = card.getByRole('switch', { name: 'Ketotifen wird genommen' });
+  // The track lies over the input itself.
+  const toggle = () => card.locator('.mantine-Switch-track').click();
+  await expect(taken).toBeChecked();
+
+  // Off, off until a day, and on again.
+  await toggle();
+  await expect(card).toContainText('bis auf Weiteres');
+  await expect(taken).not.toBeChecked();
+  await card.getByRole('button', { name: 'Aktionen für Ketotifen' }).click();
+  await page.getByRole('menuitem', { name: 'Wieder ab … ändern' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByText('bis zu einem Tag').click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText('von selbst weiter');
+  await toggle();
+  await expect(taken).toBeChecked();
+  await expect(card).toContainText('seit ');
+
+  // Another dose for a while; after that it is as before.
+  await card.getByRole('button', { name: 'Aktionen für Ketotifen' }).click();
+  await page.getByRole('menuitem', { name: 'Dosis oder Zeiten ändern' }).click();
+  // The calendar of the date field is a dialog, too.
+  dialog = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Speichern' }) });
+  await dialog.getByLabel('Dosis je Einnahme').fill('2');
+  await dialog.getByRole('button', { name: 'Gilt bis' }).click();
+  // The 15th of next month: there on every day this test may run.
+  await page.locator('.mantine-DatePickerInput-calendarHeaderControl[data-direction="next"]').click();
+  await page.locator('.mantine-DatePickerInput-day:not([data-outside])').filter({ hasText: /^15$/ }).click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText('2 mg · 07:30');
+  await expect(card).toContainText('1 mg · 07:30');
+  // Switching off now drops what is planned: it says so before.
+  await toggle();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Entfällt damit: ab/).first()).toBeVisible();
+  await expect(dialog.getByText('Änderungen mit Ärztin/Arzt besprechen.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(taken).toBeChecked();
+
+  // The journal of a day on which it counted already: one click says what was different.
+  const phase = (await api(page, 'post', '/medication-schedules', {
+    medicationDefId: cetirizin,
+    startDate: '2026-11-01',
+    dose: 10,
+    times: ['08:00', '22:00'],
+    countsFrom: Date.parse('2026-11-10T00:00:00+01:00'),
+  })) as { id: string; rev: number };
+  await page.goto('/journal?date=2026-11-19');
+  const day = page.getByTestId('standing-day');
+  await expect(day).toContainText('Cetirizin 10 mg');
+  await day.getByRole('button', { name: /22:00: zählt als genommen/ }).click();
+  await page.getByText('ausgelassen', { exact: true }).click();
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(day.getByText('22:00 · ausgelassen')).toBeVisible();
+  await expect(day.getByText('08:00', { exact: true })).toBeVisible();
+  await shot(page, '17c-standing-journal');
+  // An entry for an intake that counts already is noticed.
+  await page.getByRole('button', { name: 'Medikament', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Medikament' }).click();
+  await page.getByRole('option', { name: 'Cetirizin', exact: true }).click();
+  await dialog.getByLabel('Uhrzeit').fill('08:40');
+  await expect(dialog.getByText('Zählt um 08:00 schon als genommen.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Ended: gone from the cards, still in the history.
+  await page.goto('/medications');
+  const other = page.locator('[data-medication="Cetirizin"]');
+  await expect(other).toContainText('Einmal ausgelassen seit');
+  await other.getByRole('button', { name: 'Aktionen für Cetirizin' }).click();
+  await page.getByRole('menuitem', { name: 'Beenden' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Beenden' }).click();
+  await expect(other).toHaveCount(0);
+  await expect(page.getByRole('row', { name: /Cetirizin/ }).getByRole('button', { name: 'Wieder nehmen' })).toBeVisible();
+
+  const list = async () => (await (await page.request.get('/api/medication-schedules')).json()) as { id: string; rev: number; dose: number }[];
+  // Correcting one that is long over takes nothing away from the days on which it counted.
+  const ended = (await list()).find(({ id }) => id === phase.id)!;
+  await api(page, 'put', `/medication-schedules/${phase.id}`, { ...ended, endDate: '2026-11-30', countsUntil: 0, baseRev: ended.rev });
+  await page.reload();
+  await page.getByRole('row', { name: /Cetirizin/ }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Notiz').fill('andere Packung');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await page.goto('/journal?date=2026-11-19');
+  await expect(day.getByText('22:00 · ausgelassen')).toBeVisible();
+
+  // The phases go again, so the tests after this one start as before.
+  for (const item of (await list()).filter(({ id, dose }) => id === phase.id || dose <= 2)) {
+    await page.request.delete(`/api/medication-schedules/${item.id}?baseRev=${item.rev}`, { headers: { 'X-Requested-With': 'mcas' } });
+  }
 });
 
 /** Node's Buffer without Node types (the e2e files are type-checked with the web settings). */
@@ -264,7 +386,7 @@ async function syntheticPhoto(page: Page, hue: number): Promise<unknown> {
 
 const MINI_PDF = '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n';
 
-async function api(page: Page, method: 'post', path: string, data: unknown) {
+async function api(page: Page, method: 'post' | 'put', path: string, data: unknown) {
   const response = await page.request[method](`/api${path}`, { data, headers: { 'X-Requested-With': 'mcas' } });
   expect(response.ok()).toBe(true);
   return response.json();

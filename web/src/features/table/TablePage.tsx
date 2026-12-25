@@ -337,7 +337,11 @@ function useColumns(catalog: CatalogDto | undefined, vitalsPosition: string | nu
         cell: ({ row }) => {
           const counts = new Map<string, number>();
           for (const m of row.original.summary?.medications ?? []) counts.set(m.medicationDefId, (counts.get(m.medicationDefId) ?? 0) + 1);
-          return [...counts.entries()].map(([id, count]) => `${meds.get(id)?.name ?? '?'}${count > 1 ? ` ×${count}` : ''}`).join(', ');
+          const skipped = new Set(row.original.summary?.skippedMedicationIds ?? []);
+          return [
+            ...[...counts.entries()].map(([id, count]) => `${meds.get(id)?.name ?? '?'}${count > 1 ? ` ×${count}` : ''}`),
+            ...[...skipped].map((id) => t('standing.skippedName', { name: meds.get(id)?.name ?? '?' })),
+          ].join(', ');
         },
       },
       {

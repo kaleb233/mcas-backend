@@ -8,6 +8,12 @@ import com.mcas.core.analysis.Reactions
 import com.mcas.core.analysis.NightNormalization
 import com.mcas.core.analysis.RestingVitals
 import com.mcas.core.service.DayService
+import com.mcas.core.service.Phase
+import com.mcas.core.service.toPhase
+import com.mcas.core.service.toScheduleDto
+import com.mcas.core.api.ScheduleDto
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.toMap
 import com.mcas.core.store.string
 import com.mcas.core.store.Tables
 import com.mcas.core.store.query
@@ -37,15 +43,16 @@ data class TagObs(val id: String, val tagId: String, val day: Int, val time: Lon
 data class MedObs(val id: String, val medicationId: String, val day: Int, val time: Long)
 
 /** A recorded therapy phase; days are indices into the range (may lie outside it), [endDay] inclusive or open. */
-data class ScheduleObs(
-    val id: String,
-    val medicationId: String,
-    val startDay: Int,
-    val endDay: Int?,
-    val dose: Double?,
-    val timesPerDay: Int?,
-    val rampUpDays: Int,
-)
+class ScheduleObs(val dto: ScheduleDto, val phase: Phase, val startDay: Int, val endDay: Int?) {
+    val medicationId: String get() = dto.medicationDefId
+    val id: String get() = phase.id!!
+    val dose: Double? get() = phase.dose
+    val timesPerDay: Int? get() = phase.timesPerDay
+    val rampUpDays: Int get() = phase.rampUpDays ?: 0
+
+    /** Intakes per day on average; less than [timesPerDay] when it is taken every few days only. */
+    val dailyIntakes: Double? get() = timesPerDay?.let { it.toDouble() / phase.everyDays }
+}
 
 data class DayLog(
     val energy: Int?,
@@ -89,6 +96,8 @@ class AnalysisData(
     val firstSymptomEntryDay: Int?,
     /** Recorded therapy phases (all of them, not only those overlapping the range). */
     val schedules: List<ScheduleObs>,
+    /** Entries and what counts without one, to hold the phases against. */
+    val intakes: IntakeRecord,
     /** Position the resting values below come from: the one with the most measurement days. */
     val vitalsPosition: String? = null,
     /** Resting pulse and systolic blood pressure per day (medians outside reactions); never part of [observed]. */
@@ -147,7 +156,7 @@ class AnalysisData(
     /** The same data with other reaction events (used to simulate "no trigger" scenarios). */
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
-        events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules,
+        events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules, intakes,
         vitalsPosition, restingHr, restingSystolic,
     )
 
@@ -178,18 +187,10 @@ class AnalysisData(
                 MedicationInfo(rs.string(1), rs.string(2), rs.getInt(3) != 0, rs.getString(4))
             }.associateBy { it.id }
 
-            val schedules = conn.query(
-                "SELECT id, medicationDefId, startDate, endDate, dose, timesPerDay, rampUpDays FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
-            ) { rs ->
-                ScheduleObs(
-                    id = rs.string(1),
-                    medicationId = rs.string(2),
-                    startDay = dayIndex(rs.string(3)),
-                    endDay = rs.getString(4)?.let(::dayIndex),
-                    dose = rs.getDouble(5).takeUnless { rs.wasNull() },
-                    timesPerDay = rs.getInt(6).takeUnless { rs.wasNull() },
-                    rampUpDays = rs.getInt(7).takeUnless { rs.wasNull() } ?: 0,
-                )
+            val schedules = conn.query("SELECT * FROM medication_schedules WHERE deleted = 0 ORDER BY startDate") { rs ->
+                val stored = RowStore.toStored(Tables.medicationSchedules, rs.toMap())
+                val phase = stored.toPhase()
+                ScheduleObs(stored.toScheduleDto(), phase, dayIndex(phase.start.toString()), phase.end?.let { dayIndex(it.toString()) })
             }
 
             val mealFoods = HashMap<String, MutableList<String>>()
@@ -329,6 +330,7 @@ class AnalysisData(
                 burden = burden,
                 firstSymptomEntryDay = firstSymptomEntry,
                 schedules = schedules,
+                intakes = IntakeRecord.load(conn, zone, from, to, now),
                 vitalsPosition = vitalsPosition,
                 restingHr = restingHr,
                 restingSystolic = restingSystolic,

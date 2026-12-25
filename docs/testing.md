@@ -43,7 +43,8 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `BackupTest` | Backup ist eine lesbare SQLite-Kopie, Wiederherstellung bringt den alten Stand zurück, Aufbewahrung täglich/wöchentlich/monatlich, nur Server-Backups sind wiederherstellbar |
 | `SymptomsTest` | Symptom-Seeds deterministisch und nicht wieder eingefügt, Symptomlast, Ersetzen-Import lässt Server-Tabellen unberührt, Reaktions-Cluster, Zeitfenster-Timeline mit Nacht-Korrektur |
 | `AnalysisTest` | siehe unten |
-| `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren) und Kalibrierung der Entscheidungsregel (siehe unten) |
+| `StandingMedicationTest` | Dauermedikation ([ADR 0023](adr/0023-standing-medication.md)): zählt ab dem Augenblick des Einrichtens, macht keinen Tag erfasst; Ausgelassenes und andere Dosis (`baseRev`, nie gemergt); aus, aus bis zu einem Tag, wieder an (geplantes Ende aus dem Verlauf, dazwischen Fälliges ausgelassen), beendet; wiederholte Aufrufe; ältere Clients lassen neue Felder stehen; Löschen nimmt Notizen mit; übliche Uhrzeiten in den Vorschlägen; Einnahmetreue; HTTP |
+| `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren, Energie auch ohne Mahlzeiten und „nicht vergleichbar“) und Kalibrierung der Entscheidungsregel (siehe unten) |
 | `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
 | `LabsTest` | Labor-Seeds (feste IDs, lokalisiert, nach Tombstone nicht neu, nach Wiederherstellen ergänzt); Validierung, Befund atomar, Katalog-Löschschutz; Einheiten tabellengetrieben (Schreibweisen, exakte Faktoren, `G/l` ≠ `g/l`, µg/mmol ≠ µg/g, nie über Arten); Reihen und Referenz-Markierung; Tryptase-Regel (Basis 5 → Schwelle 8,0, akut 8,0 erfüllt, 7,9 nicht; Grenzwerte als Intervalle; nächste saubere Basis, „abhängig vom Basiswert“; Zeitbänder und Hinweise; Basis 20 h nach Reaktionsende markiert); Reaktion löschen löst Verknüpfungen; Labor-Writes ändern den Analyse-Datenstand nicht; HTTP |
 | `AttachmentsTest` | Typ am Inhalt erkannt, Name/Größe/Hash vom Server; SVG, HTML, ZIP, Text abgelehnt ohne Rückstände; 25-MB-Limit; gleicher Inhalt eine Datei, erst das Löschen des letzten Anhangs entfernt sie; EXIF-Aufnahmezeit und Drehung (Vorschau hochkant); Transparenz auf Weiß; riesige und manipulierte PNGs ohne Dekodieren; nach Absturz kein zweiter Versuch; Verknüpfungen geprüft und beim Löschen gelöst; fehlende Datei gemeldet; manipulierter Hash bleibt in der Ablage; Aufräumen behält Dateien aus Backups; Gesamtexport mit Dateien; Header je Typ (Content-Type, CSP, `filename*`, ETag/304) |
@@ -89,7 +90,8 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
 - `SyncContract.cases`: jeder Fall aus dem Plan einzeln – einseitige Änderungen, Listen, Fragen und Antworten,
   Löschungen, `in_use`, archivierte Rückkehr, gleiche Namen, Reihenfolge, verlorene und verspätete Nachrichten, offene Formulare, erster
   Kontakt, Wiederherstellung (auch einer Datei von außen), neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
-  Therapiephasen – und jedes Feld jeder Tabelle in beide Richtungen.
+  Dauermedikation (Phasen, die sich gegenseitig Platz machen, überlappende Pläne, Notizen zu Einnahmen, die mit ihrem Medikament
+  umziehen, mit ihm gelöscht werden oder mit der Phase gehen) – und jedes Feld jeder Tabelle in beide Richtungen.
 - `SyncContract.histories`: Zufallsverläufe. Im Web und auf den Handys wird angelegt, geändert, gelöscht und geantwortet,
   Formulare bleiben offen, Nachrichten gehen verloren oder kommen zu spät, der Server wird wiederhergestellt. Zwei Prüfer
   laufen mit: Nach jeder Nachricht muss jede Zeile dem entsprechen, was aus dem letzten wirklich gemeinsamen Stand folgt –
@@ -98,7 +100,7 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
   unnötige Frage geben.
 - Ein Fehler nennt Art und Startwert (`seed`) und erzählt, was mit der Zeile geschah; mit `SYNC_SEED=<seed> SYNC_RUNS=1`
   läuft der Verlauf noch einmal.
-- Dass der Test kaputte Regeln bemerkt, wurde mit absichtlich falschem Code geprüft (16 Regeln einzeln abgeschaltet).
+- Dass der Test kaputte Regeln bemerkt, wurde mit absichtlich falschem Code geprüft (29 Regeln einzeln abgeschaltet).
 
 ## Testdaten (`fixtures/`)
 
@@ -153,12 +155,23 @@ eignet sich ein temporärer Test, der nur mit einer Umgebungsvariable läuft
 (`if (System.getenv("PROBE") != "1") return`), Aufruf mit
 `PROBE=1 ./gradlew :server:test --tests '*Probe*' -i`. Vor dem Commit wieder löschen.
 
+## Regeln der Dauermedikation (`core`)
+
+`SchedulePlanTest` prüft jede Aktion auf den Phasen eines Medikaments einzeln und danach 3000 Zufallsfolgen aus Ausschalten,
+Einschalten und Ändern. Danach dürfen sich Phasen nie überlappen, dieselbe Aktion noch einmal darf nichts ändern, und was vor
+diesem Augenblick gezählt hat, muss genau so bleiben. Dass der Test Fehler bemerkt, ist mit absichtlich falschem Code geprüft.
+`StandingIntakesTest` prüft die abgeleiteten Einnahmen: Zeitpunkte des Ein- und Ausschaltens, Rhythmus, Zeitumstellung, Notizen
+und ihre Zuordnung nach berichtigten Uhrzeiten.
+
 ## Vorher/Nachher-Kalibrierung (`TherapyTest`)
 
 - **Reiner Kern** (`BeforeAfter`, ohne Datenbank): je 1000 simulierte Paare von 4-Wochen-Fenstern ohne Effekt mit
   latentem AR(1)-Schubprozess (φ = 0 und 0,8; 0,07 und 0,45 Reaktionen pro Tag; 10 % fehlende Tage) – Bereich schließt
   0 in höchstens 10 % aus. Der Test rechnet ohne Vorgeschichte (strenger als im Betrieb); mit Vorgeschichte wie in
   der Auswertung gemessen: 3,7–7,6 %. Zusätzlich 500 Läufe mit gemischten Tagen der Fixture.
+- **Energie:** je 800 simulierte Reihen ohne Effekt, in denen vorher unterschiedlich viele und bevorzugt gute Tage fehlen – mit der
+  Grenze „nicht vergleichbar“ höchstens 10 % Fehlalarme. Der Test verlangt auch, dass es ohne die Grenze über 30 % wären: Fällt das
+  weg, ist sie nicht mehr nötig.
 - **Null-Fall der Fixture:** Cromoglicinsäure ab 22.09.2026 ohne eingebauten Effekt – mit 0 und 28 Tagen Anlaufzeit
   „kein klarer Unterschied“, der Regression-zur-Mitte-Hinweis greift. 14 Tage Anlaufzeit werden bewusst nicht
   geprüft: Das Nachher-Fenster sind zufällig die besten 4 Wochen der Testdaten.
@@ -172,7 +185,7 @@ zusammen in etwa 13 Sekunden.
 ## Web
 
 - **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`,
-  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`):
+  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`, `standing.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
@@ -183,7 +196,8 @@ zusammen in etwa 13 Sekunden.
   Abschnitte, kaputte Daten, werfender Speicher), ganze Einträge mit „+N“; Profil bereinigen, ungespeicherte
   Änderungen, Reihenfolge der Unverträglichkeiten (schwere Arzneimittel/Hilfsstoffe zuerst, Lebensmittel zuletzt, auf
   der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; QR-Code als SVG-Pfad (Läufe dunkler
-  Module, Ruhezone), Countdown des Kopplungscodes; Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt
+  Module, Ruhezone), Countdown des Kopplungscodes; Dauermedikation (läuft, aus, geplant, beendet; Plan in Worten; Eintrag für etwas,
+  das schon zählt); Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt
   alles neu); **Wortwahl-Test** über die Texte von
   Bericht, Profil und Ausweis (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
   Entsprechungen). Deutsche Prozentangaben enthalten ein geschütztes
@@ -198,26 +212,29 @@ zusammen in etwa 13 Sekunden.
      „verträglich“ abschließen → Status übernehmen → Lebensmittel-Tabelle zeigt „verträglich“; Sicherheitshinweis
      bei Lachs (Grad-3-Reaktion aus dem ersten Test), Starten erst mit Häkchen; Therapiephase für Cromoglicinsäure
      aus den Vorschlägen übernehmen → Zeitleiste und Vorher/Nachher; Trends mit Phasen und Austest
-  6. Dritter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
+  6. Dritter Test (Dauermedikation): einrichten (ohne Uhrzeit geht es nicht), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
+     Weile, Hinweis auf Geplantes vor dem Ausschalten; im Tagebuch „ausgelassen“ per Klick, Hinweis beim Eintragen von etwas, das
+     schon zählt; beenden; eine längst beendete berichtigen, ohne dass sie ihre Einnahmen verliert
+  7. Vierter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
      nach Beginn), synthetische Fotos (im Browser gemalt) und ein Mini-PDF hochladen, benennen, verknüpfen, ansehen,
      löschen; Tagebuch, Austest, Katalog und Speicher-Karte zeigen die neuen Daten
-  7. Vierter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
+  8. Fünfter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
      Stehtest nachtragen (zwei Stehwerte ≥ 30 über dem Ruhewert, kein Abfall) → „entspricht dem Puls-Kriterium“ mit
      Zahlen; geführter Test mit `clock.fastForward` durch die Minuten, Neuladen mitten im Liegen → „Fortsetzen“,
      aufstehen, speichern → „nicht erfüllt … schließt POTS nicht aus“; Liste, Vitals-Seite, Trends, Tabelle. Ton und
      Wake Lock werden nicht geprüft.
-  8. Fünfter Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
+  9. Sechster Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
      Verdacht, Notfall-Medikament aus dem Katalog ohne Dosis, Plan, schwere Unverträglichkeit, Kontakt) →
      Ausweis-Druckseite: Texte zweisprachig, Kartenbox 85,6 × 54 mm (≈ 323,5 × 204,1 px), `page.pdf` mit
      `preferCSSPageSize` = genau eine A4-Seite; Arztbericht mit „1 Monat“, einem Foto und einem Anliegen →
      Druckseite (wartet auf `data-ready`) mit Verdachtsdiagnose, Grad-3-Reaktion, Tomate „verdächtig“, Tryptase-Regel,
      Stehtest und dekodiertem Foto, PDF mit mehreren A4-Seiten; im Dunkelmodus bleibt das Papier schwarz auf weiß;
      Abmelden löscht den Druckauftrag. Mit `SCREENSHOT_DIR` landen auch beide PDFs dort.
-  9. Sechster Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
+  10. Siebter Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
      Request-Kontext ohne Cookie) → Dialog schließt sich, Gerät in der Liste; Bearer-Abruf 200, Backups 403; ein vom
      Handy gesendetes Getränk erscheint ohne Neuladen im offenen Tagebuch (Server-Sent Events), Wiederholen erzeugt
      keinen zweiten Eintrag; „Trennen“ → 401 `device_revoked`
-  10. Siebter Test: Session übersteht ein Neuladen
+  11. Achter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.

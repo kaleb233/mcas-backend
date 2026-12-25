@@ -22,6 +22,7 @@ import { timeOf } from '../../lib/dates';
 import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { formatVitals, OVERALL_COLORS } from '../../lib/vitals';
 import type { EditTarget } from './EntryModal';
+import { StandingDay } from './StandingDay';
 
 interface Item {
   key: string;
@@ -188,6 +189,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
     <Paper className="mcas-card" p="lg">
       <Stack gap="sm">
         <Title order={4}>{t('journal.timeline')}</Title>
+        <StandingDay intakes={day.standing ?? []} catalog={catalog} />
         {untimed.length > 0 && (
           <Group gap="xs">
             <Text size="sm" c="dimmed">

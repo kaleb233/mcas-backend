@@ -393,20 +393,20 @@
 }
 
 ### 49 web POST /api/medication-schedules
-> {"medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000022","createdAt":1795172448000}
+> {"medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000022","createdAt":1795172448000,"times":null,"everyDays":null,"countsFrom":null,"countsUntil":null,"paused":null}
 < 201
-{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000}
+{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000,"times":[],"everyDays":1,"countsFrom":0,"countsUntil":0,"paused":false}
 
 ### 50 device GET /api/medication-schedules
 < 200
 [
-  {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000}
+  {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"rev":88,"createdAt":1795172448000,"updatedAt":1795172449000,"times":[],"everyDays":1,"countsFrom":0,"countsUntil":0,"paused":false}
 ]
 
 ### 51 device GET /api/days?from=2026-11-18&to=2026-11-20
 < 200
 [
-  {"date":"2026-11-19","dailyLog":null,"fluidDayMl":0,"fluidNightMl":0,"mealCount":1,"foodIds":["00000000-0000-4000-8000-000000000003"],"medications":[],"tagIds":[],"nightWakeCount":0,"symptomBurden":0,"reactionCount":0,"maxEpisodeGrade":null,"vitals":[]},
+  {"date":"2026-11-19","dailyLog":null,"fluidDayMl":0,"fluidNightMl":0,"mealCount":1,"foodIds":["00000000-0000-4000-8000-000000000003"],"medications":[],"tagIds":[],"nightWakeCount":0,"symptomBurden":0,"reactionCount":0,"maxEpisodeGrade":null,"vitals":[],"skippedMedicationIds":[]},
   {
     "date": "2026-11-20",
     "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
@@ -424,7 +424,8 @@
     "maxEpisodeGrade": 2,
     "vitals": [
       {"position":"SITTING","heartRate":null,"systolic":null,"diastolic":null,"spo2":null,"count":0,"duringReaction":1}
-    ]
+    ],
+    "skippedMedicationIds": []
   }
 ]
 
@@ -461,7 +462,8 @@
   "vitals": [
     {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
   ],
-  "standTests": []
+  "standTests": [],
+  "standing": []
 }
 
 ### 53 device GET /api/days/2026-11-19
@@ -481,7 +483,8 @@
   "labResults": [],
   "attachments": [],
   "vitals": [],
-  "standTests": []
+  "standTests": [],
+  "standing": []
 }
 
 ### 54 device GET /api/timeline?from=1795042800000&to=1795215540000
@@ -519,7 +522,8 @@
   "shiftedNightIds": [],
   "vitals": [
     {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
-  ]
+  ],
+  "standing": []
 }
 
 ### 55 device GET /api/episodes?from=2026-11-01&to=2026-11-20
@@ -720,7 +724,7 @@
 {"rev":85,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"device:<device>","at":1795172446000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"Latexfreie Handschuhe","createdAt":1795172444000,"updatedAt":1795172446000,"deleted":false}}
 {"rev":86,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"web","at":1795172447000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Web","createdAt":1795172444000,"updatedAt":1795172447000,"deleted":false}}
 {"rev":87,"tbl":"profile","rowId":"3a22305d-65af-5fa8-9d39-588554e482e8","op":"upsert","source":"device:<device>","at":1795172448000,"snapshot":{"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":[{"text":"Mastzellaktivierungssyndrom","status":"SUSPECTED","since":"2025"}],"intolerances":[],"emergencyMeds":[{"medicationDefId":"00000000-0000-4000-8000-000000000009","name":"Adrenalin (Pen)","dose":null,"instructions":null}],"contacts":[{"name":"Sam Example","relation":"Partner","phone":"+49 30 0000000"}],"doctors":[],"emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Handy","createdAt":1795172444000,"updatedAt":1795172448000,"deleted":false}}
-{"rev":88,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000022","op":"upsert","source":"web","at":1795172449000,"snapshot":{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"createdAt":1795172448000,"updatedAt":1795172449000,"deleted":false}}
+{"rev":88,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000022","op":"upsert","source":"web","at":1795172449000,"snapshot":{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"times":[],"everyDays":1,"countsFrom":0,"countsUntil":0,"paused":false,"createdAt":1795172448000,"updatedAt":1795172449000,"deleted":false}}
 
 ### attachments
 
@@ -747,6 +751,8 @@
 {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":0,"isHistamineRich":1,"category":"DAIRY","isActive":0,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172403000,"updatedAt":1795172435000,"rev":77,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>"}
 {"id":"00000000-0000-4000-8000-000000000003","name":"Reis","isProteinRich":0,"isHistamineRich":0,"category":"GRAIN","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172404000,"updatedAt":1795172405000,"rev":51,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>"}
 {"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","isProteinRich":0,"isHistamineRich":0,"category":"VEGETABLE","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172437000,"updatedAt":1795172439000,"rev":80,"deleted":1,"updatedBy":"device:<device>","origin":"device:<device>"}
+
+### intake_exceptions
 
 ### lab_results
 
@@ -779,7 +785,7 @@
 {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":10.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172417000,"rev":61,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>"}
 
 ### medication_schedules
-{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"createdAt":1795172448000,"updatedAt":1795172449000,"rev":88,"deleted":0,"updatedBy":"web","origin":"web"}
+{"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":null,"dose":10.0,"timesPerDay":1,"rampUpDays":null,"comment":null,"createdAt":1795172448000,"updatedAt":1795172449000,"rev":88,"deleted":0,"updatedBy":"web","origin":"web","times":"[]","everyDays":1,"countsFrom":0,"countsUntil":0,"paused":0}
 
 ### night_entries
 {"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"createdAt":1795156200000,"updatedAt":1795172423000,"rev":67,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>"}

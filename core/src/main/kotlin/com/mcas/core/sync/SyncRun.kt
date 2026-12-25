@@ -11,8 +11,8 @@ import com.mcas.core.api.SyncResultDto
  * from there. A refusal with `epoch_changed` is for the caller: the person decides between the server's data and
  * [PhoneSync.startOver]. [loaded] hears how many rows are still to come.
  *
- * Returns true when everything is loaded and sent; false when other devices kept changing the same rows, the next run
- * goes on then.
+ * Returns true when everything is loaded and sent; false when it got nowhere, because other devices kept changing the
+ * same rows for example; the next run goes on then.
  */
 inline fun PhoneSync.run(
     changes: (PhoneSync.Position) -> SyncPageDto,
@@ -20,6 +20,8 @@ inline fun PhoneSync.run(
     loaded: (remaining: Int) -> Unit = {},
 ): Boolean {
     val refused = LinkedHashMap<Pair<String, String>, SyncResultDto>()
+    /** Something went through after a change was refused. */
+    var room = false
     var idle = 0
     while (idle < SYNC_IDLE_ROUNDS) {
         var news = false
@@ -28,21 +30,33 @@ inline fun PhoneSync.run(
             if (take(page)) news = true
             loaded(page.remaining)
         } while (page.more)
-        // What was refused may fit now, because an entry it uses came back for example.
-        if (news) refused.clear()
-        val batch = batch(refused.keys.toSet())
-        if (batch == null) {
+        var input = if (news) null else batch(refused.keys.toSet())
+        // What was refused may fit now: an entry it uses came back, or the phase whose days it takes has moved.
+        if (input == null && (news || room)) {
+            refused.clear()
+            room = false
+            input = batch()
+        }
+        if (input == null) {
             finish(refused.values, complete = true)
             return true
         }
-        val answer = push(batch)
+        val answer = push(input)
+        var blocked = refused.isNotEmpty()
+        for (result in answer.results) when (result.status) {
+            SyncResultDto.REJECTED -> blocked = true
+            SyncResultDto.OK -> if (blocked) room = true
+        }
         for (result in take(answer)) refused[result.table to result.id] = result
-        idle = if (news || answer.results.any { it.status != SyncResultDto.STALE }) 0 else idle + 1
+        val moved = answer.results.zip(input.items).any { (result, item) ->
+            result.status == SyncResultDto.REJECTED || result.status == SyncResultDto.OK && result.row?.rev != item.baseRev
+        }
+        idle = if (news || moved) 0 else idle + 1
     }
     finish(refused.values, complete = false)
     return false
 }
 
-/** Rounds in a row in which every change was stale and yet nothing new came. */
+/** Rounds in a row in which every change was stale or left the server's row as it was, and yet nothing new came. */
 @PublishedApi
 internal const val SYNC_IDLE_ROUNDS = 3

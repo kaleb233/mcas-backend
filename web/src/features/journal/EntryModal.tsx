@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Chip,
   Group,
@@ -16,7 +17,7 @@ import {
 import { TimeInput } from '@mantine/dates';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useSaveCatalogItem, useSaveEntry, type EntryKind } from '../../api/hooks';
+import { useCatalog, useDay, useSaveCatalogItem, useSaveEntry, type EntryKind } from '../../api/hooks';
 import type {
   CatalogDto,
   DayTagDto,
@@ -31,6 +32,7 @@ import type {
 import { currentLocale } from '../../i18n';
 import { formatDateShort, nightTimestamp, shiftDate, timeOf, timestampAt } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { countsAlready } from '../../lib/standing';
 import { defaultTime, FormActions, useSubmit } from './formParts';
 import { EpisodeForm, SymptomForm } from './SymptomForms';
 import { VitalForm } from './VitalForm';
@@ -309,6 +311,8 @@ function MedicationForm({ date, entry, catalog, onDone }: FormProps<MedicationEn
   const [dose, setDose] = useState<number | string>(entry?.dose ?? '');
   const [comment, setComment] = useState(entry?.comment ?? '');
   const selected = medications.find((m) => m.id === medicationId);
+  const day = useDay(date);
+  const counted = time ? countsAlready(day.data?.standing ?? [], medicationId, timestampAt(date, time)) : undefined;
 
   return (
     <form
@@ -356,6 +360,11 @@ function MedicationForm({ date, entry, catalog, onDone }: FormProps<MedicationEn
           />
           <TimeInput label={t('common.time')} value={time} onChange={(e) => setTime(e.currentTarget.value)} required />
         </Group>
+        {!entry && counted && (
+          <Alert color="orange" variant="light" p="xs">
+            {t(counted.timestamp <= Date.now() ? 'standing.countsAlready' : 'standing.willCount', { time: counted.time })}
+          </Alert>
+        )}
         <TextInput label={t('common.comment')} value={comment} onChange={(e) => setComment(e.currentTarget.value)} />
         <FormActions kind="medication" entry={entry} busy={save.isPending} onDone={onDone} />
       </Stack>

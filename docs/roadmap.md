@@ -1,6 +1,6 @@
 # Roadmap und Produktplan
 
-Stand: 03.12.2026 (Phase 3d). Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
+Stand: 25.12.2026 (Phase 3f). Lebendes Dokument – bei jeder Phase mit aktualisieren. Begründungen zu Grundsatzentscheidungen
 stehen in den [ADRs](adr/README.md), Methodik der Analyse in [analysis.md](analysis.md), KI-Konzept in [ai.md](ai.md).
 
 ## Ziel
@@ -31,6 +31,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Build & Release der App | Vorschau-APK je PR (eigener Schlüssel), signiertes Release bei Merge; Schlüssel nur als CI-Secrets | 29.11.2026 | Phase 3b |
 | Gestaltung der App | Design-System aus der Web-App, Freigabe per Screenshots vor allen Funktionen | 29.11.2026 | [ADR 0019](adr/0019-mobile-design.md) |
 | Abgleich | Bei Widersprüchen fragt die App immer; abgeglichen wird nur bei geöffneter App; aufs Handy kommt nur, was die App zeigt (kein Labor, keine Austeste, Stehtests, Fotos und Dokumente) | 24.12.2026 | [ADR 0022](adr/0022-sync.md) |
+| Erfassen | Energie ist die eine tägliche Pflichtangabe, die App erinnert daran; Dauermedikation wie ein Dauerauftrag, eingetragen wird nur, was anders war | 25.12.2026 | [ADR 0023](adr/0023-standing-medication.md), Phase 3f |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -40,7 +41,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Therapiephasen | Vorschläge aus der Einnahme-Historie, Übernahme per Klick | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
 | „Kritisch“ | bleibt: Grad ≥ 3 oder jedes Atemwegs-/Kreislauf-Symptom (Analyse und Austest) | 28.11.2026 | [ADR 0008](adr/0008-safety-rules.md) |
 | Abbruch-Empfehlung | jede Reaktion ab Schwere 2 im Stufenfenster; Zufallsrate wird angezeigt | 28.11.2026 | [ADR 0012](adr/0012-challenges-therapy-phases.md) |
-| Vorher/Nachher | 4 Wochen je Seite (geringe Trennschärfe bewusst in Kauf genommen) | 28.11.2026 | [analysis.md](analysis.md#therapiephasen-vorhernachher) |
+| Vorher/Nachher | 4 Wochen je Seite (geringe Trennschärfe bewusst in Kauf genommen) | 28.11.2026 | [analysis.md](analysis.md#dauermedikation-vorhernachher) |
 | Labor-Einheiten | wie im Befund gespeichert; gleichbedeutende Schreibweisen und Vorsätze nur für Diagramm und Tryptase-Regel umgerechnet, molar nie | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
 | Dateien & Backups | Backups bleiben Datenbank-Kopien; Dateien ungeschützt (Löschen entfernt sie sofort), Schutz über das Sichern von `/data` | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
 | Dateigröße | 25 MB je Datei (`MCAS_MAX_FILE_MB`) | 29.11.2026 | [ADR 0013](adr/0013-labs-files.md) |
@@ -73,15 +74,16 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
-| **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 fertig, **nächster Schritt: 3e-2** |
-| 3f ff. | Weitere Funktionen in der App | Skizze |
+| **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 ✓ [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 ✓ [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 nach 3f |
+| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 Versuche und übliche Mahlzeiten | 3f-1 [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 mit diesem Stand, **nächster Schritt: 3f-3** |
+| 3g ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
 ## Erledigt: Phase 4a – Austesten und Therapiephasen ([#7](https://github.com/kaleb233/mcas-backend/pull/7))
 
 Begründungen in [ADR 0012](adr/0012-challenges-therapy-phases.md), Methodik in
-[analysis.md](analysis.md#therapiephasen-vorhernachher).
+[analysis.md](analysis.md#dauermedikation-vorhernachher).
 
 - **Austesten** (`/challenges`, Tabelle `food_challenges`): Assistent (Kandidaten der Analyse oder beliebiges
   Lebensmittel → Vorlage mit frei änderbaren Stufen → Vorbedingungen und Sicherheit), Stufen mit Mahlzeit-Verknüpfung
@@ -185,8 +187,9 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
-| 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server, 3e-3 Standalone-Daten mitnehmen |
-| 3f ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Therapiephasen, Austesten, Analyse auf dem Gerät, Druck |
+| 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server ✓, 3e-3 Standalone-Daten mitnehmen |
+| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 in der App, 3f-4 Versuche und übliche Mahlzeiten |
+| 3g ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Austesten, Analyse auf dem Gerät, Druck |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
 Gestaltung kommt vor allen Funktionen, weil sie sich nur an Bildern prüfen lässt und der Nutzer sie freigeben will.
@@ -261,6 +264,48 @@ App-Repo.
   EOF
   ```
 
+### Phase 3f – Einfacher erfassen
+
+Ziel: einmal einrichten, was gleich bleibt, ein Tipp am Tag für die Energie, und sonst nur eintragen, was anders war. Plan
+freigegeben am 25.12.2026; vier PRs, jeder nach dem Merge des vorigen.
+
+**Zwei Befunde vorab:** Tage, an denen nur die Energie steht, fehlen in Auslöser- und Tage-Analyse; bei lückenhaftem Eintragen sieht
+sie dadurch vor allem schlechte Tage (löst 3f-4). Für Medikamente braucht die Auswertung keine täglichen Einträge, sondern nur die
+Änderungen: Start, neue Dosis, Pause, Ende.
+
+**3f-1 – App: Energie jeden Tag** (kaleb233/mcas-app-android#9): Erinnerung am Abend mit der Skala in der Benachrichtigung, Karte oben
+in „Heute“, offene Tage der letzten drei Tage.
+
+**Umgesetzt (3f-2 – Server, `core`, Web; API-Revision 4):**
+- Dauermedikation nach [ADR 0023](adr/0023-standing-medication.md): Phasen mit Uhrzeiten und Rhythmus zählen ohne Eintrag; Migration
+  `V9__standing_medication.sql`, Tabelle `intake_exceptions` für Ausgelassenes und andere Dosen; `SchedulePlan`, `StandingIntakes` und
+  `ScheduleService` in `core`; `POST /api/medications/{id}/stop` und `/resume`, `POST /api/medication-schedules/{id}/change` mit
+  Enddatum und Uhrzeiten, `PUT /api/intake-exceptions`. Phasen und Notizen gleichen sich in beide Richtungen ab.
+- Web: Reiter „Dauermedikation“ mit einer Karte je Medikament (Schalter, pausieren, ändern, beenden), im Tagebuch ein Block mit
+  allen Uhrzeiten des Tages, in der Vorgeschichte fällt Ausgelassenes auf, Hinweis beim Eintragen von etwas, das schon zählt;
+  Arztbericht, Notfallausweis und Stehtest zeigen sie.
+- Energie als dritter Messwert im Vorher/Nachher, mit Kalibrierung ([analysis.md](analysis.md#dauermedikation-vorhernachher)).
+
+**Abweichungen vom Plan (3f-2):** Zeitpunkte statt eines Tages, ab dem es zählt; eine Tabelle auch für andere Dosen; drei Aufrufe
+statt eines; Energie wird nur verglichen, wenn beide Zeiträume etwa gleich oft gefüllt sind. Gründe im ADR.
+
+**3f-3 – App: Dauermedikation** (nächster Schritt, nach dem Server-Update):
+- „Heute“: Karte „Dauermedikation“ mit einer Zeile je Medikament und seinen Uhrzeiten; Antippen einer Uhrzeit: „wie geplant“,
+  „ausgelassen“, „andere Dosis“. Im Tagesverlauf und in der Vorgeschichte einer Reaktion eine einzige Zeile, Ausgelassenes fällt auf.
+- „Alle ›“ und „Mehr“ → „Dauermedikation“: Liste mit Schalter, Pausieren bis …, Dosis oder Zeiten ändern ab … bis …, Beenden,
+  Bearbeiten, zweistufig Löschen; Einrichten mit Dosis, Uhrzeiten, Rhythmus und seit wann. Dieselben Texte wie im Web.
+- Blatt „Medikament“: Hinweis, wenn eine Einnahme in der Nähe schon zählt (`countsAlready` wie im Web).
+- Notfallausweis auch im Standalone-Modus mit den laufenden Phasen.
+- Alle drei Modi über `McasApi`; im Client-Modus mit älterem Server „Server aktualisieren“, der Abgleich verlangt Revision 4.
+  Abgelehnte überlappende Phasen in „Abgleich klären“ mit einem Satz, was zu tun ist.
+- *Tests:* `SyncContract` auf dem gebündelten SQLite, `AppFlowTest` (einrichten, pausieren, auslassen, abgleichen),
+  Screenshot-Matrix, Update-Test von der vorigen Version.
+
+**3f-4 – Versuche und übliche Mahlzeiten** (eigener Plan mit Bildern):
+- „Versuch starten“ an einer Stelle, mit Anfang und Ende: ein Lebensmittel dazu, ein neues Mittel, etwas im Ablauf. Ausgewertet
+  werden die Versuchstage gegen die Tage davor und danach, über Energie und Reaktionen; ein Tag mit Energie zählt dabei als erfasst.
+- Übliche Mahlzeiten mit einem Tipp oder von selbst, einzelne Zutaten änderbar.
+
 ### Phase 3e – Abgleich zwischen Handy und Server
 
 Der dritte Modus aus [ADR 0016](adr/0016-mobile-client.md): Das Handy hat eine eigene Datenbank, funktioniert offline und
@@ -292,7 +337,7 @@ in der App, je mit Kontaktbögen zur Freigabe.
 - Nebenbei: Die Laufzeit des Session-Cookies rechnet der Server jetzt mit seiner eigenen Uhr; mit der Systemuhr wären
   die Tests mit fester Uhr Ende Dezember gescheitert.
 
-**3e-2 – App: Abgleich mit Daten vom Server** (nächster Schritt):
+**3e-2 – App: Abgleich mit Daten vom Server** ✓ (kaleb233/mcas-app-android#8):
 - *Modus:* Datenbank und Kopplung zusammen heißen Abgleich. Ein Vermerk in der Datenbank (`PhoneSync.isActive`) sorgt
   dafür, dass eine verlorene Kopplung als „neu koppeln“ erscheint und nicht still zu Standalone wird.
 - *`SyncEngine` in `:local`:* ein Durchgang zur Zeit, Status als Flow (lädt n von m, wartet, offline, Fragen, zuletzt).
@@ -315,7 +360,7 @@ in der App, je mit Kontaktbögen zur Freigabe.
 - *Tests:* `SyncContract` auf dem gebündelten SQLite, `:local:integrationTest` gegen den echten Server (zwei Handys und
   Web, Abbruch beim Senden, Wiederherstellung), Moduswechsel samt Abbruch, Screenshot-Matrix, Emulator mit Android 10.
 
-**3e-3 – App: Standalone-Daten mitnehmen:**
+**3e-3 – App: Standalone-Daten mitnehmen** (nach 3f):
 - „Mehr“ → „Mit Server abgleichen“ oder der Link `mcas://pair`, der im Standalone-Modus bisher nur einen Hinweis zeigt.
 - Vor dem Start zeigt eine Seite, was passiert: Einträge auf dem Handy und auf dem Server, beide werden vereint, gleich
   benannte Katalog-Einträge zusammengelegt. Erst das Tippen startet. Der Stand davor bleibt als „vorheriger Stand“.
@@ -508,7 +553,7 @@ Phase 4). Opt-in, datensparsam, die KI rechnet und schreibt nie selbst. Vollstä
 
 ### Phase 5 – Ausbau
 
-Health Connect (Puls, Schlaf, Schritte, Gewicht), Erinnerungen (Medikamente, Austest-Stufen), Duplikate im
+Health Connect (Puls, Schlaf, Schritte, Gewicht), Erinnerungen an Austest-Stufen und Einnahmen, Duplikate im
 Lebensmittel-Katalog zusammenführen, multivariates Modell („Fass-Modell“, experimentell), Volltextsuche in PDFs,
 Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 
@@ -516,7 +561,8 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 
 | Tabelle | Phase | Inhalt |
 |---|---|---|
-| `food_challenges`, `medication_schedules` | 4a ✓ | siehe oben, [ADR 0012](adr/0012-challenges-therapy-phases.md) |
+| `food_challenges`, `medication_schedules` | 4a ✓ | siehe oben, [ADR 0012](adr/0012-challenges-therapy-phases.md); Phasen seit 3f mit Uhrzeiten, Rhythmus und ab wann sie ohne Eintrag zählen |
+| `intake_exceptions` | 3f ✓ | was an einer geplanten Einnahme anders war: medicationDefId, date, time, taken, dose? – feste ID, [ADR 0023](adr/0023-standing-medication.md) |
 | `lab_tests` / `lab_results` | 4b ✓ | Katalog (seedKey, Art, Material, Vorbelegung der Einheit) / Wert, Vergleichszeichen oder Text, Einheit und Referenz wie im Befund, Kontext BASELINE/ACUTE/ROUTINE, episodeId?, attachmentId? |
 | `attachments` | 4b ✓ | kind PHOTO/DOCUMENT, mime, sizeBytes, sha256, fileName, title?, docType?, date, timestamp?, episodeId?, challengeId?, comment – Inhalt in `/data/files` |
 | `vital_entries` / `stand_tests` | 4c ✓ | date, timestamp, position SUPINE/SITTING/STANDING, heartRate?, systolic?, diastolic?, spo2?, comment / date, startTime, protocol NASA_LEAN/SCHELLONG, mode GUIDED/MANUAL, status COMPLETED/ABORTED, abortedAtMinute?, abortReason?, readings (JSON), comment |
@@ -528,7 +574,7 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 
 - **Erfassen:** Tagebuch ✓ · Tabelle ✓ · Reaktionen ✓
 - **Auswerten:** Übersicht ✓ · Trends ✓ · Analyse ✓ · Austesten ✓ · Berichte ✓ (Arztbericht, Notfallausweis mit Profil)
-- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Therapiephasen ✓) · Labor & Dokumente ✓ · Vitals ✓
+- **Daten:** Lebensmittel ✓ · Medikamente ✓ (mit Dauermedikation ✓) · Labor & Dokumente ✓ · Vitals ✓
 - **Einstellungen** ✓ (Geräte ✓ 3a, + KI-Profile 2c)
 
 ## Bekannte Grenzen und Tech-Debt

@@ -41,8 +41,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
-private class PhaseRow(val id: String, val medicationId: String, val start: String, val end: String?, val timesPerDay: Int?)
-
 /** What to analyse: range, window and which observations count as reactions. */
 data class AnalysisParams(
     val from: LocalDate,
@@ -294,19 +292,11 @@ class AnalysisService(
         db.read { conn ->
             val data = AnalysisData.load(conn, zone, params.from, params.to, clock())
             val engine = TherapyEngine(data, ChallengeExposures.load(conn))
-            val effects = engine.effects()
-            val phases = conn.query(
-                "SELECT id, medicationDefId, startDate, endDate, timesPerDay FROM medication_schedules WHERE deleted = 0 ORDER BY startDate",
-            ) { rs -> PhaseRow(rs.string(1), rs.string(2), rs.string(3), rs.getString(4), rs.getInt(5).takeUnless { rs.wasNull() }) }
-            val logged = phases.minOfOrNull { it.start }?.let { first ->
-                conn.query("SELECT DISTINCT date FROM medication_entries WHERE deleted = 0 AND date >= ?", first) { LocalDate.parse(it.getString(1)) }.toSet()
-            }.orEmpty()
-            val adherence = phases.map { phase ->
-                val intakes = conn.query(
-                    "SELECT date, COUNT(*) FROM medication_entries WHERE deleted = 0 AND medicationDefId = ? AND date >= ? GROUP BY date",
-                    phase.medicationId, phase.start,
-                ) { LocalDate.parse(it.getString(1)) to it.getInt(2) }.toMap()
-                val result = Adherence.compute(LocalDate.parse(phase.start), phase.end?.let(LocalDate::parse), phase.timesPerDay, intakes, logged, today)
+            // What is planned for later has no "after" yet.
+            val effects = engine.effects().filter { !data.date(it.change.day).isAfter(today) }
+            val intakes = IntakeRecord.load(conn, zone, data.schedules.minOfOrNull { it.phase.start } ?: today, today, clock())
+            val adherence = data.schedules.map { phase ->
+                val result = intakes.adherence(phase.medicationId, phase.phase, phase.phase.start, today)
                 AdherenceDto(
                     scheduleId = phase.id,
                     planned = result.planned,
@@ -318,6 +308,8 @@ class AnalysisService(
                     last28Ratio = result.last28Ratio?.let { Stats.round(it, 3) },
                     weeks = result.weeks.map { AdherenceWeekDto(it.start.toString(), it.planned, it.taken, it.ratio?.let { r -> Stats.round(r, 3) }) },
                     days = result.days.map { AdherenceDayDto(it.date.toString(), it.planned, it.taken, it.logged) },
+                    assumed = result.assumed,
+                    skipped = result.skipped,
                 )
             }
             fun date(day: Int) = data.date(day).toString()
@@ -352,10 +344,13 @@ class AnalysisService(
                     reactions = effectDto("REACTIONS", effect.reactions, 1),
                     burden = effectDto("BURDEN", effect.burden, 2),
                     confounders = effect.confounders.map { TherapyConfounderDto(it.kind, it.day?.let(::date), it.refId, it.detail, it.value) },
-                    weeks = effect.weeks.map { TherapyWeekDto(date(it.startDay), it.segment, it.burden, it.reactionsPer30) },
+                    weeks = effect.weeks.map { TherapyWeekDto(date(it.startDay), it.segment, it.burden, it.reactionsPer30, it.energy) },
+                    energy = effectDto("ENERGY", effect.energy, 2),
+                    energyDaysBefore = effect.energy.comparison.before.includedDays,
+                    energyDaysAfter = effect.energy.comparison.after.includedDays,
                 )
             }
-            val withRange = changes.sumOf { change -> listOf(change.reactions, change.burden).count { it.low != null } }
+            val withRange = changes.sumOf { change -> listOfNotNull(change.reactions, change.burden, change.energy).count { it.low != null } }
             TherapyReportDto(params.from.toString(), params.to.toString(), TherapyEngine.WEEKS * 7, withRange, adherence, changes)
         }
     }

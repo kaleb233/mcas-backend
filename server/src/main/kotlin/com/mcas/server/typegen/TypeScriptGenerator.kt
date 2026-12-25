@@ -14,7 +14,11 @@ import com.mcas.core.api.ChallengeDto
 import com.mcas.core.api.ChallengeEvaluationDto
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengePrecheckDto
+import com.mcas.core.api.IntakeExceptionDto
+import com.mcas.core.api.IntakeExceptionInput
 import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleResumeInput
+import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.ScheduleSuggestionDto
@@ -85,6 +89,7 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     TimelineDto.serializer(), TriggerReportDto.serializer(), TriggerDetailDto.serializer(), DayReportDto.serializer(),
     CorrelationReportDto.serializer(), FoodStatsDto.serializer(), OverviewDto.serializer(),
     ScheduleDto.serializer(), ScheduleInput.serializer(), ScheduleChangeInput.serializer(), ScheduleSuggestionDto.serializer(),
+    ScheduleStopInput.serializer(), ScheduleResumeInput.serializer(), IntakeExceptionDto.serializer(), IntakeExceptionInput.serializer(),
     TherapyReportDto.serializer(), ChallengeDto.serializer(), ChallengeInput.serializer(), ApplyVerdictInput.serializer(),
     ChallengeEvaluationDto.serializer(), ChallengePrecheckDto.serializer(),
     LabTestInput.serializer(), LabResultDto.serializer(), LabResultInput.serializer(), LabResultBatchInput.serializer(),

@@ -135,7 +135,7 @@ class SyncService(
             SyncResultDto(item.table, item.id, status, code, message, row)
 
         val table = SyncTables.byName(item.table)
-        if (table == null || table.serverOnly) return result(SyncResultDto.REJECTED, ErrorCodes.VALIDATION, "${item.table} takes no changes from phones")
+        if (table == null) return result(SyncResultDto.REJECTED, ErrorCodes.VALIDATION, "${item.table} takes no changes from phones")
         val current = db.read { store.get(it, table.spec, item.id) }
         if (item.baseRev != (current?.rev ?: 0L)) return result(SyncResultDto.STALE)
         return try {
@@ -160,10 +160,12 @@ class SyncService(
                 if (store.get(sql, table.spec, item.id)!!.rev != item.baseRev) conflict(ErrorCodes.STALE)
                 store.tombstone(sql, table.spec, item.id, WriteContext.current.source)
             }
-            item.deleted && crud == null -> badRequest(ErrorCodes.VALIDATION, "${table.name} rows cannot be deleted")
+            item.deleted && (table.spec === Tables.dailyLogs || table.spec === Tables.profile) -> badRequest(ErrorCodes.VALIDATION, "${table.name} rows cannot be deleted")
+            // Only this row: what else went with it on the phone is an item of its own.
             item.deleted -> entries.delete(table.spec, item.id, item.baseRev)
             table.spec === Tables.dailyLogs -> saveCheckIn(item, current)
             table.spec === Tables.profile -> saveProfile(table, item, current)
+            table.spec === Tables.intakeExceptions -> saveIntake(table, item, current)
             crud != null -> saveEntry(table, crud, item, current)
         }
     }
@@ -196,6 +198,13 @@ class SyncService(
         val known = current?.takeUnless { it.deleted }?.let { table.content(it).fields } ?: table.untouched(item.id)
         val input = table.write(known) + item.data + ("baseRev" to JsonPrimitive(item.baseRev))
         operations.handle(Endpoints.saveProfile, decode(Endpoints.saveProfile, input), PathParams(emptyMap()))
+    }
+
+    private fun saveIntake(table: SyncTable, item: SyncWriteDto, current: Stored?) {
+        val known = current?.let { table.write(table.content(it).fields) }.orEmpty()
+        val input = decode(Endpoints.saveIntakeException, known + item.data + ("baseRev" to JsonPrimitive(item.baseRev)))
+        if (Ids.intakeId(input.medicationDefId, input.date, input.time) != item.id) badRequest(ErrorCodes.VALIDATION, "${item.id} is not about the intake of ${input.date}, ${input.time}")
+        operations.handle(Endpoints.saveIntakeException, input, PathParams(emptyMap()))
     }
 
     private fun <I> decode(endpoint: Endpoint<I, *>, input: Map<String, JsonElement>): I =

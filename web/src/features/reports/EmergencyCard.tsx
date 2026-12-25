@@ -201,6 +201,7 @@ export function SupplementSheet({ profile, catalog, phases }: { profile: Profile
                 <span className="strong">{med?.name ?? '?'}</span>
                 {phase.dose !== null ? ` ${phase.dose.toLocaleString('de-DE')} ${med?.unit ?? ''}` : ''}
                 {phase.timesPerDay ? `, ${both('card.timesPerDay', { n: phase.timesPerDay })}` : ''}
+                {(phase.everyDays ?? 1) > 1 ? `, ${both('card.everyDays', { n: phase.everyDays })}` : ''}
                 {med?.excipients ? ` (${both('card.excipients')}: ${med.excipients})` : ''}
               </p>
             );

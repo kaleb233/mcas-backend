@@ -66,6 +66,7 @@ class DayService(
             vitals = store.list(conn, Tables.vitalEntries, where(), listOf(date), "timestamp, rowid").map { it.toVitalDto() },
             standTests = store.list(conn, Tables.standTests, where(), listOf(date), "startTime, rowid")
                 .map { StandTestEvaluator.item(it.toStandTestDto()) },
+            standing = LocalDate.parse(date).let { StandingIntakes.between(conn, it, it, zone) },
         )
     }
 
@@ -126,6 +127,13 @@ class DayService(
                 from, to,
             ) { rs -> tags.getOrPut(rs.string(1)) { LinkedHashSet() }.add(rs.string(2)) }
 
+            // Only what was left out: that the rest was taken goes without saying and makes no day one with data.
+            val skipped = if (store.list(conn, Tables.intakeExceptions, "deleted = 0 AND taken = 0 AND date BETWEEN ? AND ?", listOf(from, to)).isEmpty()) {
+                emptyMap()
+            } else {
+                StandingIntakes.between(conn, start, end, zone).filter { !it.taken }.groupBy({ it.date }, { it.medicationDefId })
+            }
+
             val inputs = reactionInputs(conn, from, to)
             val reactionsByDate = Reactions.cluster(inputs.events, inputs.episodes).groupingBy { it.date }.eachCount()
             val maxGrade = inputs.episodes.groupBy { it.date }.mapValues { (_, list) -> list.maxOf { it.grade } }
@@ -134,7 +142,7 @@ class DayService(
             val dates = sortedSetOf<String>().apply {
                 addAll(logs.keys); addAll(fluidDay.keys); addAll(fluidNight.keys); addAll(mealCount.keys)
                 addAll(meds.keys); addAll(tags.keys); addAll(nightWakes.keys); addAll(inputs.symptomsByDate.keys)
-                addAll(inputs.episodes.map { it.date }); addAll(vitals.keys)
+                addAll(inputs.episodes.map { it.date }); addAll(vitals.keys); addAll(skipped.keys)
             }
             dates.filter { it in from..to }.map { date ->
                 val timedReactions = reactionsByDate[date] ?: 0
@@ -153,6 +161,7 @@ class DayService(
                     reactionCount = reactionCount,
                     maxEpisodeGrade = maxGrade[date],
                     vitals = vitals[date].orEmpty(),
+                    skippedMedicationIds = skipped[date].orEmpty(),
                 )
             }
         }
@@ -245,6 +254,8 @@ class DayService(
                     .map { it.toDailyLogDto() },
                 shiftedNightIds = nights.map { it.id }.filter { it in shifted },
                 vitals = store.list(conn, Tables.vitalEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp").map { it.toVitalDto() },
+                standing = StandingIntakes.between(conn, LocalDate.parse(fromDate), LocalDate.parse(toDate), zone)
+                    .filter { it.timestamp in fromTs..minOf(toTs, store.now()) },
             )
         }
     }

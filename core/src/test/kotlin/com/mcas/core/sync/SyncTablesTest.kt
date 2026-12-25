@@ -3,7 +3,6 @@ package com.mcas.core.sync
 import com.mcas.core.api.Body
 import com.mcas.core.api.Endpoints
 import com.mcas.core.api.Protocol
-import com.mcas.core.api.ScheduleDto
 import com.mcas.core.store.TableSpec
 import com.mcas.core.store.Tables
 import kotlinx.serialization.descriptors.elementNames
@@ -22,8 +21,8 @@ class SyncTablesTest {
         for (table in SyncTables.all) {
             val api: Set<String> = when (table.spec) {
                 Tables.dailyLogs -> Protocol.DailyLogFields.ALL + "date"
-                Tables.medicationSchedules -> ScheduleDto.serializer().descriptor.elementNames.toSet()
                 Tables.profile -> (Endpoints.saveProfile.request as Body.Json).serializer.descriptor.elementNames.toSet()
+                Tables.intakeExceptions -> (Endpoints.saveIntakeException.request as Body.Json).serializer.descriptor.elementNames.toSet()
                 else -> {
                     val crud = table.crud!!
                     val create = (crud.create.request as Body.Json).serializer.descriptor.elementNames.toSet()

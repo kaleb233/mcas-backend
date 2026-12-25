@@ -3,7 +3,11 @@ package com.mcas.core.contract
 import com.mcas.core.Ids
 import com.mcas.core.SeedCatalog
 import com.mcas.core.api.ApiException
+import com.mcas.core.api.Endpoints
 import com.mcas.core.api.ErrorCodes
+import com.mcas.core.api.ScheduleChangeInput
+import com.mcas.core.api.ScheduleResumeInput
+import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.SyncPageDto
 import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
@@ -21,6 +25,9 @@ import com.mcas.core.sync.SyncQuestion
 import com.mcas.core.sync.SyncSide
 import com.mcas.core.sync.SyncTable
 import com.mcas.core.sync.SyncTables
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
 import java.util.Locale
 import java.util.Random
 
@@ -84,9 +91,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
 
     private val seeds = SeedCatalog.symptoms.take(2).map { Ids.symptomId(it.key) }
 
-    /** What happened to the rows that [failure] names. */
+    /** What happened to the rows that [failure] names, and to the medication they are about. */
     fun story(failure: String): String {
-        val ids = UUID.findAll(failure).map { it.value }.toSet()
+        val named = UUID.findAll(failure).map { it.value }.toSet()
+        val ids = named + log.filter { line -> named.any { it in line } }.flatMap { line -> MEDICATION.findAll(line).map { it.groupValues[1] } }
         return log.filter { line -> ids.any { it in line } || line.startsWith("*") }.takeLast(60).joinToString("\n    ", "\n    ")
     }
 
@@ -106,24 +114,76 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
     private fun act(side: SyncWorld.Side) {
         val rows = rows(side)
         if (side is SyncWorld.Phone && chance(0.15)) return useForm(side, rows)
-        if (side is SyncWorld.Server && chance(0.08)) return plan(side, rows)
+        if (side is SyncWorld.Server && chance(0.08)) return challenge(side, rows)
+        if (chance(0.08) && plan(side)) return
         if (rows.size < 5 || chance(if (history.fewRows) 0.06 else 0.25)) return create(side, rows)
         // Mostly what was touched last, so the sides meet.
         val (spec, id) = if (chance(0.7)) pick(rows.takeLast(6)) else pick(rows)
         finish(side, side.open(spec, id), rows)
     }
 
-    /** In the web app only: a food challenge or a therapy phase, which keep an entry in use, begins or is deleted. */
-    private fun plan(server: SyncWorld.Server, rows: List<Pair<TableSpec, String>>) {
-        val (spec, field, target) = pick(listOf(Triple(Tables.foodChallenges, "foodItemId", Tables.foodItems), Triple(Tables.medicationSchedules, "medicationDefId", Tables.medicationDefs)))
+    /** In the web app only: a food challenge, which keeps a food in use, begins or is deleted. */
+    private fun challenge(server: SyncWorld.Server, rows: List<Pair<TableSpec, String>>) {
+        val spec = Tables.foodChallenges
         val existing = server.db.read { sql -> server.store.list(sql, spec, "deleted = 0") }
         if (existing.isNotEmpty() && chance(0.4)) {
             pick(existing).let { server.put(spec, id = it.id, deleted = true) }
             return
         }
-        val entry = rows.filter { it.first === target }.takeIf { it.isNotEmpty() }?.let { pick(it).second } ?: return
-        val id = server.put(spec, field to entry, "startDate" to world.today)
-        log += "the server creates ${spec.name}/$id for $entry"
+        val food = rows.filter { it.first === Tables.foodItems }.takeIf { it.isNotEmpty() }?.let { pick(it).second } ?: return
+        val id = server.put(spec, "foodItemId" to food, "startDate" to world.today)
+        log += "the server creates ${spec.name}/$id for $food"
+    }
+
+    /** Someone switches a regular medication off or on, or changes its dose: several phases change together. */
+    private fun plan(side: SyncWorld.Side): Boolean {
+        val medications = side.all(PHASES).values.filter { !it.deleted }.map { it.fields["medicationDefId"] as String }.distinct()
+        if (medications.isEmpty()) return false
+        val medication = pick(medications)
+        val n = ++version
+        fun date(days: Int) = LocalDate.parse(world.today).plusDays(days.toLong()).toString()
+        planned(side) {
+            try {
+                side.plan(medication) { rev, params ->
+                    val phases = handle(Endpoints.scheduleList, Unit, params).filter { it.medicationDefId == medication }
+                    when (random.nextInt(4)) {
+                        0 -> handle(Endpoints.stopMedication, ScheduleStopInput(rev, date(1 + random.nextInt(9)).takeIf { chance(0.5) }, newId = world.newId()), params)
+                        1 -> handle(Endpoints.resumeMedication, ScheduleResumeInput(rev, newId = world.newId()), params)
+                        else -> pick(phases).let { phase ->
+                            val from = LocalDate.parse(phase.startDate).plusDays(1L + random.nextInt(4))
+                            val until = from.plusDays(random.nextInt(4).toLong()).takeIf { chance(0.5) }
+                            handle(
+                                Endpoints.changeSchedule,
+                                ScheduleChangeInput(from.toString(), n.toDouble(), baseRev = phase.rev, newId = world.newId(), until = until?.toString(), returnId = world.newId()),
+                                SyncWorld.Call(mapOf("id" to phase.id)),
+                            )
+                        }
+                    }
+                }
+            } catch (e: ApiException) {
+                // There is nothing to switch off, or no intake to change in that time.
+                if (e.code != ErrorCodes.VALIDATION) throw e
+            }
+        }
+        return true
+    }
+
+    /** Does something on [side] that may change several phases and notes about intakes, all of which the person sees there. */
+    private fun planned(side: SyncWorld.Side, action: () -> Unit) {
+        val before = listOf(PHASES, INTAKES).associateWith { side.all(it) }
+        action()
+        for ((table, rows) in before) for ((id, now) in side.all(table)) {
+            val old = rows[id]
+            if (old?.deleted == now.deleted && old.sameFields(now)) continue
+            log += "$side: ${table.name}/$id is now ${if (now.deleted) "deleted" else now.fields}"
+            if (now.deleted) {
+                ledger.deleted(table, id, old!!.fields, table.groups.keys)
+                continue
+            }
+            val changed = if (old == null || old.deleted) table.groups.keys else table.groups.filterValues { fields -> fields.any { !Values.same(old.fields[it], now.fields[it]) } }.keys
+            if (old != null) ledger.discarded(table, old.fields, changed)
+            ledger.wrote(table, id, old?.fields, now.fields, changed)
+        }
     }
 
     /** Opens a form now and saves it some steps later, when the row may have changed. */
@@ -152,14 +212,29 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             if (required || chance(0.3)) fields += value(table, group, rows) ?: if (required) return else continue
         }
         if (fields.keys == setOf("date")) return
-        val created = side.create(spec, *fields.toList().toTypedArray())
+        // Something is noted about this intake already: the person sees that and would change it.
+        if (table.idFor(fields)?.let { side.isLive(spec, it) } == true) return
+        val created = try {
+            side.create(spec, *fields.toList().toTypedArray())
+        } catch (e: ApiException) {
+            // These days are planned already.
+            if (e.code == ErrorCodes.SCHEDULE_OVERLAP) return
+            throw e
+        }
         ledger.wrote(table, created, null, side.content(spec, created)!!.fields, table.groups.keys)
+        // A note about the same intake as one that went with its phase.
+        ledger.kept(table, created)
         log += "$side creates ${table.name}/$created $fields"
     }
 
     private fun change(side: SyncWorld.Side, form: SyncWorld.Form, rows: List<Pair<TableSpec, String>>) {
         val table = SyncWorld.table(form.spec)
-        val group = pick(table.groups.keys.filter { it != "seedKey" && !(form.spec === Tables.dailyLogs && it == "date") })
+        val fixed = when (form.spec) {
+            Tables.dailyLogs -> setOf("date")
+            Tables.intakeExceptions -> setOf("medicationDefId", "date", "time")
+            else -> setOf("seedKey")
+        }
+        val group = pick(table.groups.keys.filter { it !in fixed })
         val before = side.content(form.spec, form.id)!!
         // Now and then the person takes a change back, which the server may or may not have by then.
         val last = (side as? SyncWorld.Phone)?.known(form.spec, form.id)?.fields?.takeIf { chance(0.2) }
@@ -169,6 +244,8 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         } catch (e: ApiException) {
             // The person deleted the row on this phone, or an entry named in the form is gone by now: the app says so.
             if (e.code == ErrorCodes.DELETED || e.code == ErrorCodes.VALIDATION) return
+            // Phases depend on each other, so an old form is never merged; and a note may be gone with its phase.
+            if (e.code == ErrorCodes.SCHEDULE_OVERLAP || e.code == ErrorCodes.STALE && (form.spec === Tables.medicationSchedules || form.spec === Tables.intakeExceptions)) return
             throw e
         }
         val after = side.content(form.spec, form.id)!!
@@ -184,7 +261,8 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         val table = SyncWorld.table(form.spec)
         val before = side.content(form.spec, form.id)!!
         try {
-            side.delete(form)
+            // What was noted about the intakes of a phase goes with it.
+            planned(side) { side.delete(form) }
         } catch (e: ApiException) {
             if (e.code == ErrorCodes.IN_USE) return
             throw e
@@ -238,7 +316,19 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             "wakeTime" -> mapOf("wakeTime" to time)
             "startTime" -> mapOf("startTime" to time, "endTime" to (time + 60_000).takeIf { chance(0.5) })
             "volumeMl" -> if (table.spec === Tables.containers) mapOf("volumeMl" to pick(listOf(200, 250))) else mapOf("volumeMl" to 1 + n, "containerId" to link(Tables.containers, optional = true))
-            "medicationDefId" -> mapOf("medicationDefId" to (link(Tables.medicationDefs) ?: return null), "dose" to n.toDouble())
+            "medicationDefId" -> mapOf("medicationDefId" to (link(Tables.medicationDefs) ?: return null)) +
+                if (table.spec === Tables.medicationEntries) mapOf("dose" to n.toDouble()) else emptyMap()
+            "startDate" -> LocalDate.parse("2026-11-10").plusDays(random.nextInt(25).toLong()).let { start ->
+                mapOf(
+                    "startDate" to start.toString(), "endDate" to start.plusDays(random.nextInt(6).toLong()).toString().takeIf { chance(0.8) },
+                    "countsFrom" to time, "countsUntil" to 0L, "paused" to false,
+                )
+            }
+            "dose" -> mapOf("dose" to n.toDouble(), "times" to JsonArray(pick(listOf("08:00 22:00", "22:00", "06:00")).split(" ").map(::JsonPrimitive)), "everyDays" to 1 + random.nextInt(2))
+            "rampUpDays" -> mapOf(group to pick(listOf(null, 7, 14)))
+            "date" -> if (table === INTAKES) mapOf("date" to "2026-11-${12 + random.nextInt(3)}") else null // The day of a check-in is chosen before.
+            "time" -> mapOf("time" to pick(listOf("08:00", "22:00")))
+            "taken" -> if (chance(0.3)) mapOf("taken" to false, "dose" to null) else mapOf("taken" to true, "dose" to n.toDouble())
             "tagId" -> mapOf("tagId" to (link(Tables.tags) ?: return null))
             "symptomDefId" -> mapOf("symptomDefId" to (link(Tables.symptomDefs) ?: return null), "severity" to 1 + random.nextInt(3), "durationMin" to n)
             "episodeId" -> mapOf("episodeId" to link(Tables.episodes, optional = true))
@@ -279,13 +369,24 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
     /** Someone answers an open question on [phone], one way or the other. */
     private fun answer(phone: SyncWorld.Phone, issue: SyncIssue) {
         val table = issue.table
+        if (issue.question == SyncQuestion.REJECTED && table === PHASES) {
+            // The other side has planned the same days. One of the two plans has to go: here it is the phone's.
+            check(issue.code == ErrorCodes.SCHEDULE_OVERLAP) { "$phone: ${table.name}/${issue.id} was refused: ${issue.code} ${issue.message}" }
+            log += "$phone gives up ${table.name}/${issue.id}"
+            planned(phone) { phone.delete(table.spec, issue.id) }
+            questions++
+            return
+        }
         val answer = when (issue.question) {
             SyncQuestion.DELETED_ON_SERVER, SyncQuestion.DELETED_ON_PHONE -> if (chance(0.5)) SyncAnswer.Keep else SyncAnswer.Delete
             SyncQuestion.IN_USE -> if (chance(0.5)) SyncAnswer.Keep else SyncAnswer.Archive
             SyncQuestion.REJECTED -> SyncAnswer.SendAgain
             null -> SyncAnswer.Fields(issue.fields.associateWith { if (chance(0.5)) SyncSide.PHONE else SyncSide.SERVER })
         }
+        val notes = phone.all(INTAKES)
         phone.sync.answer(table.name, issue.id, answer)
+        // Who decides against a medication decides against what was noted about it, too.
+        goneWithMedication(phone, notes)
         log += "$phone answers ${table.name}/${issue.id} ${issue.question} ${issue.fields}: $answer"
         questions++
         val after = phone.content(table.spec, issue.id)!!
@@ -320,15 +421,25 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         if (late.isEmpty()) return
         val (number, input) = late.removeAt(0)
         for (item in input.items) log += "late from phone $number: $item"
+        val notes = world.server.all(INTAKES)
         try {
-            watches[number - 1].arrived(world.server.push(number, input))
+            watches[number - 1].arrived(world.server.push(number, input).also { goneWithMedication(world.server, notes) })
         } catch (e: ApiException) {
             if (e.code != ErrorCodes.EPOCH_CHANGED) throw e
         }
     }
 
+    /** What was noted about the intakes of a medication goes with it, also where the one who deleted it did not know the note. */
+    private fun goneWithMedication(side: SyncWorld.Side, before: Map<String, SyncContent>) {
+        for ((id, now) in side.all(INTAKES)) {
+            val old = before[id] ?: continue
+            if (now.deleted && !old.deleted && !side.isLive(Tables.medicationDefs, now.fields["medicationDefId"] as String)) ledger.deleted(INTAKES, id, old.fields, INTAKES.groups.keys)
+        }
+    }
+
     private inner class Connection(private val phone: SyncWorld.Phone) : Net(pick(listOf(1, 3, 500))) {
         private val watch = watches[phone.number - 1]
+        private var notes = emptyMap<String, SyncContent>()
 
         override fun loading() {
             watch.check()
@@ -354,9 +465,11 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 throw Lost()
             }
             if (chance(loss / 3)) deliverLate()
+            notes = world.server.all(INTAKES)
         }
 
         override fun answering(answer: SyncPushResultDto) {
+            goneWithMedication(world.server, notes)
             watch.arrived(answer)
             if (loss > 0 && chance(0.3)) act(if (chance(0.7)) phone else world.server)
             watch.before(emptyList())
@@ -501,7 +614,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         fun check() {
             val now = rows()
             val asked = questions()
-            val used = now.filter { (key, content) -> !content.deleted && key.first != "profile" }
+            // Also what has only just arrived.
+            for (rows in listOf(here, message)) goneWithMedication(phone, rows.filterKeys { it.first == INTAKES.name }.mapKeys { it.key.second })
+            val used = now.filter { (key, content) -> !content.deleted && key.first != "profile" && key.first != INTAKES.name }
                 .flatMap { (key, content) -> SyncTables.byName(key.first)!!.links(content.fields) }.toSet()
             if (history.sameNames) {
                 ledger.join(here, now, message.keys + common.keys)
@@ -544,9 +659,13 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 fk.column in fields && after.fields[fk.column] == null && listOfNotNull(before, server).any { row -> row.fields[fk.column]?.let { isGone(fk.refTable to it.toString()) } == true }
             }
 
+            /** Whether it is a note about an intake of a medication that is gone. */
+            private val pointless = table === INTAKES && isGone("medication_defs" to after.fields["medicationDefId"].toString())
+
             /** A row the message did not have. */
             fun unrelated() {
-                if (before == null) return if (table.serverOnly) Unit else fail("came from nowhere")
+                if (pointless && after.deleted) return
+                if (before == null) fail("came from nowhere")
                 if (before.deleted && !after.deleted && used && after.fields["isActive"] == false) return
                 if (before.deleted != after.deleted) fail(if (after.deleted) "is gone" else "came back")
                 for ((group, fields) in table.groups) {
@@ -560,7 +679,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
 
             fun taken() {
                 val server = server!!
-                if (table.serverOnly) return if (after.sameAs(server)) Unit else fail("is the server's alone")
+                if (pointless && after.deleted) return
                 val archived = used && !after.deleted && after.fields["isActive"] == false
                 if (before == null) {
                     val wrong = table.groups.values.filter { !same(it, after, server) && !unlinked(it) }
@@ -606,7 +725,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             private fun group(group: String, fields: List<String>, before: SyncContent, server: SyncContent, archived: Boolean) {
                 val wasOpen = group in open[key]?.fields.orEmpty()
                 if (group in issue?.fields.orEmpty()) {
-                    if (!same(fields, after, before)) fail("$group is asked and has to keep the phone's value")
+                    if (!same(fields, after, before) && !unlinked(fields)) fail("$group is asked and has to keep the phone's value")
                     val needed = wasOpen || key in strangers || past == null || !same(fields, before, past) && !same(fields, server, past)
                     if (!needed) unneeded++
                     return
@@ -696,6 +815,11 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 val name = table.nameKey(mine.fields)
                 others[key] = now.filter { (other, content) -> other.first == key.first && !content.deleted && table.nameKey(content.fields) == name }.map { it.key.second }.toSet()
                 check(others.getValue(key).isNotEmpty()) { "$key is gone, and there is no other entry named $name" }
+                // Notes about intakes have the medication in their id, so they move along.
+                for ((note, content) in before) {
+                    if (note.first != INTAKES.name || content.deleted || content.fields["medicationDefId"] != key.second || now[note]?.deleted != true) continue
+                    others[note] = others.getValue(key).map { INTAKES.idFor(content.fields + ("medicationDefId" to it))!! }.toSet()
+                }
             }
         }
 
@@ -722,13 +846,17 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
 
     private companion object {
         val UUID = Regex("[0-9a-f]{8}-[0-9a-f-]{27}")
-        val EDITED = SyncTables.all.filter { !it.serverOnly }.map { it.spec }
+        val MEDICATION = Regex("medicationDefId\\W+($UUID)")
+        val EDITED = SyncTables.all.map { it.spec }
+        val PHASES = SyncWorld.table(Tables.medicationSchedules)
+        val INTAKES = SyncWorld.table(Tables.intakeExceptions)
 
         /** Groups a new row cannot do without. */
         val REQUIRED = mapOf(
             Tables.containers to setOf("name"), Tables.foodItems to setOf("name"), Tables.symptomDefs to setOf("name"), Tables.tags to setOf("name"),
             Tables.medicationDefs to setOf("name"), Tables.dayTags to setOf("tagId"), Tables.medicationEntries to setOf("medicationDefId"),
-            Tables.symptomEntries to setOf("symptomDefId"),
+            Tables.symptomEntries to setOf("symptomDefId"), Tables.medicationSchedules to setOf("medicationDefId", "startDate"),
+            Tables.intakeExceptions to setOf("medicationDefId", "date", "time", "taken"),
         )
 
         /** By table and group the field whose values are never used twice. */
@@ -739,6 +867,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             )
             for (table in SyncTables.all) for (group in table.groups.keys) if (group in unique) put(table.name to group, group)
             put("medication_entries" to "medicationDefId", "dose")
+            put("medication_schedules" to "startDate", "countsFrom")
+            put("medication_schedules" to "dose", "dose")
+            put("intake_exceptions" to "taken", "dose")
             put("symptom_entries" to "symptomDefId", "durationMin")
             put("medication_defs" to "unit", "defaultDose")
             put("medication_defs" to "brand", "excipients")
