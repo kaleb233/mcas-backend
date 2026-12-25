@@ -301,6 +301,9 @@ statt eines; Energie wird nur verglichen, wenn beide Zeiträume etwa gleich oft 
 ihre bisherigen Tage nicht mehr zählen. Die Zeile vor einer Reaktion nennt jede geplante Dosis. Eine Pause reicht bis in die
 nächste geplante Phase. Ein anderes Medikament bringt seine eigene übliche Dosis mit.
 
+**Backup vor dem Update** (Wunsch vom 25.12.2026): Bevor eine neue Version die Datenbank ändert, sichert der Server sie selbst
+(`pre-update`). „Backup jetzt“ von Hand ist vor einem Update nicht mehr nötig.
+
 **3f-4 – Versuche und übliche Mahlzeiten** (eigener Plan mit Bildern):
 - „Versuch starten“ an einer Stelle, mit Anfang und Ende: ein Lebensmittel dazu, ein neues Mittel, etwas im Ablauf. Ausgewertet
   werden die Versuchstage gegen die Tage davor und danach, über Energie und Reaktionen; ein Tag mit Energie zählt dabei als erfasst.

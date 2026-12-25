@@ -152,6 +152,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `Migrations.SCRIPTS` (sonst scheitert `SchemaRunnerTest`); bestehende nie ändern. Nur SQL, keine Java-Migrationen
   (das Handy hat kein Flyway). Tabellen-Umbau nach dem SQLite-Verfahren (neue Tabelle, kopieren, alte löschen,
   umbenennen); beide Ausführer schalten die Fremdschlüssel dabei ab und prüfen sie vor dem Commit (ADR 0021).
+  Vor der Migration sichert der Server selbst (`Services.start` → `BackupService.beforeUpdate`, Art `pre-update`); ohne
+  dieses Backup startet er nicht. Neue Backup-Arten auch in `namePattern` und `backups.kinds` (i18n).
 - Austeste ([ADR 0012](docs/adr/0012-challenges-therapy-phases.md)): Urteil und Verträglichkeit setzt **nur** der Mensch
   (`apply-verdict`), „im Austest“ wird abgeleitet; `status` ≠ `verdict` (UNCLEAR übernimmt nichts); höchstens ein ACTIVE;
   Starten im Sicherheitsfall nur mit frischer Bestätigung (`safetyConfirmedAt`, Server erzwingt 409). Die Auswertung

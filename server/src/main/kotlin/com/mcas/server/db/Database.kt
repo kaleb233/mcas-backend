@@ -60,13 +60,20 @@ class Database(
         enforceForeignKeys(foreignKeys)
     }
 
+    private fun flyway(): Flyway = Flyway.configure()
+        .dataSource(SQLiteDataSource(config(foreignKeys = false)).apply { url = url() })
+        .locations("classpath:db/migration")
+        .load()
+
+    /** Whether [start] is going to change the schema of a database that is there already; this only looks. */
+    fun needsUpdate(): Boolean {
+        if (!Files.exists(dbFile)) return false
+        val info = flyway().info()
+        return info.current() != null && info.pending().isNotEmpty()
+    }
+
     private fun openLocked() {
-        val dataSource = SQLiteDataSource(config(foreignKeys = false)).apply { url = url() }
-        val result = Flyway.configure()
-            .dataSource(dataSource)
-            .locations("classpath:db/migration")
-            .load()
-            .migrate()
+        val result = flyway().migrate()
         schemaVersion = result.targetSchemaVersion ?: result.initialSchemaVersion ?: "0"
 
         val newWriter = config().createConnection(url())

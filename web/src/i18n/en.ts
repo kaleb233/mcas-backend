@@ -421,7 +421,7 @@ export const en: Dictionary = {
   },
   backups: {
     title: 'Server backups',
-    text: 'Automatically every night, plus before every import and restore.',
+    text: 'Automatically every night, plus before every import, every restore and every update that changes the database.',
     create: 'Back up now',
     created: 'Backup created',
     download: 'Download',
@@ -431,7 +431,7 @@ export const en: Dictionary = {
     restored: 'Restored. Safety backup: {{name}}',
     upload: 'Upload a backup file and restore it',
     empty: 'No backups yet.',
-    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore', 'pre-sync': 'before sync' },
+    kinds: { auto: 'automatic', manual: 'manual', 'pre-import': 'before import', 'pre-restore': 'before restore', 'pre-sync': 'before sync', 'pre-update': 'before update' },
     size: 'Size',
   },
   account: {

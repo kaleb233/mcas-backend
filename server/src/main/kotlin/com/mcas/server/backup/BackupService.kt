@@ -13,6 +13,7 @@ import io.ktor.http.HttpStatusCode
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.sql.DriverManager
 import java.time.Instant
 import java.time.LocalDateTime
@@ -41,24 +42,50 @@ class BackupService(
 ) {
     private val log = LoggerFactory.getLogger(BackupService::class.java)
     private val stampFormat = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
-    private val namePattern = Regex("""^mcas-(\d{8}-\d{6})-(auto|manual|pre-import|pre-restore|pre-sync)\.db$""")
+    private val namePattern = Regex("""^mcas-(\d{8}-\d{6})-(auto|manual|pre-import|pre-restore|pre-sync|pre-update)\.db$""")
 
-    /** `pre-sync`: before a phone with its own database sends its data for the first time (ADR 0022). */
-    val kinds = setOf("auto", "manual", "pre-import", "pre-restore", "pre-sync")
+    /**
+     * `pre-sync`: before a phone with its own database sends its data for the first time (ADR 0022).
+     * `pre-update`: before a new version changes the schema ([beforeUpdate]).
+     */
+    val kinds = setOf("auto", "manual", "pre-import", "pre-restore", "pre-sync", "pre-update")
 
     @Synchronized
     fun create(kind: String): BackupDto {
         require(kind in kinds) { "unknown backup kind $kind" }
         Files.createDirectories(dir)
+        // Left by a server that was stopped while it wrote one.
+        dir.listDirectoryEntries("mcas-*.db$PARTIAL").forEach(Files::deleteIfExists)
         var time = LocalDateTime.ofInstant(Instant.ofEpochMilli(clock()), zone)
         var target: Path
         do {
             target = dir.resolve("mcas-${stampFormat.format(time)}-$kind.db")
             time = time.plusSeconds(1)
         } while (Files.exists(target))
-        db.vacuumInto(target)
+        // It gets its name once it is complete: a copy that broke off would look like a backup.
+        val partial = target.resolveSibling(target.name + PARTIAL)
+        try {
+            db.vacuumInto(partial)
+            Files.move(partial, target, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(partial)
+        }
         log.info("Backup created: {}", target.name)
         return describe(target)!!
+    }
+
+    /**
+     * The database as it is before a new version changes its schema, as the way back. A container that fails to start
+     * is started over and over: of one and the same state it leaves only one backup.
+     */
+    fun beforeUpdate() {
+        val last = list().firstOrNull { it.kind == "pre-update" }
+        val made = try {
+            create("pre-update")
+        } catch (e: Exception) {
+            throw IllegalStateException("The backup before the update failed, so the database was left as it is: $e", e)
+        }
+        if (last != null && Files.mismatch(resolve(last.name), resolve(made.name)) == -1L) delete(made.name)
     }
 
     fun list(): List<BackupDto> {
@@ -140,5 +167,9 @@ class BackupService(
             LocalDateTime.parse(match.groupValues[1], stampFormat).atZone(zone).toInstant().toEpochMilli()
         }.getOrElse { Files.getLastModifiedTime(path).toMillis() }
         return BackupDto(path.name, match.groupValues[2], path.fileSize(), created)
+    }
+
+    private companion object {
+        const val PARTIAL = ".partial"
     }
 }

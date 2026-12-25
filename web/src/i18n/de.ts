@@ -419,7 +419,7 @@ export const de = {
   },
   backups: {
     title: 'Server-Backups',
-    text: 'Automatisch jede Nacht, außerdem vor jedem Import und jeder Wiederherstellung.',
+    text: 'Automatisch jede Nacht, außerdem vor jedem Import, jeder Wiederherstellung und jedem Update, das die Datenbank ändert.',
     create: 'Backup jetzt',
     created: 'Backup erstellt',
     download: 'Herunterladen',
@@ -429,7 +429,7 @@ export const de = {
     restored: 'Wiederhergestellt. Sicherheits-Backup: {{name}}',
     upload: 'Backup-Datei hochladen und wiederherstellen',
     empty: 'Noch keine Backups.',
-    kinds: { auto: 'automatisch', manual: 'manuell', 'pre-import': 'vor Import', 'pre-restore': 'vor Wiederherstellung', 'pre-sync': 'vor Abgleich' },
+    kinds: { auto: 'automatisch', manual: 'manuell', 'pre-import': 'vor Import', 'pre-restore': 'vor Wiederherstellung', 'pre-sync': 'vor Abgleich', 'pre-update': 'vor Update' },
     size: 'Größe',
   },
   account: {
