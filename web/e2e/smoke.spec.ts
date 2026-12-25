@@ -347,6 +347,13 @@ test('regular medication counts by itself, and only what was different is noted'
   await page.getByRole('row', { name: /Cetirizin/ }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('Notiz').fill('andere Packung');
+  // Not counting any more would take those days along: it says so before.
+  const counts = dialog.getByRole('switch', { name: 'Zählt ohne Eintragen als genommen' });
+  await counts.uncheck();
+  await expect(dialog.getByText('Auch die bisherigen Tage zählen dann nicht mehr')).toBeVisible();
+  await shot(page, '17d-standing-uncount');
+  await counts.check();
+  await expect(dialog.getByText('Auch die bisherigen Tage zählen dann nicht mehr')).toBeHidden();
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('/journal?date=2026-11-19');

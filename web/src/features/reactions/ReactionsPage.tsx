@@ -22,7 +22,7 @@ import { currentLocale } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
-import { byMedication, isDifferent } from '../../lib/standing';
+import { byPlan, isDifferent } from '../../lib/standing';
 import { ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { formatVitals } from '../../lib/vitals';
 import { EntryModal, type EditTarget } from '../journal/EntryModal';
@@ -414,12 +414,12 @@ function History({
       {standing.length > 0 && (
         <Text size="xs" c="dimmed">
           {t('standing.title')}:{' '}
-          {byMedication(standing)
+          {byPlan(standing)
             .map((line) => {
               const planned = line.intakes.length;
               const taken = line.intakes.filter((intake) => intake.taken).length;
               const times = taken < planned ? t('standing.takenOf', { taken, planned }) : t('standing.times', { count: planned });
-              return [meds.get(line.medicationId)?.name ?? '?', doseOf(line.intakes[0].plannedDose, line.medicationId), `(${times})`].filter(Boolean).join(' ');
+              return [meds.get(line.medicationId)?.name ?? '?', doseOf(line.dose, line.medicationId), `(${times})`].filter(Boolean).join(' ');
             })
             .join(', ')}
           {standing.some(isDifferent) ? '' : ` · ${t('standing.asPlanned')}`}
