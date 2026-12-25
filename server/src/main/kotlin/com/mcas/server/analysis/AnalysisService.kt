@@ -40,6 +40,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /** What to analyse: range, window and which observations count as reactions. */
 data class AnalysisParams(
@@ -372,7 +373,7 @@ class AnalysisService(
             }
             "burden" -> data.burden[day]?.toDouble()
             "fluid" -> data.fluid[day]?.toDouble()
-            "nightWakes" -> if (data.observed[day]) data.nightWakes[day].toDouble() else null
+            "nightWakes" -> data.wakes(day)?.toDouble()
             else -> null
         }
         val last = data.days - 1
@@ -381,12 +382,18 @@ class AnalysisService(
             if (list.isEmpty()) return null
             return Stats.round(if (sum) list.sum() else list.average(), 2)
         }
+        // A mean stands next to that of the week before only if both have about as many days. The quiet ones are those that
+        // are missing: whoever begins to answer every evening would see everything get better.
+        fun comparable(key: String): Boolean {
+            val (now, before) = listOf(last - 6..last, last - 13..last - 7).map { week -> week.count { it >= 0 && values(key, it) != null } / 7.0 }
+            return minOf(now, before) >= BeforeAfter.MIN_FILLED && abs(now - before) <= BeforeAfter.MAX_FILLED_GAP
+        }
         val kpis = listOf("energy" to false, "reactions" to true, "burden" to false, "fluid" to false, "nightWakes" to false).map { (key, sum) ->
             KpiDto(
                 key = key,
                 aggregate = if (sum) "sum" else "avg",
                 last7 = aggregate(key, sum, last - 6, last),
-                previous7 = aggregate(key, sum, last - 13, last - 7),
+                previous7 = if (sum || comparable(key)) aggregate(key, sum, last - 13, last - 7) else null,
                 last30 = aggregate(key, sum, last - 29, last),
             )
         }
@@ -470,7 +477,7 @@ class AnalysisService(
         }
 
         /** Not analysed at all; vital_entries only by the correlations. */
-        private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "profile", "vital_entries")
+        private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "profile", "usual_meals", "vital_entries")
 
         const val DEFAULT_DAYS = 730
         const val MAX_DAYS = 3660L

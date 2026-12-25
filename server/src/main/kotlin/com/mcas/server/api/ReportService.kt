@@ -144,6 +144,8 @@ class ReportService(
             avgFluidMl = mean(data.fluid.filterNotNull().map { it.toDouble() })?.let { Stats.round(it, 0) },
             symptomFreeDays = data.logs.values.count { it.symptomFree == true },
             resting = resting,
+            answeredEvenings = data.logs.values.count { it.complaints != null },
+            worseDays = data.logs.values.count { it.complaints == 1 },
         )
     }
 

@@ -10,6 +10,7 @@ import com.mcas.core.api.ChallengePrecheckDto
 import com.mcas.core.api.ChallengeStepDto
 import com.mcas.core.api.DayTagInput
 import com.mcas.core.api.EpisodeInput
+import com.mcas.core.api.EveningInput
 import com.mcas.core.api.FoodDto
 import com.mcas.core.api.FoodInput
 import com.mcas.core.api.MealDto
@@ -323,6 +324,41 @@ class ChallengeTest {
                 val first = world.evaluate(world.birneChallenge()).steps[0]
                 assertEquals(expected, first.proposal to first.reason)
             }
+            // "More complaints" in the evening says just as much, and as little about when they began.
+            withServices(afterWindows()) { services, _ ->
+                val world = world(services)
+                services.evenings.answer(date, EveningInput(0, 0, 1))
+                val first = world.evaluate(world.birneChallenge()).steps[0]
+                assertEquals(expected, first.proposal to first.reason)
+            }
+        }
+    }
+
+    /**
+     * How likely a reaction is anyway, with a third of the days bad. That has to come out the same whether every evening of the
+     * eight weeks before was answered, only the last two weeks (before that only bad days were written down), or the bad
+     * days are known from the evenings alone.
+     */
+    @Test
+    fun `how likely a reaction is anyway is learnt from days that count like those of the challenge`() {
+        for (journal in listOf("answered", "answered lately", "only the evenings")) withServices(TestClock(at("2026-11-10", "12:00"))) { services, _ ->
+            val (rice, food) = listOf("Reis", "Neues").map { services.entries.createFood(FoodInput(it)).id }
+            val start = LocalDate.parse("2026-10-27")
+            for (back in 56L downTo -3L) {
+                val date = start.minusDays(back).toString()
+                // Two bad days in a row: written down alone, they would make a reaction look certain.
+                val bad = back > 0 && back % 6 < 2
+                val answered = journal != "answered lately" || back <= 14
+                if (answered) services.evenings.answer(date, EveningInput(0, 0, if (bad && journal == "only the evenings") 1 else 0))
+                if (bad || answered) for (time in listOf("07:30", "18:30")) services.entries.createMeal(MealInput(date, at(date, time), foodIds = listOf(rice)))
+                if (bad && !answered) services.entries.patchDailyLog(date, buildJsonObject { put("energyLevel", 0) })
+                if (bad && journal != "only the evenings") services.entries.createSymptomEntry(SymptomEntryInput(date, at(date, "16:00"), symptomDefId = Seeds.symptomId("flush"), severity = 2))
+            }
+            val meal = services.entries.createMeal(MealInput("$start", at("$start", "13:00"), foodIds = listOf(food)))
+            val challenge = services.challenges.create(ChallengeInput(food, "$start", "ACTIVE", 24, listOf(step(0, "klein", meal.id))))
+            val evaluated = services.challenges.evaluation(challenge.id).steps.single()
+            assertTrue(evaluated.chanceComparisons >= 30, "$journal: ${evaluated.chanceComparisons} comparisons")
+            assertEquals(0.33, evaluated.chance8h!!, 0.07, journal)
         }
     }
 

@@ -149,10 +149,14 @@ class TriggerEngine(
     val reactions: List<Reaction> = data.reactions(sources, minSeverity)
     private val shifter = ReactionShifter(data, reactions)
     val realOutcomes: Outcomes = shifter.outcomes(0)
-    private val untimed = data.untimedDays(sources)
+    private val untimedFrom = Array(data.days) { data.untimedFrom(it, sources) }
     val blocks: List<Block> = Blocks.compute(data)
     private val blockOfDay = Blocks.blockOfDay(blocks, data.days)
     private val blockCount = blocks.size
+
+    /** How many days count in the stretch of a block: only blocks of the same level are pooled. */
+    private val blockLevel = IntArray(blockCount) { data.stretches.level(blocks[it].start) }
+    private val levels = (blockLevel.maxOrNull() ?: 0) + 1
     /** Cells: time-of-day slot × block × within 24 h after a reaction (no/yes). */
     private val cells = SLOTS * blockCount * 2
 
@@ -239,11 +243,12 @@ class TriggerEngine(
         /** The exposure day and every day the window touches are observed and the window is over. */
         fun observable(time: Long): Boolean {
             val day = data.dayOf(time)
-            if (!data.isObserved(day) || untimed[day]) return false
+            if (!data.isObserved(day) || untimedFrom[day] != null) return false
             val end = time + window.toMs
             if (end > data.now) return false
             for (d in data.dayOf(time + window.fromMs)..data.dayOf(end)) {
-                if (!data.isObserved(d) || untimed[d]) return false
+                // A window that is over before a bad day begins says nothing about that day, nor the day about it.
+                if (!data.isObserved(d) || untimedFrom[d]?.let { end > it } == true) return false
             }
             return true
         }
@@ -255,7 +260,7 @@ class TriggerEngine(
             val ownTimes = tagTimes.getValue(occurrence.tagId)
             val result = ArrayList<Long>()
             for (day in 0 until data.days) {
-                if (day == occurrence.day || !data.isObserved(day)) continue
+                if (day == occurrence.day || !data.isObserved(day) || data.stretches.level(day) != data.stretches.level(occurrence.day)) continue
                 if (sameBlockOnly && blockOfDay[day] != blockOfDay[occurrence.day]) continue
                 for (jitter in COMPARISON_JITTER) {
                     val time = data.dayStart[day] + offset + jitter
@@ -288,15 +293,15 @@ class TriggerEngine(
 
     /**
      * Each cell with enough comparison meals is a stratum of its own; the candidate's remaining
-     * cells are pooled per slot and phase across blocks (with the comparison meals of all cells
-     * that are not already used). [rates] receives the comparison rate per cell.
+     * cells are pooled per slot and phase across the blocks of the same level (with the comparison meals
+     * of all cells that are not already used). [rates] receives the comparison rate per cell.
      */
     private fun mealTally(candidate: Candidate, pass: MealPass, rates: MutableMap<Int, Double>? = null): Tally {
         val totals = if (candidate.knownPreparationOnly) pass.prepared else pass.all
         val own = CellCounts(cells)
         for (i in candidate.exposures) if (pass.eligible[i]) own.add(pass.cell[i], pass.reacted[i])
         val sum = StrataSum()
-        val groups = SLOTS * 2
+        val groups = SLOTS * levels * 2
         val usedN = IntArray(groups)
         val usedY = IntArray(groups)
         val poolN = IntArray(groups)
@@ -323,7 +328,8 @@ class TriggerEngine(
             var groupN = 0
             var groupY = 0
             for (block in 0 until blockCount) {
-                val cell = ((group / 2) * blockCount + block) * 2 + group % 2
+                if (blockLevel[block] != group / 2 % levels) continue
+                val cell = ((group / 2 / levels) * blockCount + block) * 2 + group % 2
                 groupN += totals.n[cell]
                 groupY += totals.y[cell]
             }
@@ -339,7 +345,7 @@ class TriggerEngine(
         return sum.tally()
     }
 
-    private fun groupOf(cell: Int) = (cell / 2 / blockCount) * 2 + cell % 2
+    private fun groupOf(cell: Int) = ((cell / 2 / blockCount) * levels + blockLevel[cell / 2 % blockCount]) * 2 + cell % 2
 
     /** (count, reacted) of usable comparison times in the same phase, or null when too few. */
     private fun tagComparison(ctx: WindowContext, out: Outcomes, times: LongArray, recent: Boolean): IntArray? {

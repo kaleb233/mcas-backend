@@ -283,22 +283,27 @@ class ChallengeEvaluator(
     /**
      * How often a reaction starts anyway: the same clock time (±1 h) on observed days in the 56 days
      * before the start, outside active reactions, with every day of the comparison window observed.
+     * Only days of a time in which about as many days count as now (see [Stretches]): where quiet days
+     * are missing, reactions look more frequent than they are. A bad day without a clock time counts as
+     * one that may have begun in the window, just as it does for a step.
      */
     private fun chance(time: Long, end: Long): Chance? {
         val offset = time - dayStartOf(dateOf(time))
         val length = end - time
+        val level = data.stretches.level(dayOfTime(time).coerceIn(0, data.days - 1))
+        fun reacted(from: Long, to: Long) = outcomes.any(from, to) || (data.dayOf(from)..data.dayOf(to)).any { day -> data.untimedFrom(day)?.let { to > it } == true }
         var n = 0
         var within8h = 0
         var withinWindow = 0
         for (day in startDay - CHANCE_DAYS until startDay) {
-            if (!data.isObserved(day)) continue
+            if (!data.isObserved(day) || data.stretches.level(day) != level) continue
             for (jitter in JITTER) {
                 val at = data.dayStart[day] + offset + jitter
                 if (at + length > startTime || outcomes.active(at)) continue
                 if ((data.dayOf(at)..data.dayOf(at + length)).any { !data.isObserved(it) }) continue
                 n++
-                if (outcomes.any(at, at + minOf(length, 8 * Reactions.HOUR))) within8h++
-                if (outcomes.any(at, at + length)) withinWindow++
+                if (reacted(at, at + minOf(length, 8 * Reactions.HOUR))) within8h++
+                if (reacted(at, at + length)) withinWindow++
             }
         }
         return if (n >= MIN_COMPARISONS) Chance(within8h.toDouble() / n, withinWindow.toDouble() / n, n) else null
@@ -536,7 +541,7 @@ class ChallengeEvaluator(
 
     private fun isRescue(medicationId: String) = data.medications[medicationId]?.let { it.asNeeded || it.kind == "EMERGENCY" } == true
 
-    private fun untimed(day: Int) = day in 0 until data.days && data.untimedSymptomDays[day]
+    private fun untimed(day: Int) = day in 0 until data.days && data.untimedReactionDays[day]
 
     private fun dayIndex(date: LocalDate) = ChronoUnit.DAYS.between(data.from, date).toInt()
 

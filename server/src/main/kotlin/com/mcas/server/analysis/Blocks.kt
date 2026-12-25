@@ -10,9 +10,10 @@ data class Block(val start: Int, val end: Int, val reason: String, val refId: St
 /**
  * Splits the range into roughly four-week blocks. A block also ends where the situation changes:
  * a regular medication starts, stops or changes its dose (recorded therapy phases, otherwise regimens
- * estimated from the intakes), a ramp-up ends, or symptoms start being logged as entries instead of
- * tags (the outcome is measured differently from then on). None of this depends on reactions, so the
- * day-shift test stays valid for any block layout.
+ * estimated from the intakes), a ramp-up ends, symptoms start being logged as entries instead of
+ * tags (the outcome is measured differently from then on), or the share of observed days changes
+ * ([Stretches]). Only that can have to do with reactions, as bad days are seldom missing; the calibration
+ * in the tests covers it.
  */
 object Blocks {
     const val TARGET_DAYS = 28
@@ -27,10 +28,14 @@ object Blocks {
             if (day >= MIN_DISTANCE && day <= data.days - MIN_DISTANCE) changes += Block(day, day, "SYMPTOM_ENTRIES")
         }
 
+        // Here quiet days begin or cease to count: always a cut, whatever else is near.
+        val stretches = data.stretches.cuts.map { Block(it, it, "OBSERVED_DAYS") }
         val cuts = mutableListOf<Block>()
         for (change in changes.sortedBy { it.start }) {
+            if (stretches.any { abs(change.start - it.start) < MIN_DISTANCE }) continue
             if (change.start - (cuts.lastOrNull()?.start ?: 0) >= MIN_DISTANCE) cuts += change
         }
+        cuts += stretches
         // The end of a ramp-up is the weakest reason for a new block: only where no other cut is near.
         for (ramp in inRange.filter { it.kind == ChangeKind.RAMPED }.sortedBy { it.day }) {
             if (cuts.none { abs(it.start - ramp.day) < MIN_DISTANCE }) {

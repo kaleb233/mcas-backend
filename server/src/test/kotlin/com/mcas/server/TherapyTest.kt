@@ -6,14 +6,20 @@ import com.mcas.server.analysis.BeforeAfter
 import com.mcas.server.analysis.Blocks
 import com.mcas.server.analysis.ChangeKind
 import com.mcas.server.analysis.EffectCategory
+import com.mcas.core.Ids
 import com.mcas.core.analysis.ReactionSource
 import com.mcas.server.analysis.TherapyChanges
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
+import com.mcas.core.api.EveningInput
+import com.mcas.core.api.FoodInput
+import com.mcas.core.api.MealInput
+import com.mcas.core.api.MedicationDefInput
 import com.mcas.core.api.ScheduleChangeInput
 import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.ScheduleSuggestionDto
+import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TherapyChangeDto
 import com.mcas.core.api.TherapyReportDto
 import com.mcas.core.store.Tables
@@ -241,6 +247,107 @@ class TherapyTest {
         assertEquals(-1.67, selective.energy!!.before)
         assertTrue(selective.confounders.any { it.kind == "ENERGY_COVERAGE" })
         assertEquals(21, selective.energyDaysBefore)
+    }
+
+    @Test
+    fun `answered evenings count as routine, but not in a comparison with the time before them`() = withServices { services, _ ->
+        val meds = fixture(services)
+        val phase = services.schedules.create(ScheduleInput(meds.getValue("Cromoglicinsaeure"), "2026-09-22", null, 200.0, 4, 0))
+        // From the change on nothing but the evening answer, with more complaints on some days.
+        services.db.write { conn ->
+            for (spec in listOf(Tables.mealEntries, Tables.dayTags)) {
+                conn.query("SELECT id FROM ${spec.name} WHERE date >= '2026-09-22' AND deleted = 0") { it.string(1) }.forEach { services.store.tombstone(conn, spec, it, "test") }
+            }
+        }
+        for (day in 0L..27L) services.evenings.answer(LocalDate.parse("2026-09-22").plusDays(day).toString(), EveningInput(0, 0, if (day % 7 == 0L) 1 else 0))
+        val change = services.analysis.therapy().change(phase.id)
+        assertEquals(28, change.afterDays)
+        assertEquals(4 * 30 / 28.0, change.reactions.after!!, 0.05, "each day with more complaints counts as one")
+        for (effect in listOf(change.reactions, change.burden)) {
+            assertEquals("NOT_COMPARABLE", effect.category, effect.metric)
+            assertNull(effect.low)
+        }
+        assertEquals(1, change.confounders.count { it.kind == "EVENING_COVERAGE" })
+
+        // With answers all the way back it is a comparison like any other.
+        for (day in -28L..-1L) services.evenings.answer(LocalDate.parse("2026-09-22").plusDays(day).toString(), EveningInput(0, 0, 0))
+        val fair = services.analysis.therapy().change(phase.id)
+        assertTrue(fair.confounders.none { it.kind == "EVENING_COVERAGE" })
+        assertEquals("LOWER", fair.reactions.category)
+
+        // Answered less and less afterwards, it is not: the evenings that are missing are quiet ones.
+        services.db.write { conn ->
+            for (day in 8L..27L) if (day % 7 in 3L..4L) services.store.tombstone(conn, Tables.dailyLogs, Ids.dailyLogId(LocalDate.parse("2026-09-22").plusDays(day).toString()), "test")
+        }
+        val fading = services.analysis.therapy().change(phase.id)
+        assertEquals("NOT_COMPARABLE" to "NOT_COMPARABLE", fading.reactions.category to fading.burden.category)
+    }
+
+    /** About as many bad days as before, but nobody writes down any more what they are like. */
+    @Test
+    fun `a burden that is mostly guessed gets no verdict`() = withServices { services, _ ->
+        val medication = services.entries.createMedicationDef(MedicationDefInput("Mittel")).id
+        val start = LocalDate.parse("2026-09-21")
+        for (d in 0L until 70L) {
+            val date = start.plusDays(d).toString()
+            val bad = d % 3 == 0L
+            services.evenings.answer(date, EveningInput(0, 0, if (bad) 1 else 0))
+            if (bad && d < 35) services.entries.createSymptomEntry(SymptomEntryInput(date, at(date, "15:00"), symptomDefId = Ids.symptomId("flush"), severity = 3))
+        }
+        val phase = services.schedules.create(ScheduleInput(medication, start.plusDays(35).toString(), null, 10.0, 1, 0))
+        val change = services.analysis.therapy().change(phase.id)
+        assertEquals("NO_CLEAR_DIFFERENCE", change.reactions.category)
+        assertEquals("NOT_COMPARABLE", change.burden.category)
+        assertEquals(0.96 to 0.64, change.burden.before to change.burden.after, "a guess, but no zero")
+        assertEquals(0.32, change.confounders.single { it.kind == "BURDEN_GUESSED" }.value)
+        assertEquals(0.67, change.weeks.filter { it.segment == "AFTER" }.mapNotNull { it.burden }.average(), 0.1)
+        val report = services.reports.doctor(start.plusDays(35).toString(), start.plusDays(69).toString()).summary
+        assertEquals(0.7, report.avgBurden!!, 0.05)
+    }
+
+    /** Which evenings have no answer may depend on how they were, even if as many are missing on both sides. */
+    @Test
+    fun `a comparison needs most of the days on both sides, and about as many`() = withServices { services, _ ->
+        val medication = services.entries.createMedicationDef(MedicationDefInput("Mittel")).id
+        val rice = services.entries.createFood(FoodInput("Reis")).id
+        val start = LocalDate.parse("2026-09-21")
+        fun answer(which: (Long) -> Boolean) = (0L until 70L).filter(which).forEach { d ->
+            services.evenings.answer(start.plusDays(d).toString(), EveningInput(0, 0, if (d % 3 == 0L) 1 else 0))
+        }
+        answer { it % 7 < 4 }
+        val phase = services.schedules.create(ScheduleInput(medication, start.plusDays(35).toString(), null, 10.0, 1, 0))
+        fun categories() = services.analysis.therapy().change(phase.id).let { it.reactions.category to it.burden.category }
+        assertEquals("NOT_COMPARABLE" to "NOT_COMPARABLE", categories(), "four evenings of seven, before and after")
+        answer { it % 7 == 4L }
+        assertEquals("NO_CLEAR_DIFFERENCE" to "NO_CLEAR_DIFFERENCE", categories(), "five of seven")
+        // Afterwards the other two days of the week are written down as well, with the energy and what was eaten.
+        for (d in (35L until 70L).filter { it % 7 > 4 }) {
+            val date = start.plusDays(d).toString()
+            services.entries.patchDailyLog(date, buildJsonObject { put("energyLevel", JsonPrimitive(0)) })
+            for (time in listOf("12:30", "19:00")) services.entries.createMeal(MealInput(date, at(date, time), foodIds = listOf(rice)))
+        }
+        assertEquals("NOT_COMPARABLE" to "NOT_COMPARABLE", categories(), "all days after, five of seven before")
+    }
+
+    @Test
+    fun `weeks with other evenings do not tell whether the weeks before were worse than usual`() = withServices { services, _ ->
+        val medication = services.entries.createMedicationDef(MedicationDefInput("Mittel")).id
+        val rice = services.entries.createFood(FoodInput("Reis")).id
+        val start = LocalDate.parse("2026-06-01")
+        // Every third day is bad, all the time. Quiet days are written down only as long as the evenings are answered.
+        for (d in 0L until 175L) {
+            val date = start.plusDays(d).toString()
+            val bad = d % 3 == 0L
+            val answered = d < 84
+            if (answered) services.evenings.answer(date, EveningInput(0, 0, 0))
+            if (!bad && !answered && d % 4 != 1L) continue
+            for (time in listOf("12:30", "19:00")) services.entries.createMeal(MealInput(date, at(date, time), foodIds = listOf(rice)))
+            if (!answered) services.entries.patchDailyLog(date, buildJsonObject { put("energyLevel", JsonPrimitive(0)) })
+            if (bad) services.entries.createSymptomEntry(SymptomEntryInput(date, at(date, "15:00"), symptomDefId = Ids.symptomId("flush"), severity = 2))
+        }
+        val phase = services.schedules.create(ScheduleInput(medication, start.plusDays(126).toString(), null, 10.0, 1, 0))
+        val change = services.analysis.therapy().change(phase.id)
+        assertEquals(false to false, change.reactions.beforeAboveUsual to change.burden.beforeAboveUsual)
     }
 
     @Test

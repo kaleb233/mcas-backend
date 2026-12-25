@@ -52,6 +52,7 @@ class DayEngine(
     private val days = data.days
     val blocks: List<Block> = Blocks.compute(data)
     private val blockOfDay = Blocks.blockOfDay(blocks, days)
+    private val blockLevel = IntArray(blocks.size) { data.stretches.level(blocks[it].start) }
     private val known = BooleanArray(days)
     private val bad = BooleanArray(days)
     private val cutoff = LongArray(days)
@@ -126,7 +127,7 @@ class DayEngine(
         }
         tags.forEach { (id, exposure) -> both("tag:$id", DayFeatureKind.TAG, id, exposure) }
 
-        val wakes = LongArray(days) { day -> if (!data.observed[day]) DayFeature.UNKNOWN else if (data.nightWakes[day] >= 2) 0 else DayFeature.ABSENT }
+        val wakes = LongArray(days) { day -> data.wakes(day)?.let { if (it >= 2) 0 else DayFeature.ABSENT } ?: DayFeature.UNKNOWN }
         if (wakes.any { it == 0L }) result += DayFeature("night:wakes", DayFeatureKind.NIGHT_WAKES, "wakes", 0, wakes)
 
         val bedtimes = Array(days) { day -> data.bedtimeMinutes(day) }
@@ -203,16 +204,18 @@ class DayEngine(
         return result
     }
 
-    /** Cells with enough comparison days stand alone; the rest is pooled per previous-day state. */
+    /** Cells with enough comparison days stand alone; the rest is pooled per previous-day state and level. */
     private fun pooled(cells: Int, totalN: IntArray, totalY: IntArray, ownN: IntArray, ownY: IntArray): Tally {
         val sum = StrataSum()
-        val usedN = IntArray(3)
-        val usedY = IntArray(3)
-        val poolN = IntArray(3)
-        val poolY = IntArray(3)
+        fun groupOf(cell: Int) = blockLevel[cell / 3] * 3 + cell % 3
+        val groups = ((blockLevel.maxOrNull() ?: 0) + 1) * 3
+        val usedN = IntArray(groups)
+        val usedY = IntArray(groups)
+        val poolN = IntArray(groups)
+        val poolY = IntArray(groups)
         for (cell in 0 until cells) {
             if (ownN[cell] == 0) continue
-            val group = cell % 3
+            val group = groupOf(cell)
             val m = totalN[cell] - ownN[cell]
             if (m >= TriggerEngine.MIN_COMPARISON) {
                 sum.add(ownN[cell], ownY[cell], m, totalY[cell] - ownY[cell])
@@ -223,11 +226,12 @@ class DayEngine(
                 poolY[group] += ownY[cell]
             }
         }
-        for (group in 0 until 3) {
+        for (group in 0 until groups) {
             if (poolN[group] == 0) continue
             var groupN = 0
             var groupY = 0
-            for (cell in group until cells step 3) {
+            for (cell in 0 until cells) {
+                if (groupOf(cell) != group) continue
                 groupN += totalN[cell]
                 groupY += totalY[cell]
             }

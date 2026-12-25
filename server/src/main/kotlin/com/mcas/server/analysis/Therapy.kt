@@ -66,7 +66,7 @@ class TherapyEngine(
             val day = data.dayOf(reaction.start)
             if (day in 0 until data.days) reactionsPerDay[day] += 1.0
         }
-        for (day in 0 until data.days) if (reactionsPerDay[day] == 0.0 && data.untimedSymptomDays[day]) reactionsPerDay[day] = 1.0
+        for (day in 0 until data.days) if (reactionsPerDay[day] == 0.0 && data.untimedReactionDays[day]) reactionsPerDay[day] = 1.0
         val intakes = HashMap<String, IntArray>()
         for (med in data.meds) {
             if (med.day !in 0 until data.days) continue
@@ -92,11 +92,18 @@ class TherapyEngine(
         val before = BeforeAfter.weeksBefore(c, weeks, floor)
         val after = BeforeAfter.weeksAfter(c + rampUp, weeks, minOf(afterEnd, lastDay))
 
-        val reactions = result(reactionsPerDay, before, after, REACTION_SCALE, counts = true, running = running)
-        val burden = result(burdenPerDay, before, after, 1.0, counts = false, running = running)
-        val energy = energy(before, after, running)
         val spanStart = before.firstOrNull()?.first ?: c
         val spanEnd = minOf(afterEnd, lastDay)
+        val sameEvenings = sameEvenings(before, after)
+        val guesses = listOf(before, after).map { share(it, data.evening.guessed) }
+        val sameGuesses = abs(guesses[1] - guesses[0]) <= BeforeAfter.MAX_FILLED_GAP
+        val reactions = result(reactionsPerDay, before, after, REACTION_SCALE, counts = true, running = running, comparable = sameEvenings)
+        val burden = result(burdenPerDay, before, after, 1.0, counts = false, running = running, comparable = sameEvenings && sameGuesses)
+        val energy = energy(before, after, running)
+        val answers = listOfNotNull(
+            TherapyConfounder("EVENING_COVERAGE", null).takeIf { !sameEvenings },
+            TherapyConfounder("BURDEN_GUESSED", null, value = guesses.max().let { Stats.round(it, 2) }).takeIf { !sameGuesses },
+        )
         return ChangeEffect(
             change = change,
             before = before,
@@ -104,9 +111,26 @@ class TherapyEngine(
             reactions = reactions,
             burden = burden,
             energy = energy,
-            confounders = confounders(change, before, after, spanStart, spanEnd, reactions.comparison, energy.comparison),
+            confounders = answers + confounders(change, before, after, spanStart, spanEnd, reactions.comparison, energy.comparison),
             weeks = weekly(c, rampUp, spanEnd),
         )
+    }
+
+    /** Share of the days of [blocks] that are [marked]. */
+    private fun share(blocks: List<IntRange>, marked: BooleanArray): Double =
+        blocks.sumOf { block -> block.count { it in marked.indices && marked[it] } }.toDouble() / blocks.sumOf { it.count() }.coerceAtLeast(1)
+
+    /**
+     * Whether the evening answers let the two windows be compared. They make quiet days count and tell of bad ones that
+     * nobody wrote down, so there have to be about as many on both sides. And where there are any, both windows have to be
+     * filled well: evenings without an answer are seldom missing by chance.
+     */
+    private fun sameEvenings(before: List<IntRange>, after: List<IntRange>): Boolean {
+        val (was, now) = listOf(before, after).map { share(it, data.evening.answered) }
+        if (was == 0.0 && now == 0.0 || before.isEmpty() || after.isEmpty()) return true
+        if (abs(now - was) > BeforeAfter.MAX_FILLED_GAP) return false
+        val filled = listOf(before, after).map { share(it, routine) }
+        return filled.min() >= BeforeAfter.MIN_FILLED && filled.max() - filled.min() <= BeforeAfter.MAX_FILLED_GAP
     }
 
     private fun result(
@@ -116,13 +140,19 @@ class TherapyEngine(
         scale: Double,
         counts: Boolean,
         running: Boolean,
+        comparable: Boolean,
     ): EffectResult {
         val history = before.firstOrNull()?.let { maxOf(0, it.first - HISTORY_DAYS) until it.first }
         val main = BeforeAfter.compare(values, routine, before, after, scale, counts, running, history)
+        if (!comparable && main.low != null) {
+            return EffectResult(main.copy(category = EffectCategory.NOT_COMPARABLE, low = null, high = null), beforeAboveUsual = false, daySelectionSensitive = false)
+        }
         val alternative = BeforeAfter.compare(values, data.observed, before, after, scale, counts, running, history)
         val decided = setOf(EffectCategory.LOWER, EffectCategory.HIGHER, EffectCategory.NO_CLEAR_DIFFERENCE)
         val sensitive = main.category in decided && alternative.category in decided && main.category != alternative.category
-        val aboveUsual = before.isNotEmpty() && BeforeAfter.aboveUsual(values, routine, before.first().first, main.before.rate, scale)
+        val aboveUsual = before.isNotEmpty() && BeforeAfter.aboveUsual(values, routine, before.first().first, main.before.rate, scale) {
+            sameEvenings(listOf(it), before)
+        }
         return EffectResult(main, aboveUsual, sensitive)
     }
 
@@ -137,7 +167,10 @@ class TherapyEngine(
         val comparable = result.low == null || BeforeAfter.equallyFilled(result.before, result.after)
         // Worse than usual means less energy.
         val worse = DoubleArray(data.days) { -energyPerDay[it] }
-        val aboveUsual = before.isNotEmpty() && BeforeAfter.aboveUsual(worse, energyKnown, before.first().first, result.before.rate?.let { -it }, 1.0)
+        val filled = share(before, energyKnown)
+        val aboveUsual = before.isNotEmpty() && BeforeAfter.aboveUsual(worse, energyKnown, before.first().first, result.before.rate?.let { -it }, 1.0) {
+            abs(share(listOf(it), energyKnown) - filled) <= BeforeAfter.MAX_FILLED_GAP
+        }
         return EffectResult(if (comparable) result else result.copy(category = EffectCategory.NOT_COMPARABLE, low = null, high = null), aboveUsual, daySelectionSensitive = false)
     }
 

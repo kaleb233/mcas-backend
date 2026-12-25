@@ -61,7 +61,24 @@ data class DayLog(
     val weightMorning: Double?,
     val urineSg: Double?,
     val urineVolume: Int?,
+    /** The evening answer: more (1) or fewer (-1) complaints than on a usual day, or as many. */
+    val complaints: Int? = null,
+    val nightRating: Int? = null,
 )
+
+/** What the person said in the evenings (ADR 0024), by day of the range. */
+class EveningObs(
+    /** Days on which they said how their complaints compared with a usual day. */
+    val answered: BooleanArray,
+    /** Days with more complaints than usual that no reaction with a clock time explains: bad days, known only as a day. */
+    val worse: BooleanArray,
+    /** Days with more complaints than usual and no symptom that says which: their burden is a guess. */
+    val guessed: BooleanArray,
+) {
+    companion object {
+        fun none(days: Int) = EveningObs(BooleanArray(days), BooleanArray(days), BooleanArray(days))
+    }
+}
 
 /**
  * Everything the analyses need for a date range, indexed by day (0 = [from]). Days outside the
@@ -103,6 +120,7 @@ class AnalysisData(
     /** Resting pulse and systolic blood pressure per day (medians outside reactions); never part of [observed]. */
     val restingHr: Array<Double?> = arrayOfNulls(dayStart.size - 1),
     val restingSystolic: Array<Double?> = arrayOfNulls(dayStart.size - 1),
+    val evening: EveningObs = EveningObs.none(dayStart.size - 1),
 ) {
     val days: Int get() = dayStart.size - 1
 
@@ -122,15 +140,24 @@ class AnalysisData(
 
     fun isObserved(day: Int) = day in 0 until days && observed[day]
 
+    /** Which days can be compared with each other. */
+    val stretches: Stretches by lazy { Stretches.of(observed) }
+
     /**
-     * Days with a check-in and at least two meals. Unlike [observed] this does not depend on symptoms,
-     * so comparing periods is not biased when quiet days are logged less often than bad ones.
+     * Days with a check-in and at least two meals, or with an evening answer. Unlike [observed] this does not depend on
+     * symptoms, so comparing periods is not biased when quiet days are logged less often than bad ones.
      */
     fun routineDays(): BooleanArray {
         val mealsPerDay = IntArray(days)
         meals.forEach { if (it.day in 0 until days) mealsPerDay[it.day]++ }
-        return BooleanArray(days) { logs[it] != null && mealsPerDay[it] >= MIN_MEALS_FOR_OBSERVED }
+        return BooleanArray(days) { logs[it] != null && mealsPerDay[it] >= MIN_MEALS_FOR_OBSERVED || evening.answered[it] }
     }
+
+    /** Wake-ups in the night before an observed [day]; null when the person only said that the night was worse than usual. */
+    fun wakes(day: Int): Int? = nightWakes[day].takeIf { observed[day] && (it > 0 || logs[day]?.nightRating != 1) }
+
+    /** Days with a reaction that has no clock time: a SYMPTOM tag entered later, or more complaints than usual. */
+    val untimedReactionDays: BooleanArray = BooleanArray(days) { untimedSymptomDays[it] || evening.worse[it] }
 
     /** Reactions from the chosen sources; symptoms count from [minSeverity]. */
     fun reactions(sources: Set<ReactionSource>, minSeverity: Int): List<Reaction> {
@@ -149,19 +176,37 @@ class AnalysisData(
         return Math.floorMod(sleep - evening, 24 * Reactions.HOUR) / 60_000.0
     }
 
-    /** Days whose reactions are only known at day level (untimed SYMPTOM tags), if tags count. */
-    fun untimedDays(sources: Set<ReactionSource>): BooleanArray =
-        if (ReactionSource.TAG in sources) untimedSymptomDays else BooleanArray(days)
+    /** Days whose reactions are only known at day level: untimed SYMPTOM tags and evening answers, if tags or symptoms count. */
+    fun untimedDays(sources: Set<ReactionSource>): BooleanArray = BooleanArray(days) { untimedFrom(it, sources) != null }
+
+    /**
+     * From when on it is not known when the complaints of [day] began; null if it is, or there were none. An evening
+     * answer is about the day: the night before is asked about on its own.
+     */
+    fun untimedFrom(day: Int, sources: Set<ReactionSource> = ReactionSource.entries.toSet()): Long? = when {
+        ReactionSource.TAG in sources && untimedSymptomDays[day] -> dayStart[day]
+        ReactionSource.SYMPTOM in sources && evening.worse[day] -> dayStart[day] + MORNING_MS
+        else -> null
+    }
 
     /** The same data with other reaction events (used to simulate "no trigger" scenarios). */
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
         events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules, intakes,
-        vitalsPosition, restingHr, restingSystolic,
+        vitalsPosition, restingHr, restingSystolic, evening,
     )
 
     companion object {
         const val MIN_MEALS_FOR_OBSERVED = 2
+
+        /** Symptoms count as a reaction from here on (ADR 0006). */
+        private const val MIN_REACTION_SEVERITY = 2
+
+        /** The burden of a day with more complaints than usual, if nothing says which: that of a symptom tag without a symptom. */
+        const val GUESSED_BURDEN = 2
+
+        /** Until then the night before is not over. */
+        private const val MORNING_MS = 6 * Reactions.HOUR
 
         fun load(conn: Sql, zone: ZoneId, from: LocalDate, to: LocalDate, now: Long): AnalysisData {
             val days = (ChronoUnit.DAYS.between(from, to) + 1).toInt()
@@ -233,7 +278,7 @@ class AnalysisData(
             val logs = HashMap<Int, DayLog>()
             conn.query(
                 """
-                SELECT date, energyLevel, symptomFree, sleepStartTime, weightMorningKg, urinSG, urinVolumeMl
+                SELECT date, energyLevel, symptomFree, sleepStartTime, weightMorningKg, urinSG, urinVolumeMl, complaints, nightRating
                 FROM daily_logs WHERE deleted = 0 AND date BETWEEN ? AND ?
                 """.trimIndent(),
                 fromS, toS,
@@ -248,6 +293,8 @@ class AnalysisData(
                     weightMorning = double(5),
                     urineSg = double(6),
                     urineVolume = int(7),
+                    complaints = int(8),
+                    nightRating = int(9),
                 )
             }
 
@@ -291,12 +338,22 @@ class AnalysisData(
                 val log = logs[day]
                 (mealsPerDay[day] >= MIN_MEALS_FOR_OBSERVED && log != null) ||
                     inputs.symptomsByDate.containsKey(from.plusDays(day.toLong()).toString()) ||
-                    episodeDays[day] || symptomTagDays[day] || log?.symptomFree == true
+                    episodeDays[day] || symptomTagDays[day] || log?.symptomFree == true || log?.complaints != null
             }
-            val burden = Array(days) { day ->
-                if (!observed[day]) null
-                else DayService.burden(inputs.symptomsByDate[from.plusDays(day.toLong()).toString()].orEmpty())
-            }
+            val timed = inputs.events.filter { it.source != ReactionSource.SYMPTOM || it.severity >= MIN_REACTION_SEVERITY }
+            val timedReaction = BooleanArray(days)
+            for (event in timed) dayIndex(event.date).takeIf { it in 0 until days }?.let { timedReaction[it] = true }
+            // One that goes on into the day explains it, too: it is no second reaction.
+            val spans = Reactions.windows(timed, inputs.episodes)
+            fun explained(day: Int) = timedReaction[day] || episodeDays[day] || (dayStart[day] + MORNING_MS).let { morning -> spans.any { it.start < morning && it.end > morning } }
+            fun symptoms(day: Int) = inputs.symptomsByDate[from.plusDays(day.toLong()).toString()].orEmpty()
+            val evening = EveningObs(
+                answered = BooleanArray(days) { logs[it]?.complaints != null },
+                worse = BooleanArray(days) { logs[it]?.complaints == 1 && !explained(it) },
+                guessed = BooleanArray(days) { logs[it]?.complaints == 1 && symptoms(it).isEmpty() },
+            )
+            // Left out, the bad days would make the others look better than they are.
+            val burden = Array(days) { day -> if (!observed[day]) null else if (evening.guessed[day]) GUESSED_BURDEN else DayService.burden(symptoms(day)) }
 
             val vitalDays = RestingVitals.daily(RestingVitals.load(conn, fromS, toS), RestingVitals.reactionWindows(inputs.events, inputs.episodes))
             val vitalsPosition = RestingVitals.primaryPosition(vitalDays.values)
@@ -334,6 +391,7 @@ class AnalysisData(
                 vitalsPosition = vitalsPosition,
                 restingHr = restingHr,
                 restingSystolic = restingSystolic,
+                evening = evening,
             )
         }
     }

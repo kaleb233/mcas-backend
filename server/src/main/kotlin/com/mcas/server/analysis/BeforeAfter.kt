@@ -42,8 +42,8 @@ object BeforeAfter {
     const val MIN_EVENTS = 4
 
     /** See [equallyFilled]. */
-    private const val MIN_FILLED = 0.7
-    private const val MAX_FILLED_GAP = 0.15
+    const val MIN_FILLED = 0.7
+    const val MAX_FILLED_GAP = 0.15
 
     private const val MIN_PAIRS = 20
     private const val MAX_PHI = 0.9
@@ -214,12 +214,21 @@ object BeforeAfter {
 
     /**
      * Regression to the mean: the before window (starting at [beforeStart]) was worse than the 75th
-     * percentile of the 4-week means in up to 12 weeks before it. Needs at least 4 weeks of history.
+     * percentile of the 4-week means in up to 12 weeks before it. Needs at least 4 weeks of history
+     * that are [like] the before window.
      */
-    fun aboveUsual(values: DoubleArray, included: BooleanArray, beforeStart: Int, beforeRate: Double?, scale: Double): Boolean {
+    fun aboveUsual(
+        values: DoubleArray,
+        included: BooleanArray,
+        beforeStart: Int,
+        beforeRate: Double?,
+        scale: Double,
+        like: (IntRange) -> Boolean = { true },
+    ): Boolean {
         if (beforeRate == null) return false
         val means = ArrayList<Double>()
         for (start in maxOf(0, beforeStart - HISTORY_DAYS)..beforeStart - ROLLING_DAYS) {
+            if (!like(start until start + ROLLING_DAYS)) continue
             var sum = 0.0
             var n = 0
             for (day in start until minOf(start + ROLLING_DAYS, values.size)) {
