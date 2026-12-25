@@ -7,10 +7,12 @@ import com.mcas.core.api.Endpoints
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.ScheduleChangeInput
 import com.mcas.core.api.ScheduleStopInput
+import com.mcas.core.api.SyncPageDto
 import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
 import com.mcas.core.api.SyncResultDto
 import com.mcas.core.api.SyncWriteDto
+import com.mcas.core.store.Migrations
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.TableSpec
 import com.mcas.core.store.Tables
@@ -84,6 +86,8 @@ object SyncContract {
         case("a restored server gets back what it lost") { restored() },
         case("a database file put back from outside is noticed") { rolledBack() },
         case("a new version of the app loads everything once more") { newVersion() },
+        case("the version of the app before this one noted more than it kept") { olderNotes() },
+        case("a newer server says more than this version of the app can keep") { newerServer() },
         case("the clock of the phone decides nothing", skew = 26 * 3_600_000L) { wrongClock() },
         case("two phones and the web", phones = 2) { twoPhones() },
         case("what the server refuses is shown and can be put right") { refused() },
@@ -95,6 +99,7 @@ object SyncContract {
         case("two plans for the same days: one has to give way") { overlapping() },
         case("a planned intake that went differently is one row everywhere") { intakes() },
         case("what was noted about intakes moves along when medications become one") { movedNotes() },
+        case("a usual meal entered on both sides is one entry") { usualMeals() },
         case("what was noted about intakes goes with the phase") { deletedPhase() },
         case("a phase that was set up again keeps its notes") { replacedPhase() },
         case("notes stay or go with their medication and are never asked alone") { notesOfAMedication() },
@@ -181,6 +186,7 @@ object SyncContract {
         val symptom = server.create(Tables.symptomDefs)
         val container = server.create(Tables.containers)
         val food = server.create(Tables.foodItems)
+        val other = server.create(Tables.foodItems, "name" to "Birne")
         val tag = server.create(Tables.tags)
         val medication = server.create(Tables.medicationDefs)
         phone.sync()
@@ -209,7 +215,9 @@ object SyncContract {
             Tables.dailyLogs to arrayOf(
                 "date" to "2026-11-20", "weightMorningKg" to 61.5, "weightEveningKg" to 62.0, "energyLevel" to -2, "sleepStartTime" to 1_795_000_000_000L,
                 "firstDrinkTime" to 1_795_030_000_000L, "urinVolumeMl" to 1500, "urinSG" to 1.01, "comment" to "ruhig", "symptomFree" to false,
+                "thirst" to 1, "nightRating" to -1, "complaints" to 0,
             ),
+            Tables.usualMeals to arrayOf("name" to "Frühstück", "time" to "08:00", "foodIds" to listOf(food), "size" to "SMALL", "preparation" to "FRESH"),
             Tables.drinkEntries to arrayOf("containerId" to container, "volumeMl" to 330, "isNight" to true, "comment" to "Wasser"),
             Tables.mealEntries to arrayOf("size" to "SNACK", "preparation" to "FRESH", "comment" to "Snack", "foodIds" to listOf(food)),
             Tables.dayTags to arrayOf("tagId" to tag, "timestamp" to now, "comment" to "Termin"),
@@ -246,7 +254,9 @@ object SyncContract {
             Tables.dailyLogs to arrayOf(
                 "weightMorningKg" to 60.0, "weightEveningKg" to null, "energyLevel" to 1, "sleepStartTime" to null,
                 "firstDrinkTime" to null, "urinVolumeMl" to null, "urinSG" to null, "comment" to null, "symptomFree" to true,
+                "thirst" to null, "nightRating" to 1, "complaints" to -1,
             ),
+            Tables.usualMeals to arrayOf("name" to "Brotzeit", "time" to "18:30", "foodIds" to listOf(other), "size" to "LARGE", "preparation" to null),
             Tables.drinkEntries to arrayOf(
                 "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "containerId" to null, "volumeMl" to 100, "isNight" to false, "comment" to null,
             ),
@@ -1109,6 +1119,63 @@ object SyncContract {
         assertInStep()
     }
 
+    /**
+     * The app that is out there: it has no columns for the evening answer, but noted whole rows of the server. The new
+     * version starts with the real migration.
+     */
+    private fun SyncWorld.olderNotes() {
+        val answer = arrayOf("thirst" to 0, "nightRating" to 0, "complaints" to 1)
+        val untouched = server.create(Tables.dailyLogs, "date" to "2026-11-20", "energyLevel" to 1, *answer)
+        val changed = server.create(Tables.dailyLogs, "date" to "2026-11-21", "energyLevel" to 1, *answer)
+        val sent = server.create(Tables.dailyLogs, "date" to "2026-11-22", "energyLevel" to 1, *answer)
+        phone.sync()
+        phone.edit(Tables.dailyLogs, sent, "energyLevel" to 2)
+        assertFalse(phone.sync(object : Net() { override fun answering(answer: SyncPushResultDto) = throw Lost() }))
+
+        val asked = Tables.dailyLogs.name
+        phone.db.write { sql ->
+            for ((field, _) in answer) {
+                sql.exec("ALTER TABLE $asked DROP COLUMN $field")
+                sql.exec("UPDATE sync_rows SET sent = json_remove(sent, '$[0].data.$field') WHERE sent IS NOT NULL")
+                val noted = server.stored(Tables.dailyLogs, changed)!!.data[field]
+                sql.exec("UPDATE sync_rows SET base = json_set(base, '$.data.$field', $noted) WHERE tbl = '$asked'")
+            }
+            sql.exec("DROP TABLE usual_meals")
+            sql.exec("UPDATE sync_state SET value = '9:the version before' WHERE key = 'loaded'")
+            sql.exec("UPDATE $asked SET energyLevel = 2, rev = rev + 100000 WHERE id = ?", changed)
+            Migrations.split(Migrations.script("V10__evening.sql")).forEach { sql.exec(it) }
+        }
+        phone.sync()
+        phone.assertNoQuestions()
+        for (id in listOf(untouched, changed, sent)) {
+            for ((field, value) in answer) assertEquals(value.toLong(), server.value(Tables.dailyLogs, id, field), "$field of $id")
+            assertEquals(if (id == untouched) 1L else 2L, server.value(Tables.dailyLogs, id, "energyLevel"))
+        }
+        assertInStep()
+    }
+
+    /** The version of the app that will keep it has never had it. So nothing is noted that looks as if it had. */
+    private fun SyncWorld.newerServer() {
+        val food = server.create(Tables.foodItems, "name" to "Speise")
+        phone.sync()
+        server.edit(Tables.foodItems, food, "notes" to "Web")
+        val lost = object : Net() {
+            var page: SyncPageDto? = null
+
+            override fun loaded(page: SyncPageDto) {
+                this.page = page
+                throw Lost()
+            }
+        }
+        assertFalse(phone.sync(lost))
+        val page = assertNotNull(lost.page)
+        phone.sync.take(page.copy(rows = page.rows.map { it.copy(data = JsonObject(it.data + ("later" to JsonPrimitive(1)))) }))
+        assertEquals("Web", phone.value(Tables.foodItems, food, "notes"))
+        assertFalse("later" in phone.notes(Tables.foodItems, food))
+        phone.sync()
+        assertInStep()
+    }
+
     // ---- Phones --------------------------------------------------------------------------
 
     private fun SyncWorld.wrongClock() {
@@ -1388,6 +1455,68 @@ object SyncContract {
         val stale = server.open(Tables.intakeExceptions, other)
         server.edit(Tables.intakeExceptions, other, "dose" to 7.5)
         assertEquals(ErrorCodes.STALE, assertFailsWith<ApiException> { server.save(stale, "taken" to false) }.code)
+    }
+
+    private fun SyncWorld.usualMeals() {
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        val pear = server.create(Tables.foodItems, "name" to "Birne")
+        val breakfast = server.create(Tables.usualMeals, "name" to "Frühstück", "time" to "08:00", "foodIds" to listOf(rice))
+        phone.sync()
+        assertEquals(listOf(rice), phone.value(Tables.usualMeals, breakfast, "foodIds"))
+
+        // The evening answered on the phone and in the web app: the same entry, and nothing to ask.
+        val same = server.enter(breakfast, "2026-11-20")
+        assertEquals(same, phone.enter(breakfast, "2026-11-20"))
+        phone.sync()
+        assertInStep()
+        // Entered at another time, that is a question; what either of them lists was eaten.
+        phone.edit(Tables.usualMeals, breakfast, "foodIds" to listOf(rice, pear))
+        val other = server.enter(breakfast, "2026-11-21")
+        phone.enter(breakfast, "2026-11-21", 1_795_246_800_000L)
+        phone.sync()
+        assertEquals(other to setOf("timestamp"), phone.question().let { it.id to it.fields })
+        assertEquals(listOf(rice, pear).sorted(), phone.value(Tables.mealEntries, other, "foodIds"))
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(1_795_246_800_000L, server.value(Tables.mealEntries, other, "timestamp"))
+        assertEquals(listOf(rice, pear).sorted(), server.value(Tables.mealEntries, other, "foodIds"))
+        assertInStep()
+
+        // Foods taken out of it on both sides, even the last one; and one that a usual meal needs comes back archived.
+        phone.edit(Tables.usualMeals, breakfast, "foodIds" to listOf(rice))
+        server.edit(Tables.usualMeals, breakfast, "foodIds" to listOf(pear))
+        phone.sync()
+        assertEquals(emptyList<String>(), server.value(Tables.usualMeals, breakfast, "foodIds"))
+        assertInStep()
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        phone.sync()
+        phone.edit(Tables.usualMeals, breakfast, "foodIds" to listOf(oats))
+        server.delete(Tables.foodItems, oats)
+        phone.sync()
+        assertEquals(false, server.value(Tables.foodItems, oats, "isActive"))
+        assertEquals(listOf(oats), server.value(Tables.usualMeals, breakfast, "foodIds"))
+        // Entered here without knowing that it was entered and taken out again there: the person said both.
+        val taken = server.enter(breakfast, "2026-11-19")
+        server.delete(Tables.mealEntries, taken)
+        assertEquals(taken, phone.enter(breakfast, "2026-11-19"))
+        phone.sync()
+        assertEquals(taken to SyncQuestion.DELETED_ON_SERVER, phone.question().let { it.id to it.question })
+        phone.sync.answer(Tables.mealEntries.name, taken, SyncAnswer.Keep)
+        phone.sync()
+        assertTrue(server.isLive(Tables.mealEntries, taken))
+        assertInStep()
+        // The usual meal goes, its entries stay.
+        phone.delete(Tables.usualMeals, breakfast)
+        phone.sync()
+        assertTrue(server.isLive(Tables.mealEntries, same) && !server.isLive(Tables.usualMeals, breakfast))
+        assertInStep()
+        // An entry made of foods that became one with those of the server moves along.
+        val mine = phone.create(Tables.foodItems, "name" to "milch")
+        val shake = phone.create(Tables.usualMeals, "name" to "Shake", "foodIds" to listOf(mine))
+        val theirs = server.create(Tables.foodItems, "name" to "Milch")
+        phone.sync()
+        assertEquals(listOf(theirs), server.value(Tables.usualMeals, shake, "foodIds"))
+        assertInStep()
     }
 
     private fun SyncWorld.movedNotes() {

@@ -56,11 +56,16 @@ class SyncTable internal constructor(
     /** Whether entries of the same name can be the same thing: the catalogues. */
     val hasNames: Boolean get() = sameName != null
 
+    /** The foods of a meal are rows of their own: a field without a column. */
+    private val foodsApart = spec === Tables.mealEntries
+
+    private fun isFoodsApart(field: String) = foodsApart && field == Tables.FOOD_IDS
+
     /** The fields that are synced, by the names of the API. */
-    val fields: List<String> = spec.colNames.filter { it !in BOOKKEEPING } + if (spec === Tables.mealEntries) listOf(Tables.FOOD_IDS) else emptyList()
+    val fields: List<String> = spec.colNames.filter { it !in BOOKKEEPING } + if (foodsApart) listOf(Tables.FOOD_IDS) else emptyList()
 
     /** Lists of ids without order: additions and removals of both sides count. */
-    val sets: Set<String> = fields.filter { it == Tables.FOOD_IDS || spec.colByName[it]?.type == ColType.JSON_LIST }.toSet()
+    val sets: Set<String> = fields.filter { isFoodsApart(it) || spec.colByName[it]?.type == ColType.JSON_LIST }.toSet()
 
     /** Every field in exactly one group, named after its first field. */
     val groups: Map<String, List<String>> = run {
@@ -69,13 +74,16 @@ class SyncTable internal constructor(
         together.associateBy { it.first() } + fields.filter { it !in grouped }.associateWith { listOf(it) }
     }
 
+    /** Of [fields] those with a column in the table. */
+    fun columns(fields: Row): Row = if (foodsApart) fields - Tables.FOOD_IDS else fields
+
     /** The group [field] belongs to; null for a field this version does not know. */
     fun groupOf(field: String): String? = groups.entries.firstOrNull { field in it.value }?.key
 
     fun content(dto: SyncRowDto): SyncContent = SyncContent(read(dto.data), dto.deleted)
 
     fun content(stored: Stored): SyncContent = SyncContent(
-        fields.associateWith { if (it == Tables.FOOD_IDS) stored.foodIds.orEmpty() else stored.data[it] },
+        fields.associateWith { if (isFoodsApart(it)) stored.foodIds.orEmpty() else stored.data[it] },
         stored.deleted,
     )
 
@@ -89,7 +97,7 @@ class SyncTable internal constructor(
     fun write(fields: Row): JsonObject = Values.rowToJson(fields)
 
     private fun typed(field: String, element: JsonElement): Any? {
-        if (field == Tables.FOOD_IDS) return (element as JsonArray).map { (it as JsonPrimitive).content }.distinct().sorted()
+        if (isFoodsApart(field)) return (element as JsonArray).map { (it as JsonPrimitive).content }.distinct().sorted()
         val col = spec.colByName.getValue(field)
         val value = if (element is JsonNull) null else if (col.type == ColType.JSON) element else Values.fromJson(element)
         return Values.coerce(col, value)
@@ -142,9 +150,11 @@ class SyncTable internal constructor(
 
     /**
      * Whether both sides compute the id [id] on their own, so each can have the row without knowing of the other's:
-     * the daily log of a date, the profile, what was different about a planned intake, built-in symptoms.
+     * the daily log of a date, the profile, what was different about a planned intake, a usual meal entered on a day,
+     * built-in symptoms.
      */
     fun sharedId(id: String): Boolean = when (spec) {
+        Tables.mealEntries -> Ids.isComputed(id)
         Tables.dailyLogs, Tables.profile, Tables.intakeExceptions -> true
         Tables.symptomDefs -> id in SYMPTOM_SEEDS
         else -> false
@@ -205,6 +215,7 @@ object SyncTables {
     val all: List<SyncTable> = listOf(
         SyncTable(Tables.containers, crud = Endpoints.containers, sameName = { nameKey(it["name"], it["volumeMl"]) }),
         SyncTable(Tables.foodItems, crud = Endpoints.foods, sameName = { nameKey(it["name"]) }),
+        SyncTable(Tables.usualMeals, crud = Endpoints.usualMeals),
         SyncTable(Tables.symptomDefs, crud = Endpoints.symptoms, readOnly = setOf("seedKey"), sameName = { nameKey(it["name"]) }),
         SyncTable(
             Tables.tags, crud = Endpoints.tags,

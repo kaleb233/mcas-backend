@@ -109,9 +109,10 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             answered != null -> listOf(table.blank + answered.fields)
             else -> pasts(table, dto.id, known, server, mine)
         }
-        // Deleted on the server: nothing to ask if the phone has nothing that the server did not have before.
+        // Deleted on the server: nothing to ask if the phone has nothing that the server did not have before. A row that
+        // the person made here without knowing of the server's is news, though, whatever it says.
         val nothingNew = phone != null && server.deleted &&
-            (phone.deleted || phone.sameFields(server) || pasts.all { it != null && phone.sameFields(SyncContent(it, false)) })
+            (phone.deleted || known != null && phone.sameFields(server) || pasts.all { it != null && phone.sameFields(SyncContent(it, false)) })
         if (!changedHere || nothingNew) {
             val rev = if (phone != null && phone.sameAs(server)) stored.rev else rows.take(sql, table, dto, server, stored)
             memory.remember(sql, table, dto, rev)
@@ -147,8 +148,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
      */
     private fun pasts(table: SyncTable, id: String, known: Known?, server: SyncContent, mine: Boolean): List<Row?> {
         val sent = known?.sent.orEmpty()
-        // The phone's own change arrived, only the answer got lost. (Somebody else may choose the same value, too.)
-        if (mine && sent.any { it.sameAs(server) }) return listOf(table.blank + server.fields)
+        // The phone's own change arrived, only the answer got lost. (Somebody else may choose the same value, too.) What
+        // it said is the past, not what else the server has: an older version of the app did not know all fields.
+        if (mine) sent.firstOrNull { it.sameAs(server) }?.let { return listOf(table.blank + it.fields) }
         val base = known?.base?.let { table.blank + table.content(it).fields }
         // One of the versions sent may have arrived, and someone changed the row after that – or none did.
         val arrived = sent.map { table.blank + it.fields }

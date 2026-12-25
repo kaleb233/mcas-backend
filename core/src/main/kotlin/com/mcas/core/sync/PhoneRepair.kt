@@ -89,6 +89,9 @@ internal class PhoneRepair(private val store: RowStore, private val rows: PhoneR
         }
         when (child.spec) {
             Tables.mealEntries -> ids += sql.query("SELECT mealEntryId FROM ${Tables.MEAL_FOODS} WHERE foodItemId = ?", id) { it.string(1) }
+            Tables.usualMeals -> ids += sql.query(
+                "SELECT id FROM usual_meals u WHERE EXISTS (SELECT 1 FROM json_each(u.foodIds) WHERE value = ?)", id,
+            ) { it.string(1) }
             Tables.episodes -> ids += sql.query(
                 "SELECT id FROM episodes e WHERE EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = ?1) " +
                     "OR EXISTS (SELECT 1 FROM json_each(e.suspectedTagIds) WHERE value = ?1)",

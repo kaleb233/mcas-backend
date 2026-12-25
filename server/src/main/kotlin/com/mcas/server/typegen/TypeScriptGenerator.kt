@@ -52,6 +52,10 @@ import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.EpisodeInput
 import com.mcas.core.api.EpisodeSummaryDto
+import com.mcas.core.api.EveningDto
+import com.mcas.core.api.EveningInput
+import com.mcas.core.api.UsualMealEntryInput
+import com.mcas.core.api.UsualMealInput
 import com.mcas.core.api.TimelineDto
 import com.mcas.core.api.StandTestDto
 import com.mcas.core.api.StandTestEvaluationDto
@@ -84,6 +88,7 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     ErrorDto.serializer(), CatalogDto.serializer(), DayDetailDto.serializer(), DaySummaryDto.serializer(),
     ContainerInput.serializer(), FoodInput.serializer(), TagInput.serializer(), MedicationDefInput.serializer(),
     DrinkInput.serializer(), MealInput.serializer(), MedicationEntryInput.serializer(), DayTagInput.serializer(),
+    UsualMealInput.serializer(), UsualMealEntryInput.serializer(), EveningInput.serializer(), EveningDto.serializer(),
     NightEntryInput.serializer(), ChangeLogDto.serializer(), BackupDto.serializer(), ImportReportDto.serializer(),
     SymptomDefInput.serializer(), SymptomEntryInput.serializer(), EpisodeInput.serializer(), EpisodeSummaryDto.serializer(),
     TimelineDto.serializer(), TriggerReportDto.serializer(), TriggerDetailDto.serializer(), DayReportDto.serializer(),

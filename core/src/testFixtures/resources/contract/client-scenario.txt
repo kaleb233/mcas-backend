@@ -56,7 +56,8 @@
     {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
     {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
     {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
-  ]
+  ],
+  "usualMeals": []
 }
 
 ### 02 device GET /api/profile
@@ -176,12 +177,12 @@
 ### 25 device PATCH /api/daily-logs/2026-11-20
 > {"energyLevel":3,"symptomFree":false,"comment":"unruhige Nacht"}
 < 200
-{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"rev":69,"createdAt":1795172425000,"updatedAt":1795172425000}
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":69,"createdAt":1795172425000,"updatedAt":1795172425000}
 
 ### 26 device PATCH /api/daily-logs/2026-11-20
 > {"comment":null,"firstDrinkTime":1795158600000}
 < 200
-{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000}
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000}
 
 ### 27 web PUT /api/drinks/00000000-0000-4000-8000-000000000012
 > {"date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","baseRev":59,"id":null,"createdAt":null}
@@ -455,13 +456,115 @@
 < 409
 {"error":"stale","message":"changed in the meantime, reload","details":null}
 
-### 61 device GET /api/days?from=2026-11-18&to=2026-11-20
+### 61 device POST /api/usual-meals
+> {"name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000003","00000000-0000-4000-8000-000000000002"],"size":"SMALL","preparation":"FRESH","baseRev":null,"id":"00000000-0000-4000-8000-000000000032","createdAt":1795172460000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000}
+
+### 62 device POST /api/usual-meals
+> {"name":"Abendessen","time":"18:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000033","createdAt":1795172461000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":98,"createdAt":1795172461000,"updatedAt":1795172462000}
+
+### 63 device POST /api/usual-meals
+> {"name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000034","createdAt":1795172462000}
+< 201
+{"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"rev":99,"createdAt":1795172462000,"updatedAt":1795172463000}
+
+### 64 device POST /api/usual-meals
+> {"name":"Mittag","time":"zwölf","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000035","createdAt":null}
+< 400
+{"error":"validation","message":"time must be HH:mm","details":null}
+
+### 65 device PUT /api/usual-meals/00000000-0000-4000-8000-000000000033
+> {"name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"baseRev":98,"id":null,"createdAt":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000}
+
+### 66 device PUT /api/days/2026-11-19/evening
+> {"thirst":0,"nightRating":1,"complaints":0,"usualMeals":[{"id":"00000000-0000-4000-8000-000000000032","rev":97},{"id":"00000000-0000-4000-8000-000000000033","rev":100}],"baseRev":0}
+< 200
+{
+  "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
+  "meals": [
+    {"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","preparation":"FRESH","comment":null,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":102,"createdAt":1795172466000,"updatedAt":1795172466000},
+    {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000}
+  ]
+}
+
+### 67 device PUT /api/days/2026-11-19/evening
+> {"thirst":1,"nightRating":1,"complaints":0,"usualMeals":[{"id":"00000000-0000-4000-8000-000000000032","rev":97},{"id":"00000000-0000-4000-8000-000000000033","rev":100}],"baseRev":0}
+< 409
+{"error":"stale","message":"answered in the meantime, reload","details":null}
+
+### 68 device PUT /api/days/2026-11-19/evening
+> {"thirst":0,"nightRating":1,"complaints":0,"usualMeals":[{"id":"00000000-0000-4000-8000-000000000032","rev":97},{"id":"00000000-0000-4000-8000-000000000033","rev":100}],"baseRev":101}
+< 200
+{
+  "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
+  "meals": [
+    {"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","preparation":"FRESH","comment":null,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":102,"createdAt":1795172466000,"updatedAt":1795172466000},
+    {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000}
+  ]
+}
+
+### 69 device PUT /api/days/2026-11-19/evening
+> {"thirst":2,"nightRating":1,"complaints":0,"usualMeals":[{"id":"00000000-0000-4000-8000-000000000032","rev":97},{"id":"00000000-0000-4000-8000-000000000033","rev":100}],"baseRev":0}
+< 400
+{"error":"validation","message":"thirst must be between -1 and 1","details":null}
+
+### 70 device POST /api/usual-meals/00000000-0000-4000-8000-000000000034/entries
+> {"date":"2026-11-19","timestamp":1795099200000,"newId":null}
+< 200
+{"id":"53c879c8-4148-532f-aafb-c41a0caa4043","date":"2026-11-19","timestamp":1795099200000,"size":"SNACK","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":103,"createdAt":1795172470000,"updatedAt":1795172470000}
+
+### 71 device DELETE /api/meals/53c879c8-4148-532f-aafb-c41a0caa4043?baseRev=103
+< 204
+
+### 72 device PUT /api/days/2026-11-19/evening
+> {"thirst":0,"nightRating":1,"complaints":0,"usualMeals":[{"id":"00000000-0000-4000-8000-000000000034","rev":null}],"baseRev":101}
+< 200
+{
+  "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
+  "meals": []
+}
+
+### 73 device POST /api/usual-meals/00000000-0000-4000-8000-000000000034/entries
+> {"date":"2026-11-19","timestamp":null,"newId":null}
+< 409
+{"error":"deleted","message":"the entry of 2026-11-19 was deleted; send newId to make another","details":null}
+
+### 74 device POST /api/usual-meals/00000000-0000-4000-8000-000000000034/entries
+> {"date":"2026-11-19","timestamp":null,"newId":"00000000-0000-4000-8000-000000000035"}
+< 200
+{"id":"00000000-0000-4000-8000-000000000035","date":"2026-11-19","timestamp":1795100400000,"size":"SNACK","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":105,"createdAt":1795172474000,"updatedAt":1795172474000}
+
+### 75 device DELETE /api/foods/00000000-0000-4000-8000-000000000003?baseRev=51
+< 409
+{"error":"in_use","message":"still used by 8 entries; archive it instead","details":null}
+
+### 76 device GET /api/days?from=2026-11-18&to=2026-11-20
 < 200
 [
-  {"date":"2026-11-19","dailyLog":null,"fluidDayMl":0,"fluidNightMl":0,"mealCount":1,"foodIds":["00000000-0000-4000-8000-000000000003"],"medications":[],"tagIds":[],"nightWakeCount":0,"symptomBurden":0,"reactionCount":0,"maxEpisodeGrade":null,"vitals":[],"skippedMedicationIds":["00000000-0000-4000-8000-000000000008"]},
+  {
+    "date": "2026-11-19",
+    "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
+    "fluidDayMl": 0,
+    "fluidNightMl": 0,
+    "mealCount": 3,
+    "foodIds": ["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],
+    "medications": [],
+    "tagIds": [],
+    "nightWakeCount": 0,
+    "symptomBurden": 0,
+    "reactionCount": 0,
+    "maxEpisodeGrade": null,
+    "vitals": [],
+    "skippedMedicationIds": ["00000000-0000-4000-8000-000000000008"]
+  },
   {
     "date": "2026-11-20",
-    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
     "fluidDayMl": 350,
     "fluidNightMl": 150,
     "mealCount": 1,
@@ -481,11 +584,11 @@
   }
 ]
 
-### 62 device GET /api/days/2026-11-20
+### 77 device GET /api/days/2026-11-20
 < 200
 {
   "date": "2026-11-20",
-  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
   "drinks": [
     {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
   ],
@@ -518,16 +621,35 @@
   "standing": [
     {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"08:00","rev":0},
     {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0}
+  ],
+  "usualMeals": [
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+      "mealEntryId": "00000000-0000-4000-8000-000000000010",
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"rev":99,"createdAt":1795172462000,"updatedAt":1795172463000},
+      "mealEntryId": null,
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000},
+      "mealEntryId": null,
+      "removed": false
+    }
   ]
 }
 
-### 63 device GET /api/days/2026-11-19
+### 78 device GET /api/days/2026-11-19
 < 200
 {
   "date": "2026-11-19",
-  "dailyLog": null,
+  "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
   "drinks": [],
   "meals": [
+    {"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","preparation":"FRESH","comment":null,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":102,"createdAt":1795172466000,"updatedAt":1795172466000},
+    {"id":"00000000-0000-4000-8000-000000000035","date":"2026-11-19","timestamp":1795100400000,"size":"SNACK","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":105,"createdAt":1795172474000,"updatedAt":1795172474000},
     {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000}
   ],
   "medications": [],
@@ -542,15 +664,34 @@
   "standing": [
     {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"08:00","timestamp":1795071600000,"taken":false,"dose":null,"plannedDose":10.0,"notedTime":"08:00","rev":94},
     {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"22:00","timestamp":1795122000000,"taken":true,"dose":5.0,"plannedDose":10.0,"notedTime":"22:00","rev":96}
+  ],
+  "usualMeals": [
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+      "mealEntryId": "a474401b-6965-5928-8ed0-a8a48e4327b4",
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"rev":99,"createdAt":1795172462000,"updatedAt":1795172463000},
+      "mealEntryId": "00000000-0000-4000-8000-000000000035",
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000},
+      "mealEntryId": "00000000-0000-4000-8000-000000000011",
+      "removed": false
+    }
   ]
 }
 
-### 64 device GET /api/timeline?from=1795042800000&to=1795215540000
+### 79 device GET /api/timeline?from=1795042800000&to=1795215540000
 < 200
 {
   "fromTs": 1795042800000,
   "toTs": 1795215540000,
   "meals": [
+    {"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","preparation":"FRESH","comment":null,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":102,"createdAt":1795172466000,"updatedAt":1795172466000},
+    {"id":"00000000-0000-4000-8000-000000000035","date":"2026-11-19","timestamp":1795100400000,"size":"SNACK","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":105,"createdAt":1795172474000,"updatedAt":1795172474000},
     {"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","preparation":null,"comment":null,"foodIds":["00000000-0000-4000-8000-000000000003"],"rev":58,"createdAt":1795111800000,"updatedAt":1795172414000},
     {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"FRESH","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"rev":57,"createdAt":1795158300000,"updatedAt":1795172411000}
   ],
@@ -575,7 +716,8 @@
     {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
   ],
   "dailyLogs": [
-    {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000}
+    {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+    {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000}
   ],
   "shiftedNightIds": [],
   "vitals": [
@@ -588,7 +730,7 @@
   ]
 }
 
-### 65 device GET /api/episodes?from=2026-11-01&to=2026-11-20
+### 80 device GET /api/episodes?from=2026-11-01&to=2026-11-20
 < 200
 [
   {
@@ -600,7 +742,7 @@
   }
 ]
 
-### 66 device GET /api/profile
+### 81 device GET /api/profile
 < 200
 {
   "name": "Alex Example",
@@ -626,7 +768,7 @@
   "updatedAt": 1795172448000
 }
 
-### 67 device GET /api/catalog
+### 82 device GET /api/catalog
 < 200
 {
   "containers": [
@@ -695,164 +837,187 @@
     {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
     {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
     {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
+  ],
+  "usualMeals": [
+    {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+    {"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"rev":99,"createdAt":1795172462000,"updatedAt":1795172463000},
+    {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000}
   ]
 }
 
-### 68 device PUT /api/containers/00000000-0000-4000-8000-000000000001
+### 83 device PUT /api/containers/00000000-0000-4000-8000-000000000001
 > {"name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"baseRev":49,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":97,"createdAt":1795172402000,"updatedAt":1795172468000}
+{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":106,"createdAt":1795172402000,"updatedAt":1795172483000}
 
-### 69 device DELETE /api/containers/00000000-0000-4000-8000-000000000001?baseRev=97
+### 84 device DELETE /api/containers/00000000-0000-4000-8000-000000000001?baseRev=106
 < 409
 {"error":"in_use","message":"still used by 1 entries; archive it instead","details":null}
 
-### 70 device PUT /api/tags/00000000-0000-4000-8000-000000000005
+### 85 device PUT /api/tags/00000000-0000-4000-8000-000000000005
 > {"name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"baseRev":52,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":98,"createdAt":1795172405000,"updatedAt":1795172470000}
+{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":107,"createdAt":1795172405000,"updatedAt":1795172485000}
 
-### 71 device PUT /api/medications/00000000-0000-4000-8000-000000000008
+### 86 device PUT /api/medications/00000000-0000-4000-8000-000000000008
 > {"name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"baseRev":55,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":99,"createdAt":1795172408000,"updatedAt":1795172471000}
+{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":108,"createdAt":1795172408000,"updatedAt":1795172486000}
 
-### 72 device POST /api/medications
-> {"name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000023","createdAt":1795172471000}
+### 87 device POST /api/medications
+> {"name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000023","createdAt":1795172486000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"rev":100,"createdAt":1795172471000,"updatedAt":1795172472000}
+{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"rev":109,"createdAt":1795172486000,"updatedAt":1795172487000}
 
-### 73 device DELETE /api/medications/00000000-0000-4000-8000-000000000023?baseRev=100
+### 88 device DELETE /api/medications/00000000-0000-4000-8000-000000000023?baseRev=109
 < 204
 
-### 74 device POST /api/symptoms
-> {"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"baseRev":null,"id":"00000000-0000-4000-8000-000000000024","createdAt":1795172473000}
+### 89 device POST /api/symptoms
+> {"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"baseRev":null,"id":"00000000-0000-4000-8000-000000000024","createdAt":1795172488000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"rev":102,"createdAt":1795172473000,"updatedAt":1795172474000}
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"rev":111,"createdAt":1795172488000,"updatedAt":1795172489000}
 
-### 75 device PUT /api/symptoms/00000000-0000-4000-8000-000000000024
-> {"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"baseRev":102,"id":null,"createdAt":null}
+### 90 device PUT /api/symptoms/00000000-0000-4000-8000-000000000024
+> {"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"baseRev":111,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"rev":103,"createdAt":1795172473000,"updatedAt":1795172475000}
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"rev":112,"createdAt":1795172488000,"updatedAt":1795172490000}
 
-### 76 device DELETE /api/symptoms/00000000-0000-4000-8000-000000000024?baseRev=103
+### 91 device DELETE /api/symptoms/00000000-0000-4000-8000-000000000024?baseRev=112
 < 204
 
-### 77 device PUT /api/meals/00000000-0000-4000-8000-000000000010
+### 92 device PUT /api/meals/00000000-0000-4000-8000-000000000010
 > {"date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"baseRev":57,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":105,"createdAt":1795158300000,"updatedAt":1795172477000}
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":114,"createdAt":1795158300000,"updatedAt":1795172492000}
 
-### 78 device DELETE /api/meals/00000000-0000-4000-8000-000000000011?baseRev=58
+### 93 device DELETE /api/meals/00000000-0000-4000-8000-000000000011?baseRev=58
 < 204
 
-### 79 device PUT /api/medication-entries/00000000-0000-4000-8000-000000000014
+### 94 device PUT /api/medication-entries/00000000-0000-4000-8000-000000000014
 > {"date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"baseRev":61,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":107,"createdAt":1795161660000,"updatedAt":1795172479000}
+{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":116,"createdAt":1795161660000,"updatedAt":1795172494000}
 
-### 80 device POST /api/medication-entries
-> {"date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000025","createdAt":1795172479000}
+### 95 device POST /api/medication-entries
+> {"date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000025","createdAt":1795172494000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":108,"createdAt":1795172479000,"updatedAt":1795172480000}
+{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":117,"createdAt":1795172494000,"updatedAt":1795172495000}
 
-### 81 device DELETE /api/medication-entries/00000000-0000-4000-8000-000000000025?baseRev=108
+### 96 device DELETE /api/medication-entries/00000000-0000-4000-8000-000000000025?baseRev=117
 < 204
 
-### 82 device PUT /api/day-tags/00000000-0000-4000-8000-000000000018
+### 97 device PUT /api/day-tags/00000000-0000-4000-8000-000000000018
 > {"date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","baseRev":65,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","rev":110,"createdAt":1795154400000,"updatedAt":1795172482000}
+{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","rev":119,"createdAt":1795154400000,"updatedAt":1795172497000}
 
-### 83 device DELETE /api/day-tags/00000000-0000-4000-8000-000000000018?baseRev=110
+### 98 device DELETE /api/day-tags/00000000-0000-4000-8000-000000000018?baseRev=119
 < 204
 
-### 84 device PUT /api/night-entries/00000000-0000-4000-8000-000000000020
+### 99 device PUT /api/night-entries/00000000-0000-4000-8000-000000000020
 > {"date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","baseRev":67,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","rev":112,"createdAt":1795156200000,"updatedAt":1795172484000}
+{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","rev":121,"createdAt":1795156200000,"updatedAt":1795172499000}
 
-### 85 device DELETE /api/night-entries/00000000-0000-4000-8000-000000000020?baseRev=112
+### 100 device DELETE /api/night-entries/00000000-0000-4000-8000-000000000020?baseRev=121
 < 204
 
-### 86 device PUT /api/symptom-entries/00000000-0000-4000-8000-000000000016
+### 101 device PUT /api/symptom-entries/00000000-0000-4000-8000-000000000016
 > {"date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","baseRev":63,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":114,"createdAt":1795168200000,"updatedAt":1795172486000}
+{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":123,"createdAt":1795168200000,"updatedAt":1795172501000}
 
-### 87 device POST /api/symptom-entries
-> {"date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000026","createdAt":1795172486000}
+### 102 device POST /api/symptom-entries
+> {"date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000026","createdAt":1795172501000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"rev":115,"createdAt":1795172486000,"updatedAt":1795172487000}
+{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"rev":124,"createdAt":1795172501000,"updatedAt":1795172502000}
 
-### 88 device DELETE /api/symptom-entries/00000000-0000-4000-8000-000000000026?baseRev=115
+### 103 device DELETE /api/symptom-entries/00000000-0000-4000-8000-000000000026?baseRev=124
 < 204
 
-### 89 device POST /api/vitals
-> {"date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000027","createdAt":1795172488000}
+### 104 device POST /api/vitals
+> {"date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000027","createdAt":1795172503000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"rev":117,"createdAt":1795172488000,"updatedAt":1795172489000}
+{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"rev":126,"createdAt":1795172503000,"updatedAt":1795172504000}
 
-### 90 device PUT /api/vitals/00000000-0000-4000-8000-000000000021
+### 105 device PUT /api/vitals/00000000-0000-4000-8000-000000000021
 > {"date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"baseRev":68,"id":null,"createdAt":null}
 < 200
-{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":118,"createdAt":1795168860000,"updatedAt":1795172490000}
+{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":127,"createdAt":1795168860000,"updatedAt":1795172505000}
 
-### 91 device DELETE /api/vitals/00000000-0000-4000-8000-000000000027?baseRev=117
+### 106 device DELETE /api/vitals/00000000-0000-4000-8000-000000000027?baseRev=126
 < 204
 
-### 92 device POST /api/episodes
+### 107 device POST /api/episodes
 > {"date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000028","createdAt":1795118700000}
 < 201
-{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"rev":120,"createdAt":1795118700000,"updatedAt":1795172492000}
+{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"rev":129,"createdAt":1795118700000,"updatedAt":1795172507000}
 
-### 93 device DELETE /api/episodes/00000000-0000-4000-8000-000000000028?baseRev=120
+### 108 device DELETE /api/episodes/00000000-0000-4000-8000-000000000028?baseRev=129
 < 204
 
-### 94 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
+### 109 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
 > {"baseRev":93,"resumeOn":"2026-11-22","ended":false,"at":1795156200000,"newId":"00000000-0000-4000-8000-000000000031"}
 < 200
 [
   {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":"2026-11-19","dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":91,"createdAt":1795172448000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
-  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":122,"createdAt":1795172454000,"updatedAt":1795172494000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false},
-  {"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":123,"createdAt":1795172494000,"updatedAt":1795172494000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
+  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":131,"createdAt":1795172454000,"updatedAt":1795172509000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false},
+  {"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":132,"createdAt":1795172509000,"updatedAt":1795172509000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
   {"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":93,"createdAt":1795172454000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false}
 ]
 
-### 95 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
+### 110 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
 > {"baseRev":93,"resumeOn":"2026-11-22","ended":false,"at":1795156200000,"newId":"00000000-0000-4000-8000-000000000031"}
 < 200
 [
   {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":"2026-11-19","dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":91,"createdAt":1795172448000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
-  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":122,"createdAt":1795172454000,"updatedAt":1795172494000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false},
-  {"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":123,"createdAt":1795172494000,"updatedAt":1795172494000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
+  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":131,"createdAt":1795172454000,"updatedAt":1795172509000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false},
+  {"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":132,"createdAt":1795172509000,"updatedAt":1795172509000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
   {"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":93,"createdAt":1795172454000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false}
 ]
 
-### 96 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
+### 111 device POST /api/medications/00000000-0000-4000-8000-000000000008/stop
 > {"baseRev":93,"resumeOn":"2026-11-21","ended":false,"at":1795156200000,"newId":"00000000-0000-4000-8000-000000000031"}
 < 409
 {"error":"stale","message":"changed in the meantime, reload","details":null}
 
-### 97 web POST /api/medications/00000000-0000-4000-8000-000000000008/resume
-> {"baseRev":123,"at":1795159800000,"newId":null}
+### 112 web POST /api/medications/00000000-0000-4000-8000-000000000008/resume
+> {"baseRev":132,"at":1795159800000,"newId":null}
 < 200
 [
   {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":"2026-11-19","dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":91,"createdAt":1795172448000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
-  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":126,"createdAt":1795172454000,"updatedAt":1795172497000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
+  {"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"rev":135,"createdAt":1795172454000,"updatedAt":1795172512000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false},
   {"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","rev":93,"createdAt":1795172454000,"updatedAt":1795172454000,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false}
 ]
 
-### 98 device DELETE /api/medication-schedules/00000000-0000-4000-8000-000000000030?baseRev=93
+### 113 device DELETE /api/medication-schedules/00000000-0000-4000-8000-000000000030?baseRev=93
 < 204
 
-### 99 device GET /api/days
+### 114 device DELETE /api/usual-meals/00000000-0000-4000-8000-000000000034?baseRev=99
+< 204
+
+### 115 device GET /api/days
 < 200
 [
-  {"date":"2026-11-19","dailyLog":null,"fluidDayMl":0,"fluidNightMl":0,"mealCount":0,"foodIds":[],"medications":[],"tagIds":[],"nightWakeCount":0,"symptomBurden":0,"reactionCount":0,"maxEpisodeGrade":null,"vitals":[],"skippedMedicationIds":["00000000-0000-4000-8000-000000000008"]},
+  {
+    "date": "2026-11-19",
+    "dailyLog": {"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"rev":101,"createdAt":1795172466000,"updatedAt":1795172466000},
+    "fluidDayMl": 0,
+    "fluidNightMl": 0,
+    "mealCount": 2,
+    "foodIds": ["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],
+    "medications": [],
+    "tagIds": [],
+    "nightWakeCount": 0,
+    "symptomBurden": 0,
+    "reactionCount": 0,
+    "maxEpisodeGrade": null,
+    "vitals": [],
+    "skippedMedicationIds": ["00000000-0000-4000-8000-000000000008"]
+  },
   {
     "date": "2026-11-20",
-    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+    "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
     "fluidDayMl": 350,
     "fluidNightMl": 0,
     "mealCount": 1,
@@ -872,7 +1037,7 @@
   }
 ]
 
-### 100 device GET /api/episodes
+### 116 device GET /api/episodes
 < 200
 [
   {
@@ -884,19 +1049,19 @@
   }
 ]
 
-### 101 device GET /api/days/2026-11-20
+### 117 device GET /api/days/2026-11-20
 < 200
 {
   "date": "2026-11-20",
-  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
+  "dailyLog": {"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"rev":70,"createdAt":1795172425000,"updatedAt":1795172426000},
   "drinks": [
     {"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":350,"isNight":false,"comment":"Leitungswasser","rev":74,"createdAt":1795158600000,"updatedAt":1795172430000}
   ],
   "meals": [
-    {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":105,"createdAt":1795158300000,"updatedAt":1795172477000}
+    {"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","preparation":"LEFTOVER","comment":"Frühstück","foodIds":["00000000-0000-4000-8000-000000000003"],"rev":114,"createdAt":1795158300000,"updatedAt":1795172492000}
   ],
   "medications": [
-    {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":107,"createdAt":1795161660000,"updatedAt":1795172479000}
+    {"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"rev":116,"createdAt":1795161660000,"updatedAt":1795172494000}
   ],
   "dayTags": [
     {"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"rev":66,"createdAt":1795172421000,"updatedAt":1795172422000}
@@ -904,7 +1069,7 @@
   "nightEntries": [],
   "symptoms": [
     {"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"rev":62,"createdAt":1795167600000,"updatedAt":1795172418000},
-    {"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":114,"createdAt":1795168200000,"updatedAt":1795172486000}
+    {"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","rev":123,"createdAt":1795168200000,"updatedAt":1795172501000}
   ],
   "episodes": [
     {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"suspectedTagIds":["00000000-0000-4000-8000-000000000005"],"comment":"nach dem Frühstück","rev":76,"createdAt":1795170900000,"updatedAt":1795172433000}
@@ -912,23 +1077,35 @@
   "labResults": [],
   "attachments": [],
   "vitals": [
-    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":118,"createdAt":1795168860000,"updatedAt":1795172490000}
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":127,"createdAt":1795168860000,"updatedAt":1795172505000}
   ],
   "standTests": [],
   "standing": [
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":false,"dose":null,"plannedDose":5.0,"notedTime":"08:00","rev":124},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":false,"dose":null,"plannedDose":5.0,"notedTime":"08:00","rev":133},
     {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0}
+  ],
+  "usualMeals": [
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+      "mealEntryId": "00000000-0000-4000-8000-000000000010",
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000},
+      "mealEntryId": null,
+      "removed": false
+    }
   ]
 }
 
-### 102 device GET /api/vitals/report?from=2026-11-19&to=2026-11-20
+### 118 device GET /api/vitals/report?from=2026-11-19&to=2026-11-20
 < 200
 {
   "from": "2026-11-19",
   "to": "2026-11-20",
   "primaryPosition": null,
   "entries": [
-    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":118,"createdAt":1795168860000,"updatedAt":1795172490000}
+    {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":127,"createdAt":1795168860000,"updatedAt":1795172505000}
   ],
   "duringReactionIds": ["00000000-0000-4000-8000-000000000021"],
   "days": [
@@ -941,11 +1118,11 @@
   ]
 }
 
-### 103 device GET /api/catalog
+### 119 device GET /api/catalog
 < 200
 {
   "containers": [
-    {"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":97,"createdAt":1795172402000,"updatedAt":1795172468000}
+    {"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":106,"createdAt":1795172402000,"updatedAt":1795172483000}
   ],
   "foods": [
     {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":77,"createdAt":1795172403000,"updatedAt":1795172435000},
@@ -953,11 +1130,11 @@
   ],
   "tags": [
     {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":true,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","rev":53,"createdAt":1795172406000,"updatedAt":1795172407000},
-    {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":98,"createdAt":1795172405000,"updatedAt":1795172470000}
+    {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"rev":107,"createdAt":1795172405000,"updatedAt":1795172485000}
   ],
   "medications": [
     {"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":true,"kind":"EMERGENCY","asNeeded":true,"brand":"Pen","excipients":null,"rev":56,"createdAt":1795172409000,"updatedAt":1795172410000},
-    {"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":99,"createdAt":1795172408000,"updatedAt":1795172471000}
+    {"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"rev":108,"createdAt":1795172408000,"updatedAt":1795172486000}
   ],
   "symptoms": [
     {"id":"936d9bf7-300e-5760-bb24-8ad630c0ad29","seedKey":"tachycardia","name":null,"organSystem":"CARDIO","sortOrder":10,"isActive":true,"rev":13,"createdAt":0,"updatedAt":0},
@@ -1010,10 +1187,14 @@
     {"id":"7c77b54d-3197-55d1-a58e-82fc544994dc","seedKey":"lte4","name":null,"category":"MAST_CELL","specimen":"URINE_SPOT","unit":"pg/mg Krea","sortOrder":60,"isActive":true,"rev":39,"createdAt":0,"updatedAt":0},
     {"id":"07cf80aa-b672-5125-8a0a-fd51208d0be6","seedKey":"kit_d816v","name":null,"category":"MAST_CELL","specimen":"WHOLE_BLOOD","unit":"%","sortOrder":70,"isActive":true,"rev":40,"createdAt":0,"updatedAt":0},
     {"id":"6d1d1744-3f51-55d1-afe7-d1af09f88e09","seedKey":"dao","name":null,"category":"MAST_CELL","specimen":"SERUM","unit":"U/ml","sortOrder":80,"isActive":true,"rev":41,"createdAt":0,"updatedAt":0}
+  ],
+  "usualMeals": [
+    {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+    {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000}
   ]
 }
 
-### 104 device GET /api/history/drink_entries/00000000-0000-4000-8000-000000000012
+### 120 device GET /api/history/drink_entries/00000000-0000-4000-8000-000000000012
 < 200
 [
   {
@@ -1122,8 +1303,8 @@
 {"rev":66,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000019","op":"upsert","source":"device:contract","at":1795172422000,"snapshot":{"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"createdAt":1795172421000,"updatedAt":1795172422000,"deleted":false}}
 {"rev":67,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"upsert","source":"device:contract","at":1795172423000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":150,"comment":null,"createdAt":1795156200000,"updatedAt":1795172423000,"deleted":false}}
 {"rev":68,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000021","op":"upsert","source":"device:contract","at":1795172424000,"snapshot":{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172424000,"deleted":false}}
-{"rev":69,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172425000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"createdAt":1795172425000,"updatedAt":1795172425000,"deleted":false}}
-{"rev":70,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172426000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"createdAt":1795172425000,"updatedAt":1795172426000,"deleted":false}}
+{"rev":69,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172425000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":"unruhige Nacht","symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"createdAt":1795172425000,"updatedAt":1795172425000,"deleted":false}}
+{"rev":70,"tbl":"daily_logs","rowId":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","op":"upsert","source":"device:contract","at":1795172426000,"snapshot":{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":false,"thirst":null,"nightRating":null,"complaints":null,"createdAt":1795172425000,"updatedAt":1795172426000,"deleted":false}}
 {"rev":71,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"web","at":1795172427000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Wasser","createdAt":1795158600000,"updatedAt":1795172427000,"deleted":false}}
 {"rev":72,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"device:contract","at":1795172428000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":300,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172428000,"deleted":false}}
 {"rev":73,"tbl":"drink_entries","rowId":"00000000-0000-4000-8000-000000000012","op":"upsert","source":"web","at":1795172429000,"snapshot":{"id":"00000000-0000-4000-8000-000000000012","date":"2026-11-20","timestamp":1795158600000,"containerId":"00000000-0000-4000-8000-000000000001","volumeMl":400,"isNight":false,"comment":"Leitungswasser","createdAt":1795158600000,"updatedAt":1795172429000,"deleted":false}}
@@ -1150,48 +1331,59 @@
 {"rev":94,"tbl":"intake_exceptions","rowId":"c8c085c0-990c-501b-bde9-d135d65feda0","op":"upsert","source":"device:contract","at":1795172457000,"snapshot":{"id":"c8c085c0-990c-501b-bde9-d135d65feda0","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-19","time":"08:00","taken":false,"dose":null,"createdAt":1795172457000,"updatedAt":1795172457000,"deleted":false}}
 {"rev":95,"tbl":"intake_exceptions","rowId":"7321fd60-26c6-54a0-a738-d7de5d7abfa5","op":"upsert","source":"device:contract","at":1795172458000,"snapshot":{"id":"7321fd60-26c6-54a0-a738-d7de5d7abfa5","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-19","time":"22:00","taken":false,"dose":null,"createdAt":1795172458000,"updatedAt":1795172458000,"deleted":false}}
 {"rev":96,"tbl":"intake_exceptions","rowId":"7321fd60-26c6-54a0-a738-d7de5d7abfa5","op":"upsert","source":"device:contract","at":1795172459000,"snapshot":{"id":"7321fd60-26c6-54a0-a738-d7de5d7abfa5","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-19","time":"22:00","taken":true,"dose":5.0,"createdAt":1795172458000,"updatedAt":1795172459000,"deleted":false}}
-{"rev":97,"tbl":"containers","rowId":"00000000-0000-4000-8000-000000000001","op":"upsert","source":"device:contract","at":1795172468000,"snapshot":{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"createdAt":1795172402000,"updatedAt":1795172468000,"deleted":false}}
-{"rev":98,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000005","op":"upsert","source":"device:contract","at":1795172470000,"snapshot":{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172405000,"updatedAt":1795172470000,"deleted":false}}
-{"rev":99,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000008","op":"upsert","source":"device:contract","at":1795172471000,"snapshot":{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172471000,"deleted":false}}
-{"rev":100,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"upsert","source":"device:contract","at":1795172472000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172471000,"updatedAt":1795172472000,"deleted":false}}
-{"rev":101,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"delete","source":"device:contract","at":1795172473000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172471000,"updatedAt":1795172473000,"deleted":true}}
-{"rev":102,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172474000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"createdAt":1795172473000,"updatedAt":1795172474000,"deleted":false}}
-{"rev":103,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172475000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172473000,"updatedAt":1795172475000,"deleted":false}}
-{"rev":104,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"delete","source":"device:contract","at":1795172476000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172473000,"updatedAt":1795172476000,"deleted":true}}
-{"rev":105,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000010","op":"upsert","source":"device:contract","at":1795172477000,"snapshot":{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172477000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
-{"rev":106,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000011","op":"delete","source":"device:contract","at":1795172478000,"snapshot":{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172478000,"deleted":true,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
-{"rev":107,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000014","op":"upsert","source":"device:contract","at":1795172479000,"snapshot":{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172479000,"deleted":false}}
-{"rev":108,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"upsert","source":"device:contract","at":1795172480000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172479000,"updatedAt":1795172480000,"deleted":false}}
-{"rev":109,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"delete","source":"device:contract","at":1795172481000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172479000,"updatedAt":1795172481000,"deleted":true}}
-{"rev":110,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"upsert","source":"device:contract","at":1795172482000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172482000,"deleted":false}}
-{"rev":111,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"delete","source":"device:contract","at":1795172483000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172483000,"deleted":true}}
-{"rev":112,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"upsert","source":"device:contract","at":1795172484000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172484000,"deleted":false}}
-{"rev":113,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"delete","source":"device:contract","at":1795172485000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172485000,"deleted":true}}
-{"rev":114,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000016","op":"upsert","source":"device:contract","at":1795172486000,"snapshot":{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172486000,"deleted":false}}
-{"rev":115,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"upsert","source":"device:contract","at":1795172487000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172486000,"updatedAt":1795172487000,"deleted":false}}
-{"rev":116,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"delete","source":"device:contract","at":1795172488000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172486000,"updatedAt":1795172488000,"deleted":true}}
-{"rev":117,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"upsert","source":"device:contract","at":1795172489000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172488000,"updatedAt":1795172489000,"deleted":false}}
-{"rev":118,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000021","op":"upsert","source":"device:contract","at":1795172490000,"snapshot":{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172490000,"deleted":false}}
-{"rev":119,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"delete","source":"device:contract","at":1795172491000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172488000,"updatedAt":1795172491000,"deleted":true}}
-{"rev":120,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"upsert","source":"device:contract","at":1795172492000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172492000,"deleted":false}}
-{"rev":121,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"delete","source":"device:contract","at":1795172493000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172493000,"deleted":true}}
-{"rev":122,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000029","op":"upsert","source":"device:contract","at":1795172494000,"snapshot":{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false,"createdAt":1795172454000,"updatedAt":1795172494000,"deleted":false}}
-{"rev":123,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000031","op":"upsert","source":"device:contract","at":1795172494000,"snapshot":{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172494000,"updatedAt":1795172494000,"deleted":false}}
-{"rev":124,"tbl":"intake_exceptions","rowId":"feffe510-749e-5569-9923-8e2fff8462ee","op":"upsert","source":"web","at":1795172497000,"snapshot":{"id":"feffe510-749e-5569-9923-8e2fff8462ee","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-20","time":"08:00","taken":false,"dose":null,"createdAt":1795172497000,"updatedAt":1795172497000,"deleted":false}}
-{"rev":125,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000031","op":"delete","source":"web","at":1795172497000,"snapshot":{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172494000,"updatedAt":1795172497000,"deleted":true}}
-{"rev":126,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000029","op":"upsert","source":"web","at":1795172497000,"snapshot":{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172497000,"deleted":false}}
-{"rev":127,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000030","op":"delete","source":"device:contract","at":1795172498000,"snapshot":{"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172498000,"deleted":true}}
+{"rev":97,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000032","op":"upsert","source":"device:contract","at":1795172461000,"snapshot":{"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","createdAt":1795172460000,"updatedAt":1795172461000,"deleted":false}}
+{"rev":98,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000033","op":"upsert","source":"device:contract","at":1795172462000,"snapshot":{"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"createdAt":1795172461000,"updatedAt":1795172462000,"deleted":false}}
+{"rev":99,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000034","op":"upsert","source":"device:contract","at":1795172463000,"snapshot":{"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"createdAt":1795172462000,"updatedAt":1795172463000,"deleted":false}}
+{"rev":100,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000033","op":"upsert","source":"device:contract","at":1795172465000,"snapshot":{"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"createdAt":1795172461000,"updatedAt":1795172465000,"deleted":false}}
+{"rev":101,"tbl":"daily_logs","rowId":"79bb8466-2cad-547c-879d-3541131cce82","op":"upsert","source":"device:contract","at":1795172466000,"snapshot":{"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"symptomFree":null,"thirst":0,"nightRating":1,"complaints":0,"createdAt":1795172466000,"updatedAt":1795172466000,"deleted":false}}
+{"rev":102,"tbl":"meal_entries","rowId":"a474401b-6965-5928-8ed0-a8a48e4327b4","op":"upsert","source":"device:contract","at":1795172466000,"snapshot":{"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","comment":null,"preparation":"FRESH","createdAt":1795172466000,"updatedAt":1795172466000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"]}}
+{"rev":103,"tbl":"meal_entries","rowId":"53c879c8-4148-532f-aafb-c41a0caa4043","op":"upsert","source":"device:contract","at":1795172470000,"snapshot":{"id":"53c879c8-4148-532f-aafb-c41a0caa4043","date":"2026-11-19","timestamp":1795099200000,"size":"SNACK","comment":null,"preparation":null,"createdAt":1795172470000,"updatedAt":1795172470000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":104,"tbl":"meal_entries","rowId":"53c879c8-4148-532f-aafb-c41a0caa4043","op":"delete","source":"device:contract","at":1795172471000,"snapshot":{"id":"53c879c8-4148-532f-aafb-c41a0caa4043","date":"2026-11-19","timestamp":1795099200000,"size":"SNACK","comment":null,"preparation":null,"createdAt":1795172470000,"updatedAt":1795172471000,"deleted":true,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":105,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000035","op":"upsert","source":"device:contract","at":1795172474000,"snapshot":{"id":"00000000-0000-4000-8000-000000000035","date":"2026-11-19","timestamp":1795100400000,"size":"SNACK","comment":null,"preparation":null,"createdAt":1795172474000,"updatedAt":1795172474000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":106,"tbl":"containers","rowId":"00000000-0000-4000-8000-000000000001","op":"upsert","source":"device:contract","at":1795172483000,"snapshot":{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"createdAt":1795172402000,"updatedAt":1795172483000,"deleted":false}}
+{"rev":107,"tbl":"tags","rowId":"00000000-0000-4000-8000-000000000005","op":"upsert","source":"device:contract","at":1795172485000,"snapshot":{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":true,"symptomDefId":null,"createdAt":1795172405000,"updatedAt":1795172485000,"deleted":false}}
+{"rev":108,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000008","op":"upsert","source":"device:contract","at":1795172486000,"snapshot":{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":true,"kind":"H1","asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172486000,"deleted":false}}
+{"rev":109,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"upsert","source":"device:contract","at":1795172487000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172486000,"updatedAt":1795172487000,"deleted":false}}
+{"rev":110,"tbl":"medication_defs","rowId":"00000000-0000-4000-8000-000000000023","op":"delete","source":"device:contract","at":1795172488000,"snapshot":{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":true,"kind":null,"asNeeded":false,"brand":null,"excipients":null,"createdAt":1795172486000,"updatedAt":1795172488000,"deleted":true}}
+{"rev":111,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172489000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"NEURO","sortOrder":0,"isActive":true,"createdAt":1795172488000,"updatedAt":1795172489000,"deleted":false}}
+{"rev":112,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"upsert","source":"device:contract","at":1795172490000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172488000,"updatedAt":1795172490000,"deleted":false}}
+{"rev":113,"tbl":"symptom_defs","rowId":"00000000-0000-4000-8000-000000000024","op":"delete","source":"device:contract","at":1795172491000,"snapshot":{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":true,"createdAt":1795172488000,"updatedAt":1795172491000,"deleted":true}}
+{"rev":114,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000010","op":"upsert","source":"device:contract","at":1795172492000,"snapshot":{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172492000,"deleted":false,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":115,"tbl":"meal_entries","rowId":"00000000-0000-4000-8000-000000000011","op":"delete","source":"device:contract","at":1795172493000,"snapshot":{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172493000,"deleted":true,"foodIds":["00000000-0000-4000-8000-000000000003"]}}
+{"rev":116,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000014","op":"upsert","source":"device:contract","at":1795172494000,"snapshot":{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172494000,"deleted":false}}
+{"rev":117,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"upsert","source":"device:contract","at":1795172495000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172494000,"updatedAt":1795172495000,"deleted":false}}
+{"rev":118,"tbl":"medication_entries","rowId":"00000000-0000-4000-8000-000000000025","op":"delete","source":"device:contract","at":1795172496000,"snapshot":{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172494000,"updatedAt":1795172496000,"deleted":true}}
+{"rev":119,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"upsert","source":"device:contract","at":1795172497000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172497000,"deleted":false}}
+{"rev":120,"tbl":"day_tags","rowId":"00000000-0000-4000-8000-000000000018","op":"delete","source":"device:contract","at":1795172498000,"snapshot":{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172498000,"deleted":true}}
+{"rev":121,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"upsert","source":"device:contract","at":1795172499000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172499000,"deleted":false}}
+{"rev":122,"tbl":"night_entries","rowId":"00000000-0000-4000-8000-000000000020","op":"delete","source":"device:contract","at":1795172500000,"snapshot":{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172500000,"deleted":true}}
+{"rev":123,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000016","op":"upsert","source":"device:contract","at":1795172501000,"snapshot":{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":false,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172501000,"deleted":false}}
+{"rev":124,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"upsert","source":"device:contract","at":1795172502000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172501000,"updatedAt":1795172502000,"deleted":false}}
+{"rev":125,"tbl":"symptom_entries","rowId":"00000000-0000-4000-8000-000000000026","op":"delete","source":"device:contract","at":1795172503000,"snapshot":{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":false,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172501000,"updatedAt":1795172503000,"deleted":true}}
+{"rev":126,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"upsert","source":"device:contract","at":1795172504000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172503000,"updatedAt":1795172504000,"deleted":false}}
+{"rev":127,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000021","op":"upsert","source":"device:contract","at":1795172505000,"snapshot":{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172505000,"deleted":false}}
+{"rev":128,"tbl":"vital_entries","rowId":"00000000-0000-4000-8000-000000000027","op":"delete","source":"device:contract","at":1795172506000,"snapshot":{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172503000,"updatedAt":1795172506000,"deleted":true}}
+{"rev":129,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"upsert","source":"device:contract","at":1795172507000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172507000,"deleted":false}}
+{"rev":130,"tbl":"episodes","rowId":"00000000-0000-4000-8000-000000000028","op":"delete","source":"device:contract","at":1795172508000,"snapshot":{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":[],"suspectedTagIds":[],"comment":null,"createdAt":1795118700000,"updatedAt":1795172508000,"deleted":true}}
+{"rev":131,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000029","op":"upsert","source":"device:contract","at":1795172509000,"snapshot":{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-20","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":1795156200000,"paused":false,"createdAt":1795172454000,"updatedAt":1795172509000,"deleted":false}}
+{"rev":132,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000031","op":"upsert","source":"device:contract","at":1795172509000,"snapshot":{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172509000,"updatedAt":1795172509000,"deleted":false}}
+{"rev":133,"tbl":"intake_exceptions","rowId":"feffe510-749e-5569-9923-8e2fff8462ee","op":"upsert","source":"web","at":1795172512000,"snapshot":{"id":"feffe510-749e-5569-9923-8e2fff8462ee","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-20","time":"08:00","taken":false,"dose":null,"createdAt":1795172512000,"updatedAt":1795172512000,"deleted":false}}
+{"rev":134,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000031","op":"delete","source":"web","at":1795172512000,"snapshot":{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172509000,"updatedAt":1795172512000,"deleted":true}}
+{"rev":135,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000029","op":"upsert","source":"web","at":1795172512000,"snapshot":{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172512000,"deleted":false}}
+{"rev":136,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000030","op":"delete","source":"device:contract","at":1795172513000,"snapshot":{"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172513000,"deleted":true}}
+{"rev":137,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000034","op":"delete","source":"device:contract","at":1795172514000,"snapshot":{"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"createdAt":1795172462000,"updatedAt":1795172514000,"deleted":true}}
 
 ### attachments
 
 ### containers
-{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":1,"createdAt":1795172402000,"updatedAt":1795172468000,"rev":97,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":1,"createdAt":1795172402000,"updatedAt":1795172483000,"rev":106,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### daily_logs
-{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"createdAt":1795172425000,"updatedAt":1795172426000,"rev":70,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomFree":0}
+{"id":"44bc7f1c-6c68-5378-8d28-5eeaa1c908fc","date":"2026-11-20","weightMorningKg":null,"weightEveningKg":null,"energyLevel":3,"sleepStartTime":null,"firstDrinkTime":1795158600000,"urinVolumeMl":null,"urinSG":null,"comment":null,"createdAt":1795172425000,"updatedAt":1795172426000,"rev":70,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomFree":0,"thirst":null,"nightRating":null,"complaints":null}
+{"id":"79bb8466-2cad-547c-879d-3541131cce82","date":"2026-11-19","weightMorningKg":null,"weightEveningKg":null,"energyLevel":null,"sleepStartTime":null,"firstDrinkTime":null,"urinVolumeMl":null,"urinSG":null,"comment":null,"createdAt":1795172466000,"updatedAt":1795172466000,"rev":101,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomFree":null,"thirst":0,"nightRating":1,"complaints":0}
 
 ### day_tags
-{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172483000,"rev":111,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000018","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000005","timestamp":null,"comment":"Termin","createdAt":1795154400000,"updatedAt":1795172498000,"rev":120,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"00000000-0000-4000-8000-000000000019","date":"2026-11-20","tagId":"00000000-0000-4000-8000-000000000006","timestamp":1795172421000,"comment":null,"createdAt":1795172421000,"updatedAt":1795172422000,"rev":66,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### drink_entries
@@ -1200,7 +1392,7 @@
 
 ### episodes
 {"id":"00000000-0000-4000-8000-000000000017","date":"2026-11-20","startTime":1795166400000,"endTime":1795170600000,"grade":2,"suspectedFoodIds":"[\"00000000-0000-4000-8000-000000000002\",\"00000000-0000-4000-8000-000000000003\"]","suspectedTagIds":"[\"00000000-0000-4000-8000-000000000005\"]","comment":"nach dem Frühstück","createdAt":1795170900000,"updatedAt":1795172433000,"rev":76,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":"[]","suspectedTagIds":"[]","comment":null,"createdAt":1795118700000,"updatedAt":1795172493000,"rev":121,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000028","date":"2026-11-19","startTime":1795114800000,"endTime":1795118400000,"grade":1,"suspectedFoodIds":"[]","suspectedTagIds":"[]","comment":null,"createdAt":1795118700000,"updatedAt":1795172508000,"rev":130,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### food_challenges
 
@@ -1212,7 +1404,7 @@
 ### intake_exceptions
 {"id":"7321fd60-26c6-54a0-a738-d7de5d7abfa5","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-19","time":"22:00","taken":1,"dose":5.0,"createdAt":1795172458000,"updatedAt":1795172459000,"rev":96,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"c8c085c0-990c-501b-bde9-d135d65feda0","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-19","time":"08:00","taken":0,"dose":null,"createdAt":1795172457000,"updatedAt":1795172457000,"rev":94,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"feffe510-749e-5569-9923-8e2fff8462ee","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-20","time":"08:00","taken":0,"dose":null,"createdAt":1795172497000,"updatedAt":1795172497000,"rev":124,"deleted":0,"updatedBy":"web","origin":"web"}
+{"id":"feffe510-749e-5569-9923-8e2fff8462ee","medicationDefId":"00000000-0000-4000-8000-000000000008","date":"2026-11-20","time":"08:00","taken":0,"dose":null,"createdAt":1795172512000,"updatedAt":1795172512000,"rev":133,"deleted":0,"updatedBy":"web","origin":"web"}
 
 ### lab_results
 
@@ -1234,26 +1426,29 @@
 {"id":"e007b9dd-eafc-571f-95ce-b6357d40f8f9","seedKey":"pgf2a","name":null,"category":"MAST_CELL","specimen":"URINE_24H","unit":"ng/24h","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":37,"deleted":0,"updatedBy":"seed","origin":"seed"}
 
 ### meal_entries
-{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172477000,"rev":105,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172478000,"rev":106,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000010","date":"2026-11-20","timestamp":1795158000000,"size":"SMALL","comment":"Frühstück","preparation":"LEFTOVER","createdAt":1795158300000,"updatedAt":1795172492000,"rev":114,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000011","date":"2026-11-19","timestamp":1795111200000,"size":"LARGE","comment":null,"preparation":null,"createdAt":1795111800000,"updatedAt":1795172493000,"rev":115,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000035","date":"2026-11-19","timestamp":1795100400000,"size":"SNACK","comment":null,"preparation":null,"createdAt":1795172474000,"updatedAt":1795172474000,"rev":105,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"53c879c8-4148-532f-aafb-c41a0caa4043","date":"2026-11-19","timestamp":1795099200000,"size":"SNACK","comment":null,"preparation":null,"createdAt":1795172470000,"updatedAt":1795172471000,"rev":104,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"a474401b-6965-5928-8ed0-a8a48e4327b4","date":"2026-11-19","timestamp":1795071600000,"size":"SMALL","comment":null,"preparation":"FRESH","createdAt":1795172466000,"updatedAt":1795172466000,"rev":102,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### medication_defs
-{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":1,"kind":"H1","asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172471000,"rev":99,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000008","name":"Cetirizin","unit":"mg","defaultDose":5.0,"sortOrder":0,"isActive":1,"kind":"H1","asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172408000,"updatedAt":1795172486000,"rev":108,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"00000000-0000-4000-8000-000000000009","name":"Adrenalin","unit":"mg","defaultDose":0.3,"sortOrder":0,"isActive":1,"kind":"EMERGENCY","asNeeded":1,"brand":"Pen","excipients":null,"createdAt":1795172409000,"updatedAt":1795172410000,"rev":56,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":1,"kind":null,"asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172471000,"updatedAt":1795172473000,"rev":101,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000023","name":"Probe","unit":"ml","defaultDose":null,"sortOrder":0,"isActive":1,"kind":null,"asNeeded":0,"brand":null,"excipients":null,"createdAt":1795172486000,"updatedAt":1795172488000,"rev":110,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### medication_entries
-{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172479000,"rev":107,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172479000,"updatedAt":1795172481000,"rev":109,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000014","date":"2026-11-20","timestamp":1795161600000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795161660000,"updatedAt":1795172494000,"rev":116,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000025","date":"2026-11-20","timestamp":1795171800000,"medicationDefId":"00000000-0000-4000-8000-000000000008","dose":5.0,"comment":null,"createdAt":1795172494000,"updatedAt":1795172496000,"rev":118,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### medication_schedules
 {"id":"00000000-0000-4000-8000-000000000022","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-01","endDate":"2026-11-19","dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","createdAt":1795172448000,"updatedAt":1795172454000,"rev":91,"deleted":0,"updatedBy":"device:contract","origin":"web","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
-{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"createdAt":1795172454000,"updatedAt":1795172497000,"rev":126,"deleted":0,"updatedBy":"web","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
-{"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","createdAt":1795172454000,"updatedAt":1795172498000,"rev":127,"deleted":1,"updatedBy":"device:contract","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
-{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"createdAt":1795172494000,"updatedAt":1795172497000,"rev":125,"deleted":1,"updatedBy":"web","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
+{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"createdAt":1795172454000,"updatedAt":1795172512000,"rev":135,"deleted":0,"updatedBy":"web","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
+{"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","createdAt":1795172454000,"updatedAt":1795172513000,"rev":136,"deleted":1,"updatedBy":"device:contract","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
+{"id":"00000000-0000-4000-8000-000000000031","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-22","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"createdAt":1795172509000,"updatedAt":1795172512000,"rev":134,"deleted":1,"updatedBy":"web","origin":"device:contract","times":"[\"08:00\",\"22:00\"]","everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":0}
 
 ### night_entries
-{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172485000,"rev":113,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000020","date":"2026-11-20","wakeTime":1795140600000,"drinkVolumeMl":200,"comment":"durstig","createdAt":1795156200000,"updatedAt":1795172500000,"rev":122,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### profile
 {"id":"3a22305d-65af-5fa8-9d39-588554e482e8","name":"Alex Example","birthDate":"1990-03-12","bloodType":"A+","diagnoses":"[{\"text\":\"Mastzellaktivierungssyndrom\",\"status\":\"SUSPECTED\",\"since\":\"2025\"}]","intolerances":"[]","emergencyMeds":"[{\"medicationDefId\":\"00000000-0000-4000-8000-000000000009\",\"name\":\"Adrenalin (Pen)\",\"dose\":null,\"instructions\":null}]","contacts":"[{\"name\":\"Sam Example\",\"relation\":\"Partner\",\"phone\":\"+49 30 0000000\"}]","doctors":"[]","emergencyPlan":null,"emergencyPlanAuthor":null,"emergencyPlanDate":null,"anesthesiaNotes":null,"notes":"vom Handy","createdAt":1795172444000,"updatedAt":1795172448000,"rev":87,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
@@ -1261,7 +1456,7 @@
 ### stand_tests
 
 ### symptom_defs
-{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":1,"createdAt":1795172473000,"updatedAt":1795172476000,"rev":104,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000024","seedKey":null,"name":"Kribbeln","organSystem":"SKIN","sortOrder":0,"isActive":1,"createdAt":1795172488000,"updatedAt":1795172491000,"rev":113,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"02f633b8-8410-5995-9973-bdc806a3dc85","seedKey":"bloating","name":null,"organSystem":"GI","sortOrder":40,"isActive":1,"createdAt":0,"updatedAt":0,"rev":10,"deleted":0,"updatedBy":"seed","origin":"seed"}
 {"id":"06b3ef4f-6a68-5e5b-8e8c-28bdebd1af62","seedKey":"palpitations","name":null,"organSystem":"CARDIO","sortOrder":20,"isActive":1,"createdAt":0,"updatedAt":0,"rev":14,"deleted":0,"updatedBy":"seed","origin":"seed"}
 {"id":"0cd73d99-fc86-566c-8cfc-35665ff208ec","seedKey":"dermatographism","name":null,"organSystem":"SKIN","sortOrder":60,"isActive":1,"createdAt":0,"updatedAt":0,"rev":6,"deleted":0,"updatedBy":"seed","origin":"seed"}
@@ -1298,18 +1493,27 @@
 
 ### symptom_entries
 {"id":"00000000-0000-4000-8000-000000000015","date":"2026-11-20","timestamp":1795167000000,"timeApprox":0,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":2,"durationMin":45,"episodeId":null,"comment":null,"createdAt":1795167600000,"updatedAt":1795172418000,"rev":62,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":0,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172486000,"rev":114,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":0,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172486000,"updatedAt":1795172488000,"rev":116,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000016","date":"2026-11-20","timestamp":1795167900000,"timeApprox":0,"symptomDefId":"f96a2759-1bc8-5e49-95e1-5e1518965ded","severity":3,"durationMin":null,"episodeId":null,"comment":"kurz","createdAt":1795168200000,"updatedAt":1795172501000,"rev":123,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000026","date":"2026-11-20","timestamp":1795171200000,"timeApprox":0,"symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244","severity":1,"durationMin":null,"episodeId":null,"comment":null,"createdAt":1795172501000,"updatedAt":1795172503000,"rev":125,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### tags
-{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":1,"createdAt":1795172405000,"updatedAt":1795172470000,"rev":98,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
+{"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":1,"createdAt":1795172405000,"updatedAt":1795172485000,"rev":107,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
 {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172406000,"updatedAt":1795172407000,"rev":53,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244"}
 {"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172407000,"updatedAt":1795172436000,"rev":78,"deleted":1,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
 
+### usual_meals
+{"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":"[\"00000000-0000-4000-8000-000000000002\",\"00000000-0000-4000-8000-000000000003\"]","size":"SMALL","preparation":"FRESH","createdAt":1795172460000,"updatedAt":1795172461000,"rev":97,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":"[\"00000000-0000-4000-8000-000000000003\"]","size":"LARGE","preparation":null,"createdAt":1795172461000,"updatedAt":1795172465000,"rev":100,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":"[\"00000000-0000-4000-8000-000000000003\"]","size":"SNACK","preparation":null,"createdAt":1795172462000,"updatedAt":1795172514000,"rev":137,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+
 ### vital_entries
-{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172490000,"rev":118,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
-{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172488000,"updatedAt":1795172491000,"rev":119,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":92,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"createdAt":1795168860000,"updatedAt":1795172505000,"rev":127,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000027","date":"2026-11-20","timestamp":1795170600000,"position":"STANDING","heartRate":118,"systolic":null,"diastolic":null,"spo2":null,"comment":null,"createdAt":1795172503000,"updatedAt":1795172506000,"rev":128,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### meal_food_cross_ref
 {"mealEntryId":"00000000-0000-4000-8000-000000000010","foodItemId":"00000000-0000-4000-8000-000000000003"}
 {"mealEntryId":"00000000-0000-4000-8000-000000000011","foodItemId":"00000000-0000-4000-8000-000000000003"}
+{"mealEntryId":"00000000-0000-4000-8000-000000000035","foodItemId":"00000000-0000-4000-8000-000000000003"}
+{"mealEntryId":"53c879c8-4148-532f-aafb-c41a0caa4043","foodItemId":"00000000-0000-4000-8000-000000000003"}
+{"mealEntryId":"a474401b-6965-5928-8ed0-a8a48e4327b4","foodItemId":"00000000-0000-4000-8000-000000000002"}
+{"mealEntryId":"a474401b-6965-5928-8ed0-a8a48e4327b4","foodItemId":"00000000-0000-4000-8000-000000000003"}

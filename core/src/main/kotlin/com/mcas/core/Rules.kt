@@ -35,6 +35,12 @@ object Rules {
     const val MAX_MEAL_FOODS = 100
     const val MAX_SUSPECTS = 50
 
+    /** Usual meals in one evening answer. */
+    const val MAX_USUAL_MEALS = 50
+
+    /** A meal entered this close to the time of a usual one stands for it, so the evening answer enters nothing twice. */
+    const val USUAL_MEAL_WINDOW_MS = 2 * 60 * 60_000L
+
     /** Every timestamp: 2000-01-01 until 2100-01-01 (epoch ms). */
     val TIMESTAMP = 946_684_800_000L..4_102_444_800_000L
     val DRINK_VOLUME_ML = 1L..5000L
@@ -46,6 +52,9 @@ object Rules {
     val SYMPTOM_DURATION_MIN = 1L..(14 * 24 * 60L)
     val EPISODE_GRADE = 1L..4L
     val ENERGY = -3L..3L
+
+    /** The evening answer (ADR 0024), against a usual day: −1 less or better, 0 as usual, 1 more or worse. */
+    val DAY_RATING = -1L..1L
     val WEIGHT_KG = 10.0..400.0
     val URINE_VOLUME_ML = 0L..10_000L
     val URINE_SG = 1.0..1.05

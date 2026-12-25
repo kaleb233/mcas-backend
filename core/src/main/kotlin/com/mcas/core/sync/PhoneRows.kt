@@ -39,7 +39,7 @@ internal class PhoneRows(private val store: RowStore) {
     fun take(sql: Sql, table: SyncTable, dto: SyncRowDto, content: SyncContent, stored: Stored?): Long {
         val asSent = content.sameAs(table.content(dto))
         val data = LinkedHashMap<String, Any?>(stored?.data.orEmpty())
-        data += content.fields - Tables.FOOD_IDS
+        data += table.columns(content.fields)
         data["id"] = dto.id
         data["createdAt"] = dto.createdAt
         data["updatedAt"] = if (asSent || stored == null) dto.updatedAt else maxOf(stored.updatedAt, dto.updatedAt)
@@ -54,7 +54,7 @@ internal class PhoneRows(private val store: RowStore) {
 
     /** Changes a row on the phone: this is sent like an edit of the person. */
     fun change(sql: Sql, table: SyncTable, stored: Stored, fields: Row = emptyMap(), deleted: Boolean = stored.deleted): Long = store.put(
-        sql, table.spec, stored.data + (fields - Tables.FOOD_IDS) + ("updatedAt" to maxOf(now(), stored.updatedAt)), WriteContext.LOCAL,
+        sql, table.spec, stored.data + table.columns(fields) + ("updatedAt" to maxOf(now(), stored.updatedAt)), WriteContext.LOCAL,
         deleted = deleted,
         foodIds = foodIds(fields) ?: stored.foodIds,
     )

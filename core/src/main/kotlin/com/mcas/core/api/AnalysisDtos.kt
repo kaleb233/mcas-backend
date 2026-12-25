@@ -255,7 +255,7 @@ data class TherapyEffectDto(
     val diff: Double?,
     val low: Double?,
     val high: Double?,
-    /** LOWER, HIGHER, NO_CLEAR_DIFFERENCE, COUNTS_ONLY, TOO_LITTLE_DATA, NOT_COMPARABLE (energy only) or RUNNING. */
+    /** LOWER, HIGHER, NO_CLEAR_DIFFERENCE, COUNTS_ONLY, TOO_LITTLE_DATA, NOT_COMPARABLE or RUNNING. */
     val category: String,
     /** The before window was worse than usual: an improvement afterwards is expected anyway. */
     val beforeAboveUsual: Boolean,
@@ -265,7 +265,10 @@ data class TherapyEffectDto(
 
 @Serializable
 data class TherapyConfounderDto(
-    /** OTHER_CHANGE, CHALLENGE, MEASUREMENT_CHANGE, LOW_COVERAGE, COVERAGE_GAP, RESCUE_CHANGE, TAKEN_BEFORE or LOW_ADHERENCE. */
+    /**
+     * OTHER_CHANGE, CHALLENGE, MEASUREMENT_CHANGE, EVENING_COVERAGE, BURDEN_GUESSED, LOW_COVERAGE, COVERAGE_GAP,
+     * ENERGY_COVERAGE, RESCUE_CHANGE, TAKEN_BEFORE or LOW_ADHERENCE.
+     */
     val kind: String,
     val date: String?,
     val refId: String?,

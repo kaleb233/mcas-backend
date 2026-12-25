@@ -784,6 +784,107 @@
         ]
       }
     },
+    "/api/days/{date}/evening": {
+      "put": {
+        "operationId": "putDaysByDateEvening",
+        "summary": "How a day compared with usual ones, and the usual meals to enter; repeating it changes nothing",
+        "tags": [
+          "Journal"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EveningInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EveningDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/usual-meals/{id}/entries": {
+      "post": {
+        "operationId": "postUsualMealsByIdEntries",
+        "summary": "Enter a usual meal on a day; answers with the entry that is there already, if any",
+        "tags": [
+          "Journal"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsualMealEntryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "deleted"
+        ]
+      }
+    },
     "/api/drinks": {
       "post": {
         "operationId": "postDrinks",
@@ -3261,6 +3362,143 @@
       "delete": {
         "operationId": "deleteSymptomsById",
         "summary": "Delete a symptom (tombstone)",
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "baseRev",
+            "in": "query",
+            "required": true,
+            "description": "The rev the client last saw",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "base_rev_required",
+          "stale",
+          "in_use"
+        ]
+      }
+    },
+    "/api/usual-meals": {
+      "post": {
+        "operationId": "postUsualMeals",
+        "summary": "Create a usual meal",
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsualMealInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsualMealDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "id_conflict",
+          "deleted"
+        ]
+      }
+    },
+    "/api/usual-meals/{id}": {
+      "put": {
+        "operationId": "putUsualMealsById",
+        "summary": "Update a usual meal (send baseRev)",
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsualMealInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsualMealDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "base_rev_required",
+          "stale"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteUsualMealsById",
+        "summary": "Delete a usual meal (tombstone)",
         "tags": [
           "Catalog"
         ],
@@ -6030,6 +6268,12 @@
             "items": {
               "$ref": "#/components/schemas/LabTestDto"
             }
+          },
+          "usualMeals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsualMealDto"
+            }
           }
         },
         "required": [
@@ -7036,6 +7280,27 @@
               "null"
             ]
           },
+          "thirst": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "nightRating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "complaints": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "rev": {
             "type": "integer",
             "format": "int64"
@@ -7152,6 +7417,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StandingIntakeDto"
+            }
+          },
+          "usualMeals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayUsualMealDto"
             }
           }
         },
@@ -7535,6 +7806,27 @@
         "required": [
           "date",
           "tagId"
+        ]
+      },
+      "DayUsualMealDto": {
+        "type": "object",
+        "properties": {
+          "meal": {
+            "$ref": "#/components/schemas/UsualMealDto"
+          },
+          "mealEntryId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "meal",
+          "mealEntryId"
         ]
       },
       "DayVitalsDto": {
@@ -8055,6 +8347,59 @@
         },
         "required": [
           "error"
+        ]
+      },
+      "EveningDto": {
+        "type": "object",
+        "properties": {
+          "dailyLog": {
+            "$ref": "#/components/schemas/DailyLogDto"
+          },
+          "meals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MealDto"
+            }
+          }
+        },
+        "required": [
+          "dailyLog",
+          "meals"
+        ]
+      },
+      "EveningInput": {
+        "type": "object",
+        "properties": {
+          "thirst": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nightRating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "complaints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "usualMeals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeenUsualMealInput"
+            }
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "thirst",
+          "nightRating",
+          "complaints"
         ]
       },
       "FileCleanupDto": {
@@ -10782,6 +11127,14 @@
                 "type": "null"
               }
             ]
+          },
+          "answeredEvenings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "worseDays": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "required": [
@@ -11384,6 +11737,24 @@
           "timesPerDay",
           "dose",
           "intakeDays"
+        ]
+      },
+      "SeenUsualMealInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id"
         ]
       },
       "StandTestBaselineDto": {
@@ -13516,6 +13887,132 @@
         "required": [
           "id",
           "username"
+        ]
+      },
+      "UsualMealDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "foodIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "type": "string"
+          },
+          "preparation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "time",
+          "foodIds",
+          "size",
+          "preparation",
+          "rev",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UsualMealEntryInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "newId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "UsualMealInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "foodIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "type": "string"
+          },
+          "preparation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "name",
+          "time"
         ]
       },
       "VitalDayDto": {
