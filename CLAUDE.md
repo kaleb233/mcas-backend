@@ -79,11 +79,12 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 │                         Kataloge, PATCH, Verwendung), DayService (Tagesdetail/-übersicht, Reaktionen, Zeitfenster-
 │                         Timeline), ProfileService (Singleton, Upsert mit baseRev), VitalService (Messungen, Bericht),
 │                         ScheduleService (Phasen, stop/resume/change, Notizen zu Einnahmen) auf SchedulePlan (reine
-│                         Rechenregeln) und StandingIntakes (abgeleitete Einnahmen, ADR 0023),
+│                         Rechenregeln) und StandingIntakes (abgeleitete Einnahmen, ADR 0023), EveningService (Abendantwort,
+│                         übliche Mahlzeiten) auf UsualMeals (welcher Eintrag für welche steht, ADR 0024),
 │                         WriteContext (Quelle, Merge-Modus), Validation, DtoMapping + VitalDtoMapping (Stored → DTO)
 └── analysis/             Reactions (Ereignisse → Reaktions-Cluster) + NightNormalization (Alt-Aufwachzeiten +24 h),
                           Safety, RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund)
-core/src/main/resources/db/migration/V1__core.sql … V9__standing_medication.sql   (Flyway und Migrations.SCRIPTS)
+core/src/main/resources/db/migration/V1__core.sql … V10__evening.sql   (Flyway und Migrations.SCRIPTS)
 core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt,
                           contract/SyncContract (Fälle des Abgleichs), SyncHistories (Zufallsverläufe), SyncWorld (Testwelt)
 server/src/main/kotlin/com/mcas/server/
@@ -92,7 +93,8 @@ server/src/main/kotlin/com/mcas/server/
 ├── db/                   Database (SqlDatabase: 1 Writer IMMEDIATE + Reader-Pool, Flyway, meldet Commits), JdbcSql (Sql über
 │                         JDBC), ChangeBus (ChangeRecorder → Live-Ereignisse), Ids (Tokens, Hashes; geteilte IDs aus core),
 │                         SettingsStore
-├── analysis/             AnalysisData (Laden je Zeitraum), Blocks, Outcomes/ReactionShifter (Verschiebetest),
+├── analysis/             AnalysisData (Laden je Zeitraum), Stretches (Zeiten mit gleich vielen erfassten Tagen), Blocks,
+│                         Outcomes/ReactionShifter (Verschiebetest),
 │                         TriggerAnalysis, DayAnalysis, Correlations, Stats, AnalysisService (Parameter, Cache, DTOs),
 │                         Regimens + TherapyChanges (Medikamentenänderungen), Adherence (IntakeRecord: Einträge und geplante
 │                         Einnahmen, Einnahmetreue, Extra-Dosen), Therapy + BeforeAfter (Vorher/Nachher, auch Energie),
@@ -121,12 +123,13 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 
 - Spiegeltabellen = Room-Schema v1 der App, **gleiche Tabellen- und Spaltennamen (camelCase)**, plus `rev`, `deleted`, `updatedBy`, `origin`.
   Server-Erweiterungen: food_items (isActive, histamineLevel, isLiberator, isDaoBlocker, tolerance, notes), tags (isActive,
-  symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs.symptomFree.
+  symptomDefId), meal_entries.preparation, medication_defs (kind, asNeeded, brand, excipients), daily_logs (symptomFree – nur noch
+  Altbestand –, thirst, nightRating, complaints).
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
   V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
   `attachments`; V5 `vital_entries`, `stand_tests`; V6 `profile` (genau eine Zeile); V9 `intake_exceptions` (was an einer
-  geplanten Einnahme anders war).
-  Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
+  geplanten Einnahme anders war); V10 `usual_meals`.
+  Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`, `usual_meals.foodIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
   geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`, die Listen in `profile`) sind `ColType.JSON`
   (ein Feld, Reihenfolge zählt).
 - `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
@@ -173,6 +176,17 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   - Wer Einnahmen zählt oder zeigt, nimmt `IntakeRecord` bzw. `standing` dazu, nicht nur `medication_entries`. Ein Eintrag an
     einem Tag, der von selbst zählt, ist eine Extra-Dosis.
   - Nie eine Dosis oder Änderung vorschlagen; Ändern, Pausieren und Beenden zeigen „Änderungen mit Ärztin/Arzt besprechen“.
+- **Alles wie immer** ([ADR 0024](docs/adr/0024-evening-answer-usual-meals.md)): Abendantwort = `daily_logs.thirst`/`nightRating`/
+  `complaints` (−1, 0 wie immer, +1; **NULL = nicht beantwortet, nie „wie immer“**), gesetzt über `EveningService.answer`.
+  - Übliche Mahlzeiten werden **echte Einträge** mit `Ids.usualMealEntryId(id, date)`, nie abgeleitet. Eine andere Mahlzeit ±2 h steht
+    für die übliche (Snack nur für Snack); ein gelöschter Eintrag heißt „nicht gegessen“ und kommt nur mit `newId` wieder.
+  - Eine Antwort nennt übliche Mahlzeiten mit der `rev`, die die Person sah (`SeenUsualMealInput`), und wird nie gemischt: Hat jemand
+    anders geantwortet, 409 `stale`, auch mit Merge-Header.
+  - `complaints != null` macht den Tag beobachtet und zum Routinetag; „mehr Beschwerden“, die keine Reaktion mit Uhrzeit erklärt, ist ein
+    schlechter Tag ohne Uhrzeit (`AnalysisData.untimedFrom`). Symptomlast ohne Angabe, welche: geschätzt (`GUESSED_BURDEN`), nie weglassen.
+- **Nur Zeiten vergleichen, in denen etwa gleich viele Tage erfasst sind** (`Stretches`): Fehlende Tage sind die ruhigen, und was in einer
+  Zeit ohne sie gegessen wurde, sähe wie ein Auslöser aus (9–23 % Fehlalarme statt 3–6 %). Gilt für jede neue Auswertung, die Tage über
+  die Zeit vergleicht; Mittelwerte zweier Zeiträume nur, wenn beide etwa gleich gut gefüllt sind (`BeforeAfter.equallyFilled`).
 - Austest-, Labor-, Datei-, Stehtest- und Profil-Writes zählen nicht zur Analyse-Cache-Version (`AnalysisService.IGNORED_TABLES`);
   `vital_entries` zählt nur für die Zusammenhänge (`version(withVitals = true)`); Phasen schon (Blockgrenzen).
 - Laborwerte ([ADR 0013](docs/adr/0013-labs-files.md)): Wert, Vergleichszeichen, Text, Einheit und Referenz **genau wie
@@ -222,8 +236,10 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (`web`, `device:<id>`, auf dem Handy im Standalone-Modus `WriteContext.LOCAL`), nie eine Konstante. Die Web-App sendet keinen Merge-Header und bleibt bei 409 `stale`.
 - **Abgleich** ([ADR 0022](docs/adr/0022-sync.md)): Der Server mergt nie, ein Push gilt nur auf der aktuellen `rev`; über
   Widersprüche entscheidet die Person am Handy, nie Uhr oder `updatedAt`. Zeilen reisen mit den Feldern der Eingabe-DTOs
-  (`SyncTablesTest`), fehlend = unverändert. Neue Tabelle oder neues Feld, das die App zeigt → `SyncTables`
-  (Feldgruppe? Verweis?), `SyncContract.allFields` und die verlangte API-Revision der App. Regeln nur ändern, wenn
+  (`SyncTablesTest`), fehlend = unverändert. Zeilen mit berechneter ID (`SyncTable.sharedId`) können beide Seiten anlegen, ohne
+  voneinander zu wissen; Listen darin werden vereint. Neue Tabelle oder neues Feld, das die App zeigt → `SyncTables`
+  (Feldgruppe? Verweis?), `SyncContract.allFields` und die verlangte API-Revision der App. Das Handy merkt sich vom Server
+  (`sync_rows.base`) nur Felder, die es auch behält: Ein gemerktes ohne Spalte sähe nach dem Update wie geleert aus. Regeln nur ändern, wenn
   `SyncContractTest` mit vielen Verläufen besteht (`SYNC_RUNS=2000`). Auf dem Server kommt eine gelöschte Zeile nur über
   `WriteContext.revive` zurück. `mark` (Epoche + höchste `rev`) erkennt auch von außen zurückgesetzte Dateien. Ein Push schreibt
   oder löscht genau seine Zeilen, nie weitere: Was am Handy mitging, schickt es selbst (sonst verschwindet eine Notiz, die schon
@@ -362,8 +378,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
 - [ ] **Phase 3e – Abgleich** (ADR 0022): 3e-1 Server und `core` ✓ (#18), 3e-2 App ✓ (kaleb233/mcas-app-android#8), 3e-3
   Standalone-Daten mitnehmen (nach 3f)
-- [ ] **Phase 3f – Einfacher erfassen** (Plan freigegeben 25.12.2026, ADR 0023): 3f-1 App: Energie jeden Tag ✓
-  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓ (#19), 3f-3 in der App
-  (kaleb233/mcas-app-android#10), dann 3f-4 Versuche und übliche Mahlzeiten (eigener Plan) – Stand in `docs/roadmap.md`
+- [ ] **Phase 3f – Einfacher erfassen** (Pläne freigegeben 25.12.2026, ADR 0023, 0024): 3f-1 App: Energie jeden Tag ✓
+  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓ (#19), 3f-3 in der App ✓
+  (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web (#21), dann 3f-5 in der App, 3f-6 Versuche in Server
+  und Web, 3f-7 in der App – Stand in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

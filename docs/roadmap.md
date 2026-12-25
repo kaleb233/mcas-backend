@@ -32,6 +32,8 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Gestaltung der App | Design-System aus der Web-App, Freigabe per Screenshots vor allen Funktionen | 29.11.2026 | [ADR 0019](adr/0019-mobile-design.md) |
 | Abgleich | Bei Widersprüchen fragt die App immer; abgeglichen wird nur bei geöffneter App; aufs Handy kommt nur, was die App zeigt (kein Labor, keine Austeste, Stehtests, Fotos und Dokumente) | 24.12.2026 | [ADR 0022](adr/0022-sync.md) |
 | Erfassen | Energie ist die eine tägliche Pflichtangabe, die App erinnert daran; Dauermedikation wie ein Dauerauftrag, eingetragen wird nur, was anders war | 25.12.2026 | [ADR 0023](adr/0023-standing-medication.md), Phase 3f |
+| Alles wie immer | Abends eine zweite Frage nach Durst, Nacht und Beschwerden, verglichen mit üblichen Tagen; „Ja“ trägt übliche Mahlzeiten ein; ohne Antwort wird nichts angenommen; ersetzt „heute symptomfrei“ | 25.12.2026 | [ADR 0024](adr/0024-evening-answer-usual-meals.md), Phase 3f |
+| Versuche | ein Weg für Lebensmittel, neue Mittel, andere Dosis, Weglassen und Alltag, mehrere Tage am Stück; verglichen mit den Wochen davor und danach, das Urteil setzt der Mensch; der Austest in Stufen bleibt im Web | 25.12.2026 | Phase 3f |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -75,7 +77,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
 | **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 ✓ [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 ✓ [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 nach 3f |
-| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 Versuche und übliche Mahlzeiten | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), **nächster Schritt: Plan für 3f-4** |
+| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 [#21](https://github.com/kaleb233/mcas-backend/pull/21), **nächster Schritt: 3f-5** |
 | 3g ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -188,7 +190,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server ✓, 3e-3 Standalone-Daten mitnehmen |
-| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 in der App, 3f-4 Versuche und übliche Mahlzeiten |
+| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag ✓, 3f-2 Dauermedikation in Server und Web ✓, 3f-3 in der App ✓, 3f-4 „Alles wie immer“ in Server und Web, 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App |
 | 3g ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Austesten, Analyse auf dem Gerät, Druck |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
@@ -267,10 +269,10 @@ App-Repo.
 ### Phase 3f – Einfacher erfassen
 
 Ziel: einmal einrichten, was gleich bleibt, ein Tipp am Tag für die Energie, und sonst nur eintragen, was anders war. Plan
-freigegeben am 25.12.2026; vier PRs, jeder nach dem Merge des vorigen.
+freigegeben am 25.12.2026, der für 3f-4 bis 3f-7 am selben Tag mit Bildern; je Schritt ein PR, jeder nach dem Merge des vorigen.
 
 **Zwei Befunde vorab:** Tage, an denen nur die Energie steht, fehlen in Auslöser- und Tage-Analyse; bei lückenhaftem Eintragen sieht
-sie dadurch vor allem schlechte Tage (löst 3f-4). Für Medikamente braucht die Auswertung keine täglichen Einträge, sondern nur die
+sie dadurch vor allem schlechte Tage (löst die Abendantwort in 3f-4). Für Medikamente braucht die Auswertung keine täglichen Einträge, sondern nur die
 Änderungen: Start, neue Dosis, Pause, Ende.
 
 **3f-1 – App: Energie jeden Tag** (kaleb233/mcas-app-android#9): Erinnerung am Abend mit der Skala in der Benachrichtigung, Karte oben
@@ -304,10 +306,40 @@ nächste geplante Phase. Ein anderes Medikament bringt seine eigene übliche Dos
 **Backup vor dem Update** (Wunsch vom 25.12.2026): Bevor eine neue Version die Datenbank ändert, sichert der Server sie selbst
 (`pre-update`). „Backup jetzt“ von Hand ist vor einem Update nicht mehr nötig.
 
-**3f-4 – Versuche und übliche Mahlzeiten** (eigener Plan mit Bildern):
-- „Versuch starten“ an einer Stelle, mit Anfang und Ende: ein Lebensmittel dazu, ein neues Mittel, etwas im Ablauf. Ausgewertet
-  werden die Versuchstage gegen die Tage davor und danach, über Energie und Reaktionen; ein Tag mit Energie zählt dabei als erfasst.
-- Übliche Mahlzeiten mit einem Tipp oder von selbst, einzelne Zutaten änderbar.
+**Umgesetzt (3f-4 – Server, `core`, Web: „Alles wie immer“; API-Revision 5):**
+- Abendantwort und übliche Mahlzeiten nach [ADR 0024](adr/0024-evening-answer-usual-meals.md): Migration `V10__evening.sql`,
+  `EveningService` in `core`, `PUT /api/days/{date}/evening`, `POST /api/usual-meals/{id}/entries`, `/api/usual-meals`. Alles gleicht
+  sich in beide Richtungen ab.
+- Web: im Check-in „Sonst alles wie immer?“ mit Ja und Nein, ab 17 Uhr und an den drei Tagen danach; Reiter „Übliche Mahlzeiten“ unter
+  „Lebensmittel“, im Tagesverlauf mit einem Klick, aus einer eingetragenen Mahlzeit merken; drei Spalten in der Tabelle, eine Zeile im
+  Arztbericht. Der Schalter „heute symptomfrei“ ist weg, alte Angaben zählen weiter.
+- Analyse: Beantwortete Abende zählen als beobachtet, auch ruhige. Verglichen werden nur noch Zeiten, in denen etwa gleich viele Tage
+  erfasst sind, mit eigener Null-Kalibrierung ([analysis.md](analysis.md#was-als-reaktion-zählt)).
+
+**Abweichungen vom Plan (3f-4):** übliche Mahlzeiten ohne Reihenfolge und ohne „aktiv“, ein eigener Aufruf für eine einzelne
+Mahlzeit, die Trennung von Zeiten mit unterschiedlich vielen erfassten Tagen (auch ohne Abendantworten). Gründe im ADR.
+
+**3f-5 – App: „Alles wie immer“** (nächster Schritt):
+- Nach dem Tipp auf die Energie bleibt die Benachrichtigung stehen und fragt „Sonst alles wie immer?“; „Ja“ speichert, „Nein“ öffnet
+  die App mit „Was war anders?“. Die zweite Antwort wartet ohne Verbindung wie die Energie (`ReminderStore`).
+- „Heute“: Karte mit der Frage, Knöpfe für übliche Mahlzeiten; „Mehr“ → „Übliche Mahlzeiten“; „Als übliche Mahlzeit merken“ im Blatt
+  „Mahlzeit“. Offene Abende stehen drei Tage in „Heute“, wie die Energie.
+- Der Abgleich verlangt Revision 5. Im Client-Modus mit älterem Server bleibt es bei der Energie.
+
+**3f-6 – Server, `core`, Web: Versuche** (API-Revision 6):
+- Fünf Arten, ein Weg: ein Lebensmittel dazu, ein neues Mittel, eine andere Dosis, ein Mittel weglassen, etwas im Alltag. Bei
+  Medikamenten stellt der Versuch die Dauermedikation mit um, danach gilt wieder der alte Plan. Tabelle `trials`, Migration `V11`.
+- *Vergleich* (`TrialEvaluator` in `core`, läuft auch am Handy): Versuchstage und der Tag danach gegen bis zu 14 freie Tage je Seite,
+  über Energie, Durst, Nacht und Beschwerden zusammen und je für sich. Maßstab ist dieselbe Differenz an allen anderen Stellen des
+  eigenen Kalenders, die Grenze kommt aus der t-Verteilung mit so vielen Freiheitsgraden, wie der Kalender unabhängige Abschnitte
+  hat. Wiederholungen werden gemittelt. In der Simulation mit 90 Tagen Vorlauf: 2–6 % Fehlalarme; ein mittlerer Unterschied fällt nach
+  einem Versuch von 5 Tagen in 31–38 % auf, nach zwei in 50–66 %, nach drei in 65–81 %. Eingeordnet wird ab etwa sechs Wochen
+  Abendantworten, davor stehen dort nur die Zahlen.
+- *Urteil* nur durch den Menschen, in den Katalog kommt es erst mit „übernehmen“. Sicherheit wie beim Austest: Abbruch-Hinweis bei
+  kritischen Reaktionen, Bestätigung vor einem neuen Versuch damit; nie ein Vorschlag, was oder welche Dosis zu testen ist.
+- Web: „Austesten“ heißt „Versuche“; der Austest in Stufen bleibt dort als Variante für Lebensmittel.
+
+**3f-7 – App: Versuche:** Liste, Start, Ergebnis, Karte in „Heute“, Eintrag unter „Mehr“.
 
 ### Phase 3e – Abgleich zwischen Handy und Server
 

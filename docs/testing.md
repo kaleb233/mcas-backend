@@ -27,10 +27,13 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | Test | Sichert ab |
 |---|---|
 | `MigrationsTest` | Zerleger des Schema-Ausführers: `;` in Kommentaren, Zeichenketten und Bezeichnern in Anführungszeichen trennt nicht, Trigger-Rümpfe bleiben eine Anweisung; jedes Skript der Liste ist da und zerfällt in Anweisungen |
-| `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20 – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
+| `IdsTest` | feste UUIDv5-Testvektoren (Profil, `symptom:flush`, `labtest:tryptase`, Tagesprotokoll 2026-11-20, geplante Einnahme, eingetragene übliche Mahlzeit – unabhängig mit Python berechnet), nur kanonische UUIDs als Client-ID, Seed-Katalog konsistent |
 | `ThreeWayMergeTest` | feldweiser 3-Wege-Merge (einseitig gewinnt, beidseitig das Neuere, fehlende Basis, Mengen-Merge für Listen) |
 | `SyncTablesTest` | die abgeglichenen Felder sind genau die der API-Eingaben; jedes Feld steht in genau einer Gruppe; Einträge kommen vor den Zeilen, die sie benutzen; gleiche Namen |
 | `SharedRulesTest` | Regeln, die Server und App gleich anwenden: Kopplungs-Link (Hin und zurück, Code-Normalisierung wie der Server, andere Versionen und Adressen ohne http(s) abgelehnt), Nacht-Regel (23:15 gleicher Tag, 00:30 und 11:59 nächster Tag, 12:00 gleicher Tag), „mit Ärztin/Arzt besprechen“ (Grad 3/4, Atemwege, Kreislauf, sonst nicht) |
+
+`UsualMealsTest` prüft, welcher Eintrag für welche übliche Mahlzeit steht: höchstens zwei Stunden daneben, der nächste zuerst, jeder nur
+einmal, ein Snack nur für einen Snack.
 
 ## Server (JUnit 5 + Ktor `testApplication`)
 
@@ -44,7 +47,8 @@ Maven Central über den Proxy oft mit 404/429 antwortet.
 | `SymptomsTest` | Symptom-Seeds deterministisch und nicht wieder eingefügt, Symptomlast, Ersetzen-Import lässt Server-Tabellen unberührt, Reaktions-Cluster, Zeitfenster-Timeline mit Nacht-Korrektur |
 | `AnalysisTest` | siehe unten |
 | `StandingMedicationTest` | Dauermedikation ([ADR 0023](adr/0023-standing-medication.md)): zählt ab dem Augenblick des Einrichtens, macht keinen Tag erfasst; Ausgelassenes und andere Dosis (`baseRev`, nie gemergt); aus, aus bis zu einem Tag, wieder an (geplantes Ende aus dem Verlauf, dazwischen Fälliges ausgelassen), beendet; wiederholte Aufrufe; ältere Clients lassen neue Felder stehen; Löschen nimmt Notizen mit; übliche Uhrzeiten in den Vorschlägen; Einnahmetreue; HTTP |
-| `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren, Energie auch ohne Mahlzeiten und „nicht vergleichbar“) und Kalibrierung der Entscheidungsregel (siehe unten) |
+| `EveningTest` | Abendantwort und übliche Mahlzeiten ([ADR 0024](adr/0024-evening-answer-usual-meals.md)): „alles wie immer“ trägt nur ein, was fehlt, und ändert beim zweiten Mal nichts; eine andere Mahlzeit um diese Zeit steht für die übliche; aus dem Tag Gelöschtes bleibt draußen, bis die Person es wieder will; alles oder nichts; veraltetes Tagesprotokoll im Web abgelehnt, vom Gerät gemergt; Import und Löschschutz; HTTP |
+| `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren, Energie auch ohne Mahlzeiten, „nicht vergleichbar“ bei Energie und wenn die Abendantworten mitten im Vergleich beginnen, auf einer Seite häufiger sind oder auf beiden zu selten) und Kalibrierung der Entscheidungsregel (siehe unten) |
 | `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
 | `LabsTest` | Labor-Seeds (feste IDs, lokalisiert, nach Tombstone nicht neu, nach Wiederherstellen ergänzt); Validierung, Befund atomar, Katalog-Löschschutz; Einheiten tabellengetrieben (Schreibweisen, exakte Faktoren, `G/l` ≠ `g/l`, µg/mmol ≠ µg/g, nie über Arten); Reihen und Referenz-Markierung; Tryptase-Regel (Basis 5 → Schwelle 8,0, akut 8,0 erfüllt, 7,9 nicht; Grenzwerte als Intervalle; nächste saubere Basis, „abhängig vom Basiswert“; Zeitbänder und Hinweise; Basis 20 h nach Reaktionsende markiert); Reaktion löschen löst Verknüpfungen; Labor-Writes ändern den Analyse-Datenstand nicht; HTTP |
 | `AttachmentsTest` | Typ am Inhalt erkannt, Name/Größe/Hash vom Server; SVG, HTML, ZIP, Text abgelehnt ohne Rückstände; 25-MB-Limit; gleicher Inhalt eine Datei, erst das Löschen des letzten Anhangs entfernt sie; EXIF-Aufnahmezeit und Drehung (Vorschau hochkant); Transparenz auf Weiß; riesige und manipulierte PNGs ohne Dekodieren; nach Absturz kein zweiter Versuch; Verknüpfungen geprüft und beim Löschen gelöst; fehlende Datei gemeldet; manipulierter Hash bleibt in der Ablage; Aufräumen behält Dateien aus Backups; Gesamtexport mit Dateien; Header je Typ (Content-Type, CSP, `filename*`, ETag/304) |
@@ -91,7 +95,7 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
   Löschungen, `in_use`, archivierte Rückkehr, gleiche Namen, Reihenfolge, verlorene und verspätete Nachrichten, offene Formulare, erster
   Kontakt, Wiederherstellung (auch einer Datei von außen), neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
   Dauermedikation (Phasen, die sich gegenseitig Platz machen, überlappende Pläne, Notizen zu Einnahmen, die mit ihrem Medikament
-  umziehen, mit ihm gelöscht werden oder mit der Phase gehen) – und jedes Feld jeder Tabelle in beide Richtungen.
+  umziehen, mit ihm gelöscht werden oder mit der Phase gehen), dieselbe übliche Mahlzeit auf beiden Seiten eingetragen – und jedes Feld jeder Tabelle in beide Richtungen.
 - `SyncContract.histories`: Zufallsverläufe. Im Web und auf den Handys wird angelegt, geändert, gelöscht und geantwortet,
   Formulare bleiben offen, Nachrichten gehen verloren oder kommen zu spät, der Server wird wiederhergestellt. Zwei Prüfer
   laufen mit: Nach jeder Nachricht muss jede Zeile dem entsprechen, was aus dem letzten wirklich gemeinsamen Stand folgt –
@@ -143,6 +147,10 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
   - **Jede Änderung an der Methode muss diesen Test bestehen.**
 - **Null-Kalibrierung mit Therapiephasen:** derselbe Lauf mit Phasen (Cromoglicinsäure mit 28 Tagen Anlaufzeit,
   Famotidin-Dosiswechsel) als Blockgrenzen, ebenfalls ≤ 10 %.
+- **Null-Kalibrierung mit unterschiedlich vielen erfassten Tagen:** Schlechte Tage stehen immer im Tagebuch, von den ruhigen erst ab
+  einem Tag alle, nur bis dahin oder nach und nach weniger; sechs Lebensmittel gibt es nur in der Zeit mit weniger ruhigen Tagen.
+  Ebenfalls ≤ 10 %; gemessen mit je 240 Läufen 3–5 % bei Auslösern und 5–6 % bei Tagen, ohne die Trennung (`Stretches`) 9–23 % und
+  10–19 %.
 - **Tage:** Stress ist das stärkste Tag-Merkmal bei Reaktionstagen und auffällig bei Energie-Tiefs.
 - **Ausschlüsse:** Mahlzeiten während einer aktiven Reaktion sind ausgeschlossen; Mahlzeiten in den 24 h danach werden
   bewertet, aber nur mit derselben Phase verglichen.
@@ -185,7 +193,7 @@ zusammen in etwa 13 Sekunden.
 ## Web
 
 - **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`,
-  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`, `standing.test.ts`):
+  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`, `standing.test.ts`, `evening.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
@@ -197,8 +205,8 @@ zusammen in etwa 13 Sekunden.
   Änderungen, Reihenfolge der Unverträglichkeiten (schwere Arzneimittel/Hilfsstoffe zuerst, Lebensmittel zuletzt, auf
   der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; QR-Code als SVG-Pfad (Läufe dunkler
   Module, Ruhezone), Countdown des Kopplungscodes; Dauermedikation (läuft, aus, geplant, beendet; Plan in Worten; Eintrag für etwas,
-  das schon zählt); Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt
-  alles neu); **Wortwahl-Test** über die Texte von
+  das schon zählt); Abendfrage (wann gefragt wird, was „Ja“ einträgt, wann eine Mahlzeit mit einem Klick gegessen wurde);
+  Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt alles neu); **Wortwahl-Test** über die Texte von
   Bericht, Profil und Ausweis (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
   Entsprechungen). Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
@@ -215,26 +223,30 @@ zusammen in etwa 13 Sekunden.
   6. Dritter Test (Dauermedikation): einrichten (ohne Uhrzeit geht es nicht), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
      Weile, Hinweis auf Geplantes vor dem Ausschalten; im Tagebuch „ausgelassen“ per Klick, Hinweis beim Eintragen von etwas, das
      schon zählt; beenden; eine längst beendete berichtigen, ohne dass sie ihre Einnahmen verliert
-  7. Vierter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
+  7. Vierter und fünfter Test (Abendfrage): Eine offen gelassene Seite fragt ab 17 Uhr. Dann für gestern: übliche Mahlzeit anlegen (ohne
+     Lebensmittel geht es nicht), eine zweite aus einer eingetragenen; „Ja“ trägt nur die fehlende ein; nachträglich „mehr
+     Beschwerden“; Eintrag löschen und mit einem Klick wieder eintragen; Spalten in der Tabelle; an alten Tagen fragt nichts; Antwort
+     löschen, die Mahlzeiten bleiben
+  8. Sechster Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
      nach Beginn), synthetische Fotos (im Browser gemalt) und ein Mini-PDF hochladen, benennen, verknüpfen, ansehen,
      löschen; Tagebuch, Austest, Katalog und Speicher-Karte zeigen die neuen Daten
-  8. Fünfter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
+  9. Siebter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
      Stehtest nachtragen (zwei Stehwerte ≥ 30 über dem Ruhewert, kein Abfall) → „entspricht dem Puls-Kriterium“ mit
      Zahlen; geführter Test mit `clock.fastForward` durch die Minuten, Neuladen mitten im Liegen → „Fortsetzen“,
      aufstehen, speichern → „nicht erfüllt … schließt POTS nicht aus“; Liste, Vitals-Seite, Trends, Tabelle. Ton und
      Wake Lock werden nicht geprüft.
-  9. Sechster Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
+  10. Achter Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
      Verdacht, Notfall-Medikament aus dem Katalog ohne Dosis, Plan, schwere Unverträglichkeit, Kontakt) →
      Ausweis-Druckseite: Texte zweisprachig, Kartenbox 85,6 × 54 mm (≈ 323,5 × 204,1 px), `page.pdf` mit
      `preferCSSPageSize` = genau eine A4-Seite; Arztbericht mit „1 Monat“, einem Foto und einem Anliegen →
      Druckseite (wartet auf `data-ready`) mit Verdachtsdiagnose, Grad-3-Reaktion, Tomate „verdächtig“, Tryptase-Regel,
      Stehtest und dekodiertem Foto, PDF mit mehreren A4-Seiten; im Dunkelmodus bleibt das Papier schwarz auf weiß;
      Abmelden löscht den Druckauftrag. Mit `SCREENSHOT_DIR` landen auch beide PDFs dort.
-  10. Siebter Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
+  11. Neunter Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
      Request-Kontext ohne Cookie) → Dialog schließt sich, Gerät in der Liste; Bearer-Abruf 200, Backups 403; ein vom
      Handy gesendetes Getränk erscheint ohne Neuladen im offenen Tagebuch (Server-Sent Events), Wiederholen erzeugt
      keinen zweiten Eintrag; „Trennen“ → 401 `device_revoked`
-  11. Achter Test: Session übersteht ein Neuladen
+  12. Zehnter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.
