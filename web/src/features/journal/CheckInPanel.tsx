@@ -1,12 +1,13 @@
-import { Group, NumberInput, Paper, SimpleGrid, Stack, Switch, Text, Textarea, Title } from '@mantine/core';
+import { Badge, CloseButton, Group, NumberInput, Paper, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
 import { TimeInput } from '@mantine/dates';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePatchDailyLog } from '../../api/hooks';
-import type { DailyLogDto } from '../../api/types.gen';
+import type { DailyLogDto, DayUsualMealDto } from '../../api/types.gen';
 import { EnergyPicker, SgPicker } from '../../components/Pickers';
 import { nightTimestamp, timeOf } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { EveningQuestion } from './EveningQuestion';
 
 /**
  * Mirrors a server value into local input state, but never while the field is focused,
@@ -37,7 +38,17 @@ function toNumber(value: number | string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function CheckInPanel({ date, log }: { date: string; log: DailyLogDto | null }) {
+export function CheckInPanel({
+  date,
+  log,
+  usualMeals,
+  onAddSymptom,
+}: {
+  date: string;
+  log: DailyLogDto | null;
+  usualMeals: DayUsualMealDto[];
+  onAddSymptom: () => void;
+}) {
   const { t } = useTranslation();
   const patch = usePatchDailyLog(date);
 
@@ -73,14 +84,17 @@ export function CheckInPanel({ date, log }: { date: string; log: DailyLogDto | n
             </Text>
             <EnergyPicker value={log?.energyLevel ?? null} onChange={(value) => save({ energyLevel: value })} />
           </Stack>
-          <Switch
-            label={t('journal.symptomFree')}
-            description={t('journal.symptomFreeHint')}
-            checked={log?.symptomFree === true}
-            onChange={(e) => save({ symptomFree: e.currentTarget.checked ? true : null })}
-            maw={280}
-          />
+          {/* Said with a switch the evening question has replaced; it still counts. */}
+          {log?.symptomFree === true && (
+            <Group gap={4} wrap="nowrap">
+              <Badge variant="light" color="green" tt="none">
+                {t('journal.symptomFree')}
+              </Badge>
+              <CloseButton size="sm" aria-label={t('journal.symptomFreeRemove')} onClick={() => save({ symptomFree: null })} />
+            </Group>
+          )}
         </Group>
+        <EveningQuestion date={date} log={log} usualMeals={usualMeals} onAddSymptom={onAddSymptom} />
         <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
           <NumberInput
             label={t('journal.weightMorning')}

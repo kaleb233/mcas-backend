@@ -23,6 +23,7 @@ import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { formatVitals, OVERALL_COLORS } from '../../lib/vitals';
 import type { EditTarget } from './EntryModal';
 import { StandingDay } from './StandingDay';
+import { UsualMealsDay } from './UsualMealsDay';
 
 interface Item {
   key: string;
@@ -190,6 +191,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
       <Stack gap="sm">
         <Title order={4}>{t('journal.timeline')}</Title>
         <StandingDay intakes={day.standing ?? []} catalog={catalog} />
+        <UsualMealsDay date={day.date} usualMeals={day.usualMeals ?? []} meals={day.meals} onEdit={onEdit} />
         {untimed.length > 0 && (
           <Group gap="xs">
             <Text size="sm" c="dimmed">

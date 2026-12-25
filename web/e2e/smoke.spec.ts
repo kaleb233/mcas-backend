@@ -365,6 +365,138 @@ test('regular medication counts by itself, and only what was different is noted'
   }
 });
 
+/** The date some [days] ago where the browser is. */
+async function daysAgo(page: Page, days: number): Promise<string> {
+  return page.evaluate((back) => {
+    const day = new Date();
+    day.setDate(day.getDate() - back);
+    return [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  }, days);
+}
+
+test('a page left open asks in the evening', async ({ page }) => {
+  // Ten to five where the browser is.
+  await page.clock.install({ time: await page.evaluate(() => new Date().setHours(16, 50, 0, 0)) });
+  await login(page);
+  await page.goto('/journal');
+  await expect(page.getByRole('button', { name: 'Abendfrage beantworten' })).toBeVisible();
+  await page.clock.fastForward('15:00');
+  await expect(page.getByTestId('evening')).toContainText('Sonst alles wie immer?');
+});
+
+test('one click says a day was as usual and enters the usual meals', async ({ page }) => {
+  await login(page);
+  const catalog = (await (await page.request.get('/api/catalog')).json()) as { foods: { id: string; name: string }[] };
+  const food = (name: string) => catalog.foods.find((item) => item.name === name)!.id;
+  const yesterday = await daysAgo(page, 1);
+  const pick = async (name: string) => {
+    await page.getByRole('dialog').last().getByRole('combobox', { name: 'Lebensmittel' }).fill(name);
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+
+  // Remembered once, with the foods it consists of.
+  await page.goto('/foods?tab=usual');
+  await expect(page.getByText('Noch nichts gemerkt.')).toBeVisible();
+  await page.getByRole('button', { name: 'Mahlzeit merken' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Frühstück');
+  await dialog.getByLabel('Übliche Uhrzeit').fill('08:00');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Wähle mindestens ein Lebensmittel.')).toBeVisible();
+  await pick('Haferflocken');
+  await pick('Birne');
+  await page.keyboard.press('Escape');
+  await dialog.getByText('Klein', { exact: true }).click();
+  await shot(page, '18a-usual-meal-form');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('row', { name: /08:00 Frühstück/ })).toContainText('Birne');
+
+  // Or straight from a meal in the journal.
+  const time = Date.parse(`${yesterday}T18:45:00+01:00`);
+  await api(page, 'post', '/meals', { date: yesterday, timestamp: time, foodIds: [food('Reis'), food('Zucchini')], size: 'LARGE' });
+  await page.goto(`/journal?date=${yesterday}`);
+  await page.getByText(/^(Reis, Zucchini|Zucchini, Reis)$/).click();
+  const remember = page.getByRole('button', { name: 'Als übliche Mahlzeit merken' });
+  await remember.click();
+  dialog = page.getByRole('dialog', { name: 'Übliche Mahlzeit' });
+  await dialog.getByLabel('Name').fill('Falsch');
+  // Escape closes the upper dialog only.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await remember.click();
+  await dialog.getByLabel('Name').fill('Abendessen');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  // The meal behind it is still open, and not saved along with it.
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Als übliche Mahlzeit merken' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Yesterday was as usual: what is in the journal already is not entered twice.
+  const evening = page.getByTestId('evening');
+  await expect(evening).toContainText('Sonst alles wie immer?');
+  await expect(evening).toContainText('Ja trägt ein: Frühstück.');
+  await shot(page, '18b-evening-question');
+  await evening.getByRole('button', { name: 'Ja' }).click();
+  await expect(evening).toContainText('Alles wie immer');
+  const meals = page.getByTestId('usual-meals-day');
+  await expect(meals.getByRole('button', { name: 'Frühstück, eingetragen um 08:00' })).toBeVisible();
+  await expect(meals.getByRole('button', { name: 'Abendessen, eingetragen um' })).toBeVisible();
+  await expect(page.getByText(/^(Birne, Haferflocken|Haferflocken, Birne)$/)).toBeVisible();
+
+  // Something was different after all. Answered on the phone while the form is open: it says so, nothing is replaced unseen.
+  await evening.getByRole('button', { name: 'Ändern' }).click();
+  await api(page, 'put', `/days/${yesterday}/evening`, { thirst: 1, nightRating: 0, complaints: 0 });
+  await expect(evening.getByText('Inzwischen steht hier: Mehr Durst. Speichern ersetzt das.')).toBeVisible();
+  await evening.getByRole('group', { name: 'Beschwerden' }).getByText('mehr', { exact: true }).click();
+  await expect(evening.getByText('Weißt du, wann es begann?')).toBeVisible();
+  await evening.getByRole('group', { name: 'Nacht davor' }).getByText('schlechter', { exact: true }).click();
+  await shot(page, '18c-evening-form');
+  await evening.getByRole('button', { name: 'Speichern' }).press('Enter');
+  await expect(evening).toContainText('Schlechtere Nacht · Mehr Beschwerden · sonst wie immer');
+  await expect(page.getByRole('group', { name: 'Der Tag im Vergleich' })).toBeFocused();
+
+  // Not eaten: taken out of the day, and back in with one click.
+  await meals.getByRole('button', { name: 'Frühstück, eingetragen um 08:00' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await dialog.getByRole('button', { name: 'Wirklich löschen?' }).click();
+  await expect(dialog).toBeHidden();
+  // However often it is clicked.
+  await meals.getByRole('button', { name: 'Frühstück eintragen' }).dblclick();
+  await expect(meals.getByRole('button', { name: 'Frühstück, eingetragen um 08:00' })).toBeVisible();
+  const { meals: eaten } = (await (await page.request.get(`/api/days/${yesterday}`)).json()) as { meals: { foodIds: string[] }[] };
+  expect(eaten.filter((meal) => meal.foodIds.includes(food('Birne')))).toHaveLength(1);
+
+  await page.goto('/table');
+  await expect(page.getByRole('columnheader', { name: 'Beschwerden' })).toBeVisible();
+  await expect(page.getByText('schlechter', { exact: true })).toBeVisible();
+  await shot(page, '18d-evening-table');
+
+  // Long ago nobody remembers: the question is only offered. A mark from before the question can still be taken away.
+  await api(page, 'patch', '/daily-logs/2026-11-19', { symptomFree: true });
+  await page.goto('/journal?date=2026-11-19');
+  await expect(page.getByRole('button', { name: 'Abendfrage beantworten' })).toBeVisible();
+  await expect(page.getByTestId('evening')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Markierung „symptomfrei“ entfernen' }).press('Enter');
+  await expect(page.getByText('symptomfrei', { exact: true })).toHaveCount(0);
+
+  // The answer can be taken back; the meals stay.
+  await page.goto(`/journal?date=${yesterday}`);
+  await evening.getByRole('button', { name: 'Ändern' }).click();
+  await evening.getByRole('button', { name: 'Antwort löschen' }).click();
+  await expect(evening).toContainText('Sonst alles wie immer?');
+  await expect(evening).not.toContainText('Ja trägt ein');
+
+  // The usual meals go again, so the tests after this one start as before.
+  const { usualMeals } = (await (await page.request.get('/api/catalog')).json()) as { usualMeals: { id: string; rev: number }[] };
+  for (const meal of usualMeals) {
+    await page.request.delete(`/api/usual-meals/${meal.id}?baseRev=${meal.rev}`, { headers: { 'X-Requested-With': 'mcas' } });
+  }
+});
+
 /** Node's Buffer without Node types (the e2e files are type-checked with the web settings). */
 const NodeBuffer = (globalThis as unknown as { Buffer: { from(data: string, encoding: string): unknown } }).Buffer;
 
@@ -393,7 +525,7 @@ async function syntheticPhoto(page: Page, hue: number): Promise<unknown> {
 
 const MINI_PDF = '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n';
 
-async function api(page: Page, method: 'post' | 'put', path: string, data: unknown) {
+async function api(page: Page, method: 'post' | 'put' | 'patch', path: string, data: unknown) {
   const response = await page.request[method](`/api${path}`, { data, headers: { 'X-Requested-With': 'mcas' } });
   expect(response.ok()).toBe(true);
   return response.json();

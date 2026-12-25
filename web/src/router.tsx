@@ -17,6 +17,7 @@ const REPORT_TABS: ReportsTab[] = ['doctor', 'card'];
 const VITALS_TABS: VitalsTab[] = ['measurements', 'stand-tests'];
 const LAB_TABS: LabsTab[] = ['results', 'files'];
 const MEDICATION_TABS: MedicationsTab[] = ['phases', 'catalog'];
+const FOOD_TABS: FoodsTab[] = ['catalog', 'usual'];
 const ANALYSIS_TABS: AnalysisTab[] = ['triggers', 'days', 'correlations'];
 
 const rootRoute = createRootRoute({ component: Outlet });
@@ -55,7 +56,20 @@ const trendsRoute = createRoute({
   path: '/trends',
   component: lazyRouteComponent(() => import('./features/trends/TrendsPage'), 'TrendsPage'),
 });
-const foodsRoute = createRoute({ getParentRoute: () => appRoute, path: '/foods', component: FoodsPage });
+export type FoodsTab = 'catalog' | 'usual';
+
+export interface FoodsSearch {
+  tab?: FoodsTab;
+}
+
+const foodsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/foods',
+  validateSearch: (search: Record<string, unknown>): FoodsSearch => ({
+    tab: FOOD_TABS.includes(search.tab as FoodsTab) ? (search.tab as FoodsTab) : undefined,
+  }),
+  component: FoodsPage,
+});
 export type MedicationsTab = 'phases' | 'catalog';
 
 export interface MedicationsSearch {

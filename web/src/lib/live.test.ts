@@ -10,6 +10,10 @@ describe('live updates', () => {
     expect(keys.filter((key) => JSON.stringify(key) === '["analysis"]')).toHaveLength(1);
   });
 
+  it('refreshes the day, too, when a usual meal changes', () => {
+    expect(queryKeysFor(['usual_meals'])).toEqual([['catalog'], ['day']]);
+  });
+
   it('refreshes everything for a table it does not know', () => {
     expect(queryKeysFor(['something_new'])).toBeNull();
   });

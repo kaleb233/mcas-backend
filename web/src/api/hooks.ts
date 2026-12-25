@@ -47,6 +47,8 @@ import type {
   EpisodeDto,
   EpisodeInput,
   EpisodeSummaryDto,
+  EveningDto,
+  EveningInput,
   FoodDto,
   FoodInput,
   ImportReportDto,
@@ -66,6 +68,9 @@ import type {
   TagDto,
   TagInput,
   TimelineDto,
+  UsualMealDto,
+  UsualMealEntryInput,
+  UsualMealInput,
   UserDto,
   StandTestDto,
   StandTestEvaluationDto,
@@ -304,10 +309,14 @@ export function useDeleteEntry() {
   });
 }
 
+/** One change of a day's check-in after the other: a click on "yes" also ends the typing in a field, which is saved first. */
+const dailyLogScope = (date: string) => ({ id: `daily-log-${date}` });
+
 export function usePatchDailyLog(date: string) {
   const client = useQueryClient();
   const invalidate = useInvalidateData();
   return useMutation({
+    scope: dailyLogScope(date),
     mutationFn: (patch: Partial<Record<keyof DailyLogDto, unknown>>) => api.patch<DailyLogDto>(`/daily-logs/${date}`, patch),
     onSuccess: (log) => {
       client.setQueryData<DayDetailDto>(keys.day(date), (old) => (old ? { ...old, dailyLog: log } : old));
@@ -316,7 +325,34 @@ export function usePatchDailyLog(date: string) {
   });
 }
 
-export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications' | 'symptoms' | 'lab-tests';
+/** Saves how the day was compared with usual ones, and enters the usual meals named (ADR 0024). */
+export function useAnswerEvening(date: string) {
+  const client = useQueryClient();
+  const invalidate = useInvalidateData();
+  return useMutation({
+    scope: dailyLogScope(date),
+    mutationFn: (input: EveningInput) => api.put<EveningDto>(`/days/${date}/evening`, input),
+    onSuccess: ({ dailyLog }) => {
+      client.setQueryData<DayDetailDto>(keys.day(date), (old) => (old ? { ...old, dailyLog } : old));
+    },
+    onSettled: invalidate,
+  });
+}
+
+/** Enters a usual meal; pending until the day shows it, so nothing is entered twice. */
+export function useEnterUsualMeal() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateData();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UsualMealEntryInput }) => api.post<MealDto>(`/usual-meals/${id}/entries`, input),
+    onSettled: (_data, _error, { input }) => {
+      invalidate();
+      return client.refetchQueries({ queryKey: keys.day(input.date) }, { cancelRefetch: false });
+    },
+  });
+}
+
+export type CatalogKind = 'containers' | 'foods' | 'tags' | 'medications' | 'symptoms' | 'lab-tests' | 'usual-meals';
 
 type CatalogInputs = {
   containers: ContainerInput;
@@ -325,6 +361,7 @@ type CatalogInputs = {
   medications: MedicationDefInput;
   symptoms: SymptomDefInput;
   'lab-tests': LabTestInput;
+  'usual-meals': UsualMealInput;
 };
 type CatalogDtos = {
   containers: ContainerDto;
@@ -333,6 +370,7 @@ type CatalogDtos = {
   medications: MedicationDefDto;
   symptoms: SymptomDefDto;
   'lab-tests': LabTestDto;
+  'usual-meals': UsualMealDto;
 };
 
 export function useSaveCatalogItem<K extends CatalogKind>(kind: K) {
@@ -342,7 +380,8 @@ export function useSaveCatalogItem<K extends CatalogKind>(kind: K) {
       id ? api.put<CatalogDtos[K]>(`/${kind}/${id}`, input) : api.post<CatalogDtos[K]>(`/${kind}`, input),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: keys.catalog });
-      void client.invalidateQueries({ queryKey: ['analysis'] });
+      // A day says which usual meals it has.
+      void client.invalidateQueries({ queryKey: [kind === 'usual-meals' ? 'day' : 'analysis'] });
     },
   });
 }
@@ -351,7 +390,10 @@ export function useDeleteCatalogItem(kind: CatalogKind) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/${kind}/${id}?baseRev=${rev}`),
-    onSettled: () => client.invalidateQueries({ queryKey: keys.catalog }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.catalog });
+      if (kind === 'usual-meals') void client.invalidateQueries({ queryKey: ['day'] });
+    },
   });
 }
 

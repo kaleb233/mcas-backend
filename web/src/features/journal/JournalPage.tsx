@@ -141,7 +141,13 @@ export function JournalPage() {
             </Stack>
           ) : (
             <Stack gap="lg">
-              <CheckInPanel key={date} date={date} log={day.data?.dailyLog ?? null} />
+              <CheckInPanel
+                key={date}
+                date={date}
+                log={day.data?.dailyLog ?? null}
+                usualMeals={day.data?.usualMeals ?? []}
+                onAddSymptom={() => setTarget({ kind: 'symptom' })}
+              />
               {day.data && <Timeline day={day.data} catalog={catalog.data} onEdit={setTarget} />}
               {day.data && <DayLabsCard day={day.data} />}
             </Stack>
