@@ -260,10 +260,10 @@ test('regular medication that counts with entries only is not missing in the day
   await notes.getByRole('button', { name: 'Ohne Eintragen zählen …' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Uhrzeit', exact: true }).click();
-  await dialog.getByLabel('Uhrzeit 1').fill('00:10');
+  await dialog.getByLabel('Uhrzeit 1').fill('00:00');
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
-  const intake = page.getByRole('button', { name: /Testmittel 00:10: zählt als genommen/ });
+  const intake = page.getByRole('button', { name: /Testmittel 00:00: zählt als genommen/ });
   await expect(intake).toHaveText('Testmittel 5 mg');
   await expect(page.getByText('Dauermedikation · zählt als genommen').first()).toBeVisible();
   await expect(notes).toHaveCount(0);
