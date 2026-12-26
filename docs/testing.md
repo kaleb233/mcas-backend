@@ -48,6 +48,9 @@ einmal, ein Snack nur für einen Snack.
 | `AnalysisTest` | siehe unten |
 | `StandingMedicationTest` | Dauermedikation ([ADR 0023](adr/0023-standing-medication.md)): zählt ab dem Augenblick des Einrichtens, macht keinen Tag erfasst; Ausgelassenes und andere Dosis (`baseRev`, nie gemergt); aus, aus bis zu einem Tag, wieder an (geplantes Ende aus dem Verlauf, dazwischen Fälliges ausgelassen), beendet; wiederholte Aufrufe; ältere Clients lassen neue Felder stehen; Löschen nimmt Notizen mit; übliche Uhrzeiten in den Vorschlägen; Einnahmetreue; HTTP |
 | `EveningTest` | Abendantwort und übliche Mahlzeiten ([ADR 0024](adr/0024-evening-answer-usual-meals.md)): „alles wie immer“ trägt nur ein, was fehlt, und ändert beim zweiten Mal nichts; eine andere Mahlzeit um diese Zeit steht für die übliche; aus dem Tag Gelöschtes bleibt draußen, bis die Person es wieder will; alles oder nichts; veraltetes Tagesprotokoll im Web abgelehnt, vom Gerät gemergt; Import und Löschschutz; HTTP |
+| `TrialTest` | Versuche ([ADR 0025](adr/0025-trials.md)): alle fünf Arten starten, auslassen, berichtigen, früher beenden, löschen; der Plan der Dauermedikation bleibt unangetastet, auch heute begonnen, zwei hintereinander oder nachgetragen; nur einer zur Zeit; ab jetzt beginnen und beenden, auch am letzten Tag; Tage zwischen zwei Einnahmen; dieselben Tage auf zwei Geräten; ausgelassene Tage überstehen Kürzen und Verlängern; eine Dosis berichtigen, wenn der Plan längst ein anderer ist; Urteil erst nach dem Ende und je Versuch, in den Katalog nur auf Klick; wiederholte Aufrufe ändern nichts; HTTP |
+| `TrialSafetyTest` | wann vorher eine Ärztin oder ein Arzt davon wissen muss ([ADR 0008](adr/0008-safety-rules.md), 0025): welcher geplante Versuch nicht beginnt, dass das am ersten Tag entschieden wird und keine spätere Berichtigung daran rührt (in beide Richtungen); Beschwerden zählen in ihrem Augenblick, auch in einer Reaktion, die vorher begann, schwere Reaktionen solange sie dauern, und nichts, was vor dem Beginn vorbei war; eine Bestätigung nur für eine Sache und das, was die Person dabei gesehen hat, auch wenn die Anfrage später ankommt oder das Formular lange offen stand; ein ergänzter Eintrag ändert daran nichts, ein schlimmerer schon; später beginnen lassen versteckt nichts; wer gefragt wird, bekommt die Gründe und kann antworten; zurückgehalten bleibt zurückgehalten, bis neu geplant wird; dieselbe Sache unter zweitem Eintrag; Berichtigungen umgehen nichts; Austeste fragen, sobald ein Versuch es täte |
+| `TrialAnalysisTest` | Versuche in der übrigen Auswertung: Lebensmittel zählen als gegessen (in der Mahlzeit, für sich, ohne Uhrzeit nur am Tag), machen keinen Tag erfasst und sind keine Stufe eines Austests; keine Therapieumstellung, aber ein Störfaktor; was die Person beibehält, ist eine Änderung, auch noch während des Versuchs; Arztbericht nur mit Urteil, dazu anders genommene Mittel |
 | `TherapyTest` | Therapiephasen: Validierung, keine Überlappung, atomarer Dosiswechsel, Löschschutz; Vorschläge aus den Fixture-Einnahmen; Adhärenz (nicht erfasste Tage zählen nicht); Phasen ersetzen geschätzte Regime als Blockgrenzen (`MEDICATION_CHANGE`, `MEDICATION_RAMPED`); Vorher/Nachher (Null-Fall, eingebauter Effekt, läuft noch, zu wenig Daten, Störfaktoren, Energie auch ohne Mahlzeiten, „nicht vergleichbar“ bei Energie und wenn die Abendantworten mitten im Vergleich beginnen, auf einer Seite häufiger sind oder auf beiden zu selten) und Kalibrierung der Entscheidungsregel (siehe unten) |
 | `ChallengeTest` | Austeste auf Fixture plus synthetischen, vollständig erfassten Tagen ab 21.11.2026: verträglich, Reaktion in Stufe 1/2/spät, Störfaktoren und Maskierung, Sicherheit (Grad 3, Atemwege 20 h vs. 30 h, verknüpfte Episode, kritische Stufe, frische Bestätigung), fehlende Daten, laufende Fenster, Mahlzeit-Vorschläge und Ersatz nach Re-Import, jede Vorbedingung, ein aktiver Austest, Status erst nach „übernehmen“, Auswertung schreibt nie, 72 h über die Zeitumstellung, HTTP |
 | `LabsTest` | Labor-Seeds (feste IDs, lokalisiert, nach Tombstone nicht neu, nach Wiederherstellen ergänzt); Validierung, Befund atomar, Katalog-Löschschutz; Einheiten tabellengetrieben (Schreibweisen, exakte Faktoren, `G/l` ≠ `g/l`, µg/mmol ≠ µg/g, nie über Arten); Reihen und Referenz-Markierung; Tryptase-Regel (Basis 5 → Schwelle 8,0, akut 8,0 erfüllt, 7,9 nicht; Grenzwerte als Intervalle; nächste saubere Basis, „abhängig vom Basiswert“; Zeitbänder und Hinweise; Basis 20 h nach Reaktionsende markiert); Reaktion löschen löst Verknüpfungen; Labor-Writes ändern den Analyse-Datenstand nicht; HTTP |
@@ -95,16 +98,20 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
   Löschungen, `in_use`, archivierte Rückkehr, gleiche Namen, Reihenfolge, verlorene und verspätete Nachrichten, offene Formulare, erster
   Kontakt, Wiederherstellung (auch einer Datei von außen), neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
   Dauermedikation (Phasen, die sich gegenseitig Platz machen, überlappende Pläne, Notizen zu Einnahmen, die mit ihrem Medikament
-  umziehen, mit ihm gelöscht werden oder mit der Phase gehen), dieselbe übliche Mahlzeit auf beiden Seiten eingetragen – und jedes Feld jeder Tabelle in beide Richtungen.
+  umziehen, mit ihm gelöscht werden oder mit der Phase gehen), dieselbe übliche Mahlzeit auf beiden Seiten eingetragen, Versuche (auf
+  einer Seite zurückgehalten, auf der anderen neu geplant, abgesagt, von Hand begonnen oder etwas anderes geworden; Bestätigungen von beiden
+  Seiten und nur für das, was dort stand; schwere Stufen eines Austests; ein Handy in einer anderen Zeitzone) – und jedes Feld jeder Tabelle
+  in beide Richtungen.
 - `SyncContract.histories`: Zufallsverläufe. Im Web und auf den Handys wird angelegt, geändert, gelöscht und geantwortet,
   Formulare bleiben offen, Nachrichten gehen verloren oder kommen zu spät, der Server wird wiederhergestellt. Zwei Prüfer
   laufen mit: Nach jeder Nachricht muss jede Zeile dem entsprechen, was aus dem letzten wirklich gemeinsamen Stand folgt –
   den kennt der Test auch dann, wenn die Antwort verloren ging. Am Ende sind alle Seiten gleich, und kein Wert ist
-  verschwunden, den niemand ersetzt, gelöscht oder abgewählt hat. Geht keine Nachricht verloren, darf es auch keine
-  unnötige Frage geben.
+  verschwunden, den niemand ersetzt, gelöscht oder abgewählt hat. Auf keiner Seite steht dann ein geplanter Versuch, der von selbst
+  beginnen würde, obwohl etwas Schweres dagegen spricht. Geht keine Nachricht verloren, darf es auch keine unnötige Frage geben.
 - Ein Fehler nennt Art und Startwert (`seed`) und erzählt, was mit der Zeile geschah; mit `SYNC_SEED=<seed> SYNC_RUNS=1`
   läuft der Verlauf noch einmal.
-- Dass der Test kaputte Regeln bemerkt, wurde mit absichtlich falschem Code geprüft (29 Regeln einzeln abgeschaltet).
+- Dass der Test kaputte Regeln bemerkt, wurde mit absichtlich falschem Code geprüft (58 Regeln einzeln abgeschaltet, 29 davon zu
+  Versuchen).
 
 ## Testdaten (`fixtures/`)
 
@@ -171,6 +178,17 @@ diesem Augenblick gezählt hat, muss genau so bleiben. Dass der Test Fehler beme
 `StandingIntakesTest` prüft die abgeleiteten Einnahmen: Zeitpunkte des Ein- und Ausschaltens, Rhythmus, Zeitumstellung, Notizen
 und ihre Zuordnung nach berichtigten Uhrzeiten.
 
+## Versuche (`core`)
+
+`TrialIntakesTest` prüft, welche Einnahmen ein Tag hat, wenn ein Versuch neben dem Plan steht: jede Art, Rhythmus, ausgelassene Tage, der
+erste Tag ab mittags, der letzte bis mittags, Notizen, zwei hintereinander. Danach 3000 zufällige Pläne aus bis zu vier Phasen mit je einem Versuch: Außerhalb
+seiner Tage muss Tag für Tag dasselbe herauskommen wie ohne ihn.
+
+`TrialEvaluatorTest` prüft den Vergleich an einem Kalender von Hand (besser, schlechter, nur Energie, Warten, Lücken, andere Versuche in
+der Nähe, ausgelassene Tage, zu welchem Tag eine Nacht gehört) und **kalibriert** ihn: 13 Fälle mit je 200 simulierten Tagebüchern ohne Effekt, höchstens 10 % Fehlalarme
+(gemessen mit je 2000: 2–7 %). Ein mittlerer Unterschied muss mit jeder Wiederholung öfter gefunden werden. `TRIAL_RUNS=2000` rechnet
+genauer. Änderungen am Vergleich müssen das bestehen.
+
 ## Vorher/Nachher-Kalibrierung (`TherapyTest`)
 
 - **Reiner Kern** (`BeforeAfter`, ohne Datenbank): je 1000 simulierte Paare von 4-Wochen-Fenstern ohne Effekt mit
@@ -193,7 +211,7 @@ zusammen in etwa 13 Sekunden.
 ## Web
 
 - **Vitest** (`web/src/lib/lib.test.ts`, `challenges.test.ts`, `labs.test.ts`, `attachments.test.ts`, `vitals.test.ts`,
-  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`, `standing.test.ts`, `evening.test.ts`):
+  `reports.test.ts`, `profile.test.ts`, `qr.test.ts`, `live.test.ts`, `standing.test.ts`, `evening.test.ts`, `trials.test.ts`):
   Statistik-Helfer, Datumslogik (Nacht nach Mitternacht), Farbskalen, Symptom-Schwere-Zyklus, Symptomlast,
   Analyse-Formatierung; Austest-Vorlagen, Stufen-Validierung wie auf dem Server, Urteil → Verträglichkeit (nie bei
   „unklar“), Aktualisierungs-Body; Laborwerte wie getippt („< 1,0“, „negativ“), Referenz als Text plus Grenzen,
@@ -205,9 +223,10 @@ zusammen in etwa 13 Sekunden.
   Änderungen, Reihenfolge der Unverträglichkeiten (schwere Arzneimittel/Hilfsstoffe zuerst, Lebensmittel zuletzt, auf
   der Karte nur Arzneimittel/Hilfsstoffe), Übernahme aus dem Katalog ohne Dosis; QR-Code als SVG-Pfad (Läufe dunkler
   Module, Ruhezone), Countdown des Kopplungscodes; Dauermedikation (läuft, aus, geplant, beendet; Plan in Worten; Eintrag für etwas,
-  das schon zählt); Abendfrage (wann gefragt wird, was „Ja“ einträgt, wann eine Mahlzeit mit einem Klick gegessen wurde);
+  das schon zählt); Abendfrage (wann gefragt wird, was „Ja“ einträgt, wann eine Mahlzeit mit einem Klick gegessen wurde); Versuche (Name,
+  Dauer, Ergebnis in Worten, Texte für jede Art);
   Live-Aktualisierung (Tabelle → Queries, unbekannte Tabelle lädt alles neu); **Wortwahl-Test** über die Texte von
-  Bericht, Profil und Ausweis (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
+  Bericht, Profil, Ausweis und Versuchen (kein „positiv“, „negativ“, „normal“, „unauffällig“, „durch“ bzw. englische
   Entsprechungen). Deutsche Prozentangaben enthalten ein geschütztes
   Leerzeichen (`18 %`).
 - **E2E** (`web/e2e/smoke.spec.ts`, Playwright gegen das echte Server-Paket mit Wegwerf-Datenverzeichnis):
@@ -227,26 +246,33 @@ zusammen in etwa 13 Sekunden.
      Lebensmittel geht es nicht), eine zweite aus einer eingetragenen; „Ja“ trägt nur die fehlende ein; nachträglich „mehr
      Beschwerden“; Eintrag löschen und mit einem Klick wieder eintragen; Spalten in der Tabelle; an alten Tagen fragt nichts; Antwort
      löschen, die Mahlzeiten bleiben
-  8. Sechster Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
+  8. Sechster Test (Versuche): ein neues Lebensmittel im Formular anlegen und heute starten; im Tagebuch „Heute nicht“ und doch, jetzt
+     beenden; der nächste geht erst danach, bei Lachs nur mit Bestätigung; ein archiviertes Lebensmittel mit schwerer Reaktion wird gefunden
+     statt neu angelegt; ein Mittel weglassen planen und absagen ändert die Dauermedikation nicht; nachgetragener Versuch mit Ergebnis,
+     Urteil und Übernahme in den Katalog
+  9. Siebter Test: eine andere Dosis im Versuch steht auf der Karte des Medikaments und auf dem Beiblatt zum Notfallausweis, lässt sich
+     berichtigen, löschen und ab jetzt beenden; ein regelmäßig genommenes Mittel ist kein neues; ein geplanter Versuch beginnt nach einer
+     schweren Reaktion nicht, sagt warum, auch neben einem früheren, und wird abgesagt
+  10. Achter Test: Basis-Tryptase per „Befund erfassen“, Akutwert über die Grad-3-Reaktion (Regel erfüllt, 45 min
      nach Beginn), synthetische Fotos (im Browser gemalt) und ein Mini-PDF hochladen, benennen, verknüpfen, ansehen,
      löschen; Tagebuch, Austest, Katalog und Speicher-Karte zeigen die neuen Daten
-  9. Siebter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
+  11. Neunter Test (Browser-Uhr per `page.clock.install` auf 20.11.2026, 09:00): Messung per Taste 8 → Zeitleiste;
      Stehtest nachtragen (zwei Stehwerte ≥ 30 über dem Ruhewert, kein Abfall) → „entspricht dem Puls-Kriterium“ mit
      Zahlen; geführter Test mit `clock.fastForward` durch die Minuten, Neuladen mitten im Liegen → „Fortsetzen“,
      aufstehen, speichern → „nicht erfüllt … schließt POTS nicht aus“; Liste, Vitals-Seite, Trends, Tabelle. Ton und
      Wake Lock werden nicht geprüft.
-  10. Achter Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
+  12. Zehnter Test (Browser-Uhr auf 21.11.2026, damit „1 Monat“ die Testdaten trifft): Profil ausfüllen (Diagnose als
      Verdacht, Notfall-Medikament aus dem Katalog ohne Dosis, Plan, schwere Unverträglichkeit, Kontakt) →
      Ausweis-Druckseite: Texte zweisprachig, Kartenbox 85,6 × 54 mm (≈ 323,5 × 204,1 px), `page.pdf` mit
      `preferCSSPageSize` = genau eine A4-Seite; Arztbericht mit „1 Monat“, einem Foto und einem Anliegen →
      Druckseite (wartet auf `data-ready`) mit Verdachtsdiagnose, Grad-3-Reaktion, Tomate „verdächtig“, Tryptase-Regel,
      Stehtest und dekodiertem Foto, PDF mit mehreren A4-Seiten; im Dunkelmodus bleibt das Papier schwarz auf weiß;
      Abmelden löscht den Druckauftrag. Mit `SCREENSHOT_DIR` landen auch beide PDFs dort.
-  11. Neunter Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
+  13. Elfter Test: Einstellungen → Geräte → „Gerät koppeln“: QR-Code und Code sichtbar, Koppeln als „Handy“ (eigener
      Request-Kontext ohne Cookie) → Dialog schließt sich, Gerät in der Liste; Bearer-Abruf 200, Backups 403; ein vom
      Handy gesendetes Getränk erscheint ohne Neuladen im offenen Tagebuch (Server-Sent Events), Wiederholen erzeugt
      keinen zweiten Eintrag; „Trennen“ → 401 `device_revoked`
-  12. Zehnter Test: Session übersteht ein Neuladen
+  14. Zwölfter Test: Session übersteht ein Neuladen
 
   Screenshots mit `SCREENSHOT_DIR=<pfad>`; die Bilder in `docs/screenshots/` stammen aus diesem Lauf, also nur
   synthetische Daten.

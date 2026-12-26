@@ -16,7 +16,7 @@ Deployment wie Actual Budget: **ein Container, ein `/data`-Volume, SQLite**.
 | `docs/roadmap.md` | Produktplan, Nutzer-Entscheidungen, Stand, **Spezifikation des nächsten Schritts**, bekannte Grenzen |
 | `docs/architecture.md` | Aufbau Server/Web, Datenfluss, Schreibpfad, Analyse-Pipeline, Auslieferung |
 | `docs/adr/` | Grundsatzentscheidungen mit Begründung (neue Entscheidung = neue ADR-Datei) |
-| `docs/analysis.md` | verbindliche Methodik der Analyse, Labor-Einheiten und Tryptase-Regel, Ruhewerte und Stehtest |
+| `docs/analysis.md` | verbindliche Methodik der Analyse und des Vergleichs von Versuchen, Labor-Einheiten und Tryptase-Regel, Ruhewerte und Stehtest |
 | `docs/ai.md` | Konzept KI-Auswertung (Phase 2c) |
 | `docs/testing.md` | Tests, Fixture-Fakten, Null-Kalibrierung, E2E |
 | `docs/deployment.md`, `README.md` | Betrieb und Funktionen für Nutzer |
@@ -80,11 +80,13 @@ core/src/main/kotlin/com/mcas/core/   (geteilt mit der Android-App)
 │                         Timeline), ProfileService (Singleton, Upsert mit baseRev), VitalService (Messungen, Bericht),
 │                         ScheduleService (Phasen, stop/resume/change, Notizen zu Einnahmen) auf SchedulePlan (reine
 │                         Rechenregeln) und StandingIntakes (abgeleitete Einnahmen, ADR 0023), EveningService (Abendantwort,
-│                         übliche Mahlzeiten) auf UsualMeals (welcher Eintrag für welche steht, ADR 0024),
+│                         übliche Mahlzeiten) auf UsualMeals (welcher Eintrag für welche steht, ADR 0024), TrialService (Versuche)
+│                         auf Trials (ihre Tage, abgeleitet; neben der Dauermedikation, ADR 0025),
 │                         WriteContext (Quelle, Merge-Modus), Validation, DtoMapping + VitalDtoMapping (Stored → DTO)
 └── analysis/             Reactions (Ereignisse → Reaktions-Cluster) + NightNormalization (Alt-Aufwachzeiten +24 h),
-                          Safety, RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund)
-core/src/main/resources/db/migration/V1__core.sql … V10__evening.sql   (Flyway und Migrations.SCRIPTS)
+                          Safety (was eine Ärztin/ein Arzt wissen muss), RestingVitals (Ruhewerte je Tag/Lage, Hauptlage), StandTestEvaluator (Puls-/Blutdruck-Befund),
+                          TrialEvaluator (Versuchstage gegen die Tage davor und danach) mit StudentT
+core/src/main/resources/db/migration/V1__core.sql … V11__trials.sql   (Flyway und Migrations.SCRIPTS)
 core/src/testFixtures/    contract/CoreContract (Fälle + Client-Szenario auf Operations), resources/contract/client-scenario.txt,
                           contract/SyncContract (Fälle des Abgleichs), SyncHistories (Zufallsverläufe), SyncWorld (Testwelt)
 server/src/main/kotlin/com/mcas/server/
@@ -128,8 +130,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Server-eigene Tabellen (gleiche Konventionen, sync-fähig): V2 `symptom_defs`, `symptom_entries`, `episodes`;
   V3 `medication_schedules` (Therapiephasen), `food_challenges` (Austeste); V4 `lab_tests` (Katalog), `lab_results`,
   `attachments`; V5 `vital_entries`, `stand_tests`; V6 `profile` (genau eine Zeile); V9 `intake_exceptions` (was an einer
-  geplanten Einnahme anders war); V10 `usual_meals`.
-  Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`, `usual_meals.foodIds`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
+  geplanten Einnahme anders war); V10 `usual_meals`; V11 `trials` (Versuche).
+  Listen-Spalten (`suspectedFoodIds`, `suspectedTagIds`, `usual_meals.foodIds`, `trials.skippedDates`) sind `ColType.JSON_LIST` (JSON-Array, sortiert, als Menge verglichen);
   geordnete Dokumente (`food_challenges.steps`, `stand_tests.readings`, die Listen in `profile`) sind `ColType.JSON`
   (ein Feld, Reihenfolge zählt).
 - `TableSpec.appCsvHeader` ≠ null ⇔ Tabelle kommt aus der App (`Tables.app`). **Import und App-CSV-Export nur über
@@ -184,6 +186,46 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
     anders geantwortet, 409 `stale`, auch mit Merge-Header.
   - `complaints != null` macht den Tag beobachtet und zum Routinetag; „mehr Beschwerden“, die keine Reaktion mit Uhrzeit erklärt, ist ein
     schlechter Tag ohne Uhrzeit (`AnalysisData.untimedFrom`). Symptomlast ohne Angabe, welche: geschätzt (`GUESSED_BURDEN`), nie weglassen.
+- **Versuche** ([ADR 0025](docs/adr/0025-trials.md)): etwas (Lebensmittel, neues Mittel, andere Dosis, Weglassen, Alltag) von einem Tag bis
+  zu einem anderen, höchstens einer zur Zeit (409 `trial_overlap`). Die Tage sind abgeleitet (`Trials`), gespeichert wird nur, was anders
+  war (`skippedDates`); ein Versuchs-Lebensmittel zählt als gegessen, ohne Mahlzeit und ohne einen Tag erfasst zu machen.
+  - Mit einem Mittel steht der Versuch **neben** der Dauermedikation und ändert nie eine Phase: Dosis, Uhrzeiten und Rhythmus stehen in ihm,
+    die Einnahmen eines Tages leitet `StandingIntakes` aus Phasen, Versuchen und Notizen ab. Wer Phasen liest, um zu sagen, was genommen
+    wird, muss Versuche dazunehmen (Dauermedikation, Beiblatt zum Ausweis, Arztbericht).
+  - Er gilt von `Trial.begins` bis `Trial.ends`: Heute begonnen oder beendet heißt **ab jetzt** (`beginsAt`, `endsAt`), sonst zählen ganze
+    Tage. Vorbei ist er, wenn `isOver` es sagt, nicht erst, wenn der letzte Tag um ist.
+  - Geprüft (`checkDays`, `confirmed`) wird, was dazukommt: beim Start alles, beim Berichtigen neue Tage, eine andere Sache und ein neuer
+    Beginn, im Abgleich nichts (`WriteContext.pushed`), sonst käme eine Zeile nicht an. Was aus einer Berichtigung folgt (`corrected`),
+    rechnet `EntryService.change(…, follows)` an der Zeile aus, wie sie nach dem Mergen ist. Dabei auch nichts weglassen: `skippedDates`
+    behält jeden Tag, und erst beim Lesen zählen nur die des Versuchs. Ohne `TrialInput.start` ist es nur eine Zeile.
+  - Was eine Ärztin oder ein Arzt wissen muss, sagt nur `Safety`, für Versuche **und** Austeste. Es zählt, wann etwas war (`Moment`), nicht
+    der Beginn der Reaktion: ein Symptom in seinem Augenblick, Grad ≥ 3 solange die Reaktion dauert. Gleicher Name im Katalog = dieselbe Sache.
+  - Eine Bestätigung kommt als `safetyConfirmed` und nur, wenn die Person es **jetzt** sagt: Wer etwas anderes speichert, schickt keine mit
+    (die alte bleibt). Sie gilt für genau diese Sache und für das, was die Person gesehen hat: Formulare schicken `ChallengeSafetyDto.known`
+    als `safetyConfirmedFor` zurück; gibt es inzwischen mehr, kommt 409 `safety_confirmation_required` mit allem in `details`, und sie fragen
+    noch einmal (`useConfirmation`: ein Haken gilt nur für die Gründe daneben). Gedeckt ist nie etwas Späteres (`Safety.Confirmation`) und
+    nie etwas, das nicht dastand. Nicht an Uhren oder `updatedAt` hängen: Beides hat Lücken gerissen (ADR 0025).
+  - Was gegen einen Versuch spricht, müssen Handy und Server beide wissen, sonst fragt eine Seite nicht oder das Falsche. Austeste kommen
+    deshalb als Liste zum Handy (`Challenges`, `SyncPageDto.challenges`), nur zum Lesen, und beide rechnen dafür in der Zone des Servers
+    (`SyncZone`; auf Reisen hat das Handy eine andere). Hinweise und Fragen am Handy gehen nach beiden Uhren (`Safety.clocks`), sonst fehlt
+    einer. Wer in `Safety` etwas dazunimmt, das nicht abgeglichen wird, muss es auch dorthin bringen.
+  - Vorausgeplant und davor etwas Schweres mit derselben Sache, das niemand besprochen hat = `held`: zählt nirgends, die Person sagt ihn ab
+    oder plant ihn neu. Wer Versuche auswertet oder zeichnet, lässt solche weg. Das wird **gespeichert, nie beim Lesen ausgerechnet**:
+    `TrialService.holdBack` folgt jedem Schreiben in eine der Tabellen `HELD_BY` (`EntryService.follow`), bis der erste Tag vorbei ist, und
+    **setzt es nur, hebt es nie auf** – Handy und Server wissen nicht dasselbe und überstimmten sich sonst. Es gilt für einen Beginn, nicht
+    für die Zeile: Im Abgleich hängt es an Sache und Beginn (kommen die von verschiedenen Seiten, zählt die mit der Sache), die Bestätigung
+    an der Sache (`SyncTable.attached`, nie eine Frage). Wer an
+    `EntryService` vorbei in diese Tabellen schreibt, ruft es selbst auf (Import, `PhoneSync`); was ein Handy schickt, wird erst beurteilt,
+    wenn alles da ist (`EntryService.settle`).
+  - Eine Gruppe (gleiche Sache) kann mehrere Zustände haben: `trialId` sagt, um welchen es geht (läuft vor wartet vor geplant vor dem
+    neuesten). Auf zwei Geräten gestartet, zählen gemeinsame Tage einmal (`together`).
+  - Eingeordnet wird erst, wenn die Tage danach vorbei sind; „wartend“ und „läuft“ gibt es deshalb nie zugleich. Ändert sich der
+    Vergleich, muss `TrialEvaluatorTest` halten (≤ 10 % Fehlalarme), und `docs/analysis.md` nennt die neuen Zahlen. Welche Tage zählen,
+    sagt `TrialSpan.days(sign)`: Eine Nacht gehört zum Abend davor. Nur mit der Energie verglichen (`signs`) sagt es die Oberfläche.
+  - Das Ergebnis sagt „anders als sonst“, nie warum. „Kein klarer Unterschied“ steht nie ohne „heißt noch nicht, dass du es verträgst“.
+    Nach einer Reaktion ab Grad 3 oder mit Atemwegen/Kreislauf lädt nichts zum Wiederholen ein.
+  - Ein Versuch mit einem Mittel ist keine Therapieumstellung (`TherapyChange.trial`): kein Vorher/Nachher, eine Blockgrenze erst ab 7 Tagen,
+    und führt er direkt in eine Änderung oder läuft da noch, sind seine Tage weder „Vorher“ noch „Nachher“ (`leadingTo`).
 - **Nur Zeiten vergleichen, in denen etwa gleich viele Tage erfasst sind** (`Stretches`): Fehlende Tage sind die ruhigen, und was in einer
   Zeit ohne sie gegessen wurde, sähe wie ein Auslöser aus (9–23 % Fehlalarme statt 3–6 %). Gilt für jede neue Auswertung, die Tage über
   die Zeit vergleicht; Mittelwerte zweier Zeiträume nur, wenn beide etwa gleich gut gefüllt sind (`BeforeAfter.equallyFilled`).
@@ -215,7 +257,7 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   über `serve(Endpoints.x) { input -> … }` (rohe Ktor-Routen unter `/api` lässt `OpenApiTest` durchfallen). Neue
   Fehlercodes in `ErrorCodes`. Datenbank-Schema und interne Tabellen sind nie Vertrag.
 - **Gemeinsamer Kern** ([ADR 0021](docs/adr/0021-standalone-core.md)): Endpunkte, die auch das Handy beantwortet
-  (Tagebuch, Tage, Reaktionen, Kataloge, Profil, Vitals, Dauermedikation), gehören in `service/Operations`
+  (Tagebuch, Tage, Reaktionen, Kataloge, Profil, Vitals, Dauermedikation, Versuche), gehören in `service/Operations`
   – der Server registriert sie von dort, die App ruft sie lokal; das Client-Szenario in den Test-Fixtures muss jeden
   aufrufen. Regeln, die beide brauchen, nur in `core`; `core` bekommt Uhr und Zeitzone übergeben. Nur der Server:
   Konto, Geräte, Live-Ereignisse, Analyse (samt Vorschlägen für die Dauermedikation), Austeste, Labor, Dateien, Stehtest,
@@ -318,7 +360,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
 - Mantine 9: `Grid` nimmt `gap` (nicht `gutter`); `Select` hat die Rolle `combobox`; die Radios von `SegmentedControl`
   sind versteckt – im E2E das Label anklicken. Modale Dialoge erst nach `onExitTransitionEnd` leeren (`useModalItem`).
 - TanStack Table bleibt auf v8 (v9 hat eine neue API). Playwright bleibt auf 1.63 (vorinstalliertes Chromium).
-- ECharts: `visualMap` braucht `dimension`, wenn die Datenpunkte zusätzliche Spalten tragen; eine y-Achse pro Diagramm.
+- ECharts: `visualMap` braucht `dimension`, wenn die Datenpunkte zusätzliche Spalten tragen; eine y-Achse pro Diagramm. Bänder
+  (`markArea`) in Balkendiagrammen beginnen und enden an Achsenstrichen: ohne `axisTick.interval: 0` verschwindet, was zwischen zwei
+  Beschriftungen liegt.
 - Deutsche Prozentangaben aus `toLocaleString` enthalten ein geschütztes Leerzeichen (`18\u00a0%`).
 - i18next: `count` als Platzhalter löst Pluralformen aus (`key_one`/`key_other`) – für reine Zahlen andere Namen nehmen.
 - Analyse-Ergebnisse sind gecacht (Schlüssel: Parameter + höchste `rev` + Epoche, 10 min); Tests rufen Engines direkt.
@@ -378,9 +422,9 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
 - [ ] **Phase 3e – Abgleich** (ADR 0022): 3e-1 Server und `core` ✓ (#18), 3e-2 App ✓ (kaleb233/mcas-app-android#8), 3e-3
   Standalone-Daten mitnehmen (nach 3f)
-- [ ] **Phase 3f – Einfacher erfassen** (Pläne freigegeben 25.12.2026, ADR 0023, 0024): 3f-1 App: Energie jeden Tag ✓
+- [ ] **Phase 3f – Einfacher erfassen** (Pläne freigegeben 25.12.2026, ADR 0023–0025): 3f-1 App: Energie jeden Tag ✓
   (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓ (#19), 3f-3 in der App ✓
-  (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web (#21), dann 3f-5 in der App, 3f-6 Versuche in Server
-  und Web, 3f-7 in der App – Stand in `docs/roadmap.md`
+  (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web ✓ (#21), 3f-5 in der App ✓
+  (kaleb233/mcas-app-android#11), 3f-6 Versuche in Server und Web (#22), dann 3f-7 in der App – Stand in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

@@ -205,6 +205,67 @@ Grenzen zeigt der Vergleich dann bei bis zu 43 % der Änderungen einen Unterschi
 Geplante Einnahmen machen einen Tag nie zu einem beobachteten und kommen in der Auslöser-Analyse nicht vor. Als Störfaktor eines
 Austests zählt weiter jede Extra-Dosis (`IntakeRecord.beyondPlan`): ein Eintrag zusätzlich oder eine höhere Dosis als geplant.
 
+## Versuche: anders als sonst?
+
+Code: `core/analysis/TrialEvaluator.kt` (reine Funktion, läuft auch am Handy), `core/service/TrialService.kt`. Ein Versuch dauert ein paar
+Tage; gefragt ist, ob sie anders waren als die Tage davor und danach ([ADR 0025](adr/0025-trials.md)). Es geht um ganze Tage, nicht um
+Reaktionen nach Stunden, und nie darum, warum.
+
+- **Anzeichen:** Energie (−3 bis +3) und die drei Abendantworten Durst, Nacht, Beschwerden (−1, 0, +1). Wer abends nie antwortet, wird nur
+  an der Energie gemessen; dasselbe gilt für einen Versuch, zu dem die Abendantworten fehlen.
+- **Tage des Versuchs:** alle außer den ausgelassenen, dazu der Tag nach dem letzten, weil sich manches erst dann zeigt. Der Tag darauf
+  bleibt außen vor. Was über die **Nacht** gesagt wird, gehört zum Abend davor: Die Nacht vor dem ersten Tag zählt nicht zum Versuch, die
+  nach dem letzten schon.
+- **Gemacht oder nicht** sagt bei Mitteln auch, was genommen wurde. Bei einem Rhythmus (jeden zweiten Tag) gilt für die Tage dazwischen, was
+  mit der letzten fälligen Einnahme war; vor der ersten ist noch nichts versucht.
+- **Tage zum Vergleichen:** je Seite bis zu 14, die zu keinem anderen Versuch gehören. Je Seite müssen es mindestens 5 sein, sonst heißt es
+  **zu wenige Tage zum Vergleichen**. An mindestens zwei Dritteln der Versuchstage und der Tage jeder Seite muss es eine Antwort geben, sonst
+  heißt es **zu wenig eingetragen** (bei 70 % verdürbe eine fehlende Nacht einen Versuch über 3 Tage). Unterschied = Mittel im Versuch minus Mittel der beiden Seiten; langsame Trends heben sich so auf.
+- **War es an Vergleichstagen genauso** (gegessen, genommen, dieselbe Dosis, auch weggelassen), bleiben sie im Vergleich, und das Ergebnis
+  nennt ihre Zahl: Ein Unterschied sieht dann kleiner aus, als er ist, nie größer.
+- **Maßstab** ist der eigene Kalender, ab einem Jahr vor dem ersten Versuch: Dasselbe Muster aus Versuchstagen und Seiten wird an jede
+  andere Stelle gelegt, an der kein Versuch lief. Wie weit die Unterschiede dort streuen, sagt, was von selbst vorkommt, Schübe
+  eingeschlossen. Unter 25 solchen Stellen gibt es **noch keine Einordnung**; dafür braucht es rund neun Wochen mit Antworten, den Versuch
+  und die zwei Wochen danach eingerechnet, für längere Versuche mehr. Anzeichen, die sich fast nie ändern, bekämen einen zu engen Maßstab.
+  Gerechnet wird deshalb so, als hätte es 6 abweichende Tage mehr gegeben.
+- **Entschieden** wird über die Summe der vier Unterschiede, jeder in seinem Maßstab, gegen die t-Verteilung (zweiseitig 5 %). Die
+  Freiheitsgrade sind so viele, wie der Kalender unabhängige Abschnitte hat (Stellen ÷ 1,5 Versuchslängen, mindestens 3). Ein einzelnes
+  Anzeichen fällt nur mit einer strengeren Grenze auf (5 % geteilt durch die doppelte Zahl der Anzeichen).
+- **Wiederholungen** derselben Sache (dieselbe Dosis, derselbe Name) werden gemittelt; der Zufall mittelt sich heraus, der Unterschied
+  bleibt. Haben Handy und Server ohne Verbindung dieselbe Sache für dieselben Tage gestartet, zählen die Tage einmal.
+- **Erst wenn die Tage danach vorbei sind**, wird eingeordnet, bis dahin stehen dort nur Zahlen. Ein neuer Versuch beendet die Zeit danach.
+
+**Kalibrierung** (`TrialEvaluatorTest`, 13 Fälle: 45 bis 365 Tage Vorlauf, ein bis drei Versuche zu 3 bis 14 Tagen, ruhige und schubweise
+Verläufe, seltene Anzeichen, ausgelassene Tage, bevorzugt fehlende ruhige Tage): Ohne Effekt wird in 2–7 % der Fälle etwas gesehen, der
+Test verlangt ≤ 10 %. **Trennschärfe** bei einem mittleren Unterschied (eine Stufe weniger Energie, dazu deutlich öfter Durst, schlechte
+Nächte und Beschwerden), 90 Tage Vorlauf, Spanne über ruhige bis schubweise Verläufe:
+
+| Versuche zu je 5 Tagen | mit allen vier Antworten | nur mit der Energie |
+|---|---|---|
+| einer | 27–37 % | 14–18 % |
+| zwei | 44–60 % | 22–32 % |
+| drei | 58–75 % | 37–49 % |
+
+Drei Versuche zu je 3 Tagen finden ihn in 63 % der Fälle, einer über 14 Tage in 35 %. **Wiederholen schlägt Verlängern**, und „kein klarer
+Unterschied“ nach einem einzelnen Versuch heißt wenig; die Oberfläche sagt beides.
+
+**In der übrigen Auswertung:** Ein Versuchs-Lebensmittel zählt in Auslöser-Suche und Austest wie gegessen: in der Mahlzeit bis zwei Stunden
+um seine Uhrzeit, sonst für sich; ohne Uhrzeit nur bei den guten und schlechten Tagen. Steht es am selben Tag in einer Mahlzeit, zählt nur
+die. Es macht einen Tag nie zu einem beobachteten, und eine Stufe eines Austests ist es nie. Ein Versuch mit einem Mittel steht neben der
+Dauermedikation und ist keine Änderung der Therapie: kein Vorher/Nachher, aber ab 7 Tagen Blockgrenzen an Anfang und Ende. Kürzere
+trennen nichts: Ein paar schlechte Tage ohne ein Mittel machen in der Simulation (2–8 % Fehlalarme) nichts zum Auslöser. Bleibt die Person
+danach dabei und ändert die Dauermedikation, ist das eine Änderung wie jede andere; die Tage des Versuchs liegen dann in keinem der beiden
+Fenster, ob sie davor endeten, mit ihr oder erst danach: Solange anders dosiert wird, ist über die neue Dosis nichts bekannt. Vorher/Nachher und Austeste nennen einen Versuch in ihrem
+Zeitraum als Störfaktor. Ein geplanter Versuch, der nach einer schweren Reaktion nicht begonnen hat, zählt nirgends.
+
+**Sicherheit** (`core/analysis/Safety.kt`, gemeinsam mit dem Austest): Reaktionen ab Grad 3 und Beschwerden an Atemwegen oder Kreislauf
+während eines Versuchs oder am Tag danach gehören zu dem, was versucht wurde, auch wenn es kein Lebensmittel war; bei einem Mittel gleich
+in welcher Dosis, und auch unter einem zweiten Eintrag mit demselben Namen. Es zählt, wann etwas war (`Moment`): ein Symptom in seinem
+Augenblick, eine Reaktion ab Grad 3 solange sie dauert (ohne Ende sechs Stunden), weil niemand sagt, wann sie so schwer wurde, ein
+nachgetragener Atemwegs- oder Kreislauf-Tag irgendwann an seinem Tag, höchstens bis zu seiner Uhrzeit oder dem Eintragen. Ein weiterer
+Versuch damit verlangt eine Bestätigung für alles davon, und ein schon geplanter beginnt nicht. Sie gilt für die Einträge, die die Person
+dabei gesehen hat, so schwer sie da waren, und für das, was da schon vorbei war (`Confirmation`). Was danach kommt, deckt sie nie.
+
 ## Austesten: Auswertung der Stufen
 
 Code: `analysis/ChallengeEvaluator.kt`, `analysis/Safety.kt`. Alles ist Vorschlag – Ergebnisse bestätigt, Urteile setzt
@@ -343,15 +404,17 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   Rest, alle Vorkommen im Seitenpanel), Gute & schlechte Tage, Zusammenhänge (Heatmap + stärkste Paare).
 - **Übersicht** (`/overview`): 7 Tage gegen die Vorwoche (Mittelwerte nur, wenn beide Wochen an mindestens 5 und etwa gleich vielen
   Tagen einen Wert haben), Hinweise der Analyse, letzte Reaktionen.
-- **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“.
-- **Austesten** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
-- **Medikamente → Dauermedikation**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel und Austeste.
+- **Lebensmittel**: gegessen, zuletzt, Anteil mit Reaktion danach und Einordnung je Lebensmittel; „im Austest“, „im Versuch“.
+- **Versuche** (`/trials`): was läuft, was auf Vergleichstage wartet, was geht und was nicht; je Sache alle Tage auf einen Blick, Zahlen,
+  Ergebnis und eigenes Urteil. Der laufende Versuch steht oben im Tagebuch.
+- **Versuche → Austest in Stufen** (`/challenges`): Assistent, Stufen mit Vorschlag, Zufallsrate und Störfaktoren, Abschluss.
+- **Medikamente → Dauermedikation**: Zeitleiste, Einnahmetreue, Vorher/Nachher; Trends zeigen Phasenwechsel, Versuche und Austeste.
 - **Labor & Dokumente** (`/labs`): Verlauf je Test, Tryptase-Regel; die Regel steht auch bei der verknüpften Reaktion.
 - **Vitals** (`/vitals`): Ruhewerte je Lage mit Einzelmessungen, Stehtests mit Puls- und Blutdruck-Befund; Ruhepuls
   und Blutdruck auch in Trends, Tabelle und Zusammenhängen.
 - API: `/api/analysis/triggers` (+ `/{key}`), `/api/analysis/days`, `/api/analysis/correlations`,
   `/api/analysis/foods`, `/api/analysis/medications`, `/api/overview`, `/api/challenges/{id}/evaluation`,
-  `/api/challenges/precheck`, `/api/labs/report`, `/api/vitals/report`, `/api/stand-tests/{id}/evaluation`,
+  `/api/challenges/precheck`, `/api/trials` (+ `/check`, `/{id}/report`), `/api/labs/report`, `/api/vitals/report`, `/api/stand-tests/{id}/evaluation`,
   `/api/stand-tests/precheck`. Analyse-Ergebnisse werden je Parameter und Datenstand 10 Minuten zwischengespeichert;
   Änderungen an Austesten, Laborwerten, Dateien und Stehtests zählen dabei nicht als neuer Datenstand,
   Einzelmessungen nur für die Zusammenhänge.
@@ -367,6 +430,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
   (14–25 % Fehlalarme bei ~4 Blöcken je Seite) und Routinetage statt beobachteter Tage (ergebnisunabhängig).
 - Energie im Vorher/Nachher (Phase 3f): urteilt nur, wenn beide Zeiträume gut und etwa gleich oft gefüllt sind; geplant war
   derselbe Vergleich ohne diese Bedingung, der bei selektivem Eintragen bis zu 43 % Fehlalarme gibt.
+- Versuche (Phase 3f): etwas weniger Trennschärfe als im Entwurf (zwei Versuche 44–60 % statt 50–66 %), weil Anzeichen, die sich fast nie
+  ändern, sonst zu viele Fehlalarme gaben.
 - Tryptase-Regel (Phase 4b): „≥“ statt „>“ aus der Skizze, wie im Konsens („mindestens 20 % + 2“); Basis ist der
   nächste Wert ohne Reaktion in den 24 h davor, nicht einfach der nächste.
 - Stehtest (Phase 4c): Puls-Kriterium erst ab zwei Messungen ≥ 30 (eine Spitze heißt „nicht eindeutig“), „entspricht“
@@ -383,6 +448,8 @@ Mit den Testdaten (`fixtures/make_fixture.py`, 120 Tage, eingebaute Auslöser) l
 - SYMPTOM-Tags aus der App tragen nur die Erfassungszeit; Latenzen auf ihrer Basis sind ungenau.
 - Vorher/Nachher ist ein Vorher-Nachher-Vergleich einer Person: Trends, Jahreszeiten und andere Änderungen können
   einen Unterschied erzeugen oder verdecken; mit 4 Wochen je Seite werden nur große Änderungen sichtbar.
+- Ein Versuch vergleicht Selbsteinschätzungen, und die Person weiß, dass sie gerade etwas ausprobiert. Unter 5 Tagen je Seite, bei vielen
+  Lücken oder dicht aufeinanderfolgenden Versuchen gibt es nur Zahlen.
 - Bei häufigen Reaktionen sagt eine Reaktion im 72-h-Fenster einer Austest-Stufe wenig; die Zufallsrate zeigt, wie
   wenig.
 - Die Tryptase-Regel hängt an gut erfassten Zeitpunkten: Ohne Abnahmezeit und verknüpfte Reaktion fehlt die
