@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 
 /** Query keys the journal and its derived views use (same as the write hooks refresh). */
-const ENTRY_KEYS: QueryKey[] = [['day'], ['days'], ['episodes'], ['timeline'], ['analysis'], ['overview'], ['challenges'], ['vitals']];
+const ENTRY_KEYS: QueryKey[] = [['day'], ['days'], ['episodes'], ['timeline'], ['analysis'], ['overview'], ['challenges'], ['trials'], ['vitals']];
 
 const KEYS_BY_TABLE: Record<string, QueryKey[]> = {
   drink_entries: ENTRY_KEYS,
@@ -21,9 +21,11 @@ const KEYS_BY_TABLE: Record<string, QueryKey[]> = {
   usual_meals: [['catalog'], ['day']],
   lab_tests: [['catalog'], ['labs']],
   // The intakes of the standing medication are worked out from the phases, wherever a day is shown.
-  medication_schedules: [['schedules'], ['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['overview'], ['vitals']],
-  intake_exceptions: [['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['vitals']],
-  food_challenges: [['challenges'], ['overview']],
+  medication_schedules: [['schedules'], ['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['trials'], ['overview'], ['vitals']],
+  intake_exceptions: [['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['trials'], ['vitals']],
+  food_challenges: [['challenges'], ['overview'], ['trials']],
+  // What is tried counts as eaten or taken, and shows on its days.
+  trials: [['trials'], ['day'], ['days'], ['timeline'], ['analysis'], ['challenges'], ['overview'], ['vitals']],
   lab_results: [['labs'], ['day']],
   attachments: [['attachments'], ['files'], ['day'], ['labs']],
   vital_entries: [['vitals'], ['day'], ['days'], ['timeline'], ['analysis']],

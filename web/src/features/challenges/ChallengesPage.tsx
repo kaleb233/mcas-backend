@@ -12,6 +12,7 @@ import { TOLERANCE_COLORS } from '../../lib/colors';
 import { formatDateShort } from '../../lib/dates';
 import type { ChallengesSearch } from '../../router';
 import { ChallengeWizard } from './ChallengeWizard';
+import { TrialTabs } from '../trials/TrialsPage';
 import { StatusBadge, VerdictBadge } from './parts';
 
 export function ChallengesPage() {
@@ -36,7 +37,7 @@ export function ChallengesPage() {
   return (
     <>
       <PageHeader
-        title={t('challenges.title')}
+        title={t('trials.title')}
         subtitle={t('challenges.subtitle')}
         right={
           <Button leftSection={<IconPlus size={18} />} onClick={() => setWizardOpen(true)}>
@@ -44,6 +45,7 @@ export function ChallengesPage() {
           </Button>
         }
       />
+      <TrialTabs value="challenges" />
       {list.length === 0 && !challenges.isLoading && (
         <Alert color="teal" variant="light" icon={<IconInfoCircle size={18} />}>
           {t('challenges.empty')}

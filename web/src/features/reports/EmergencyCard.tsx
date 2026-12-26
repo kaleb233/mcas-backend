@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { CatalogDto, ProfileDto, ScheduleDto } from '../../api/types.gen';
+import type { CatalogDto, ProfileDto, ScheduleDto, TrialDto } from '../../api/types.gen';
 import i18n from '../../i18n';
+import { today } from '../../lib/dates';
 import { cardIntolerances, sortIntolerances } from '../../lib/profile';
 import { fitWhole } from '../../lib/reports';
 
@@ -132,10 +133,20 @@ export function CardFaces({
   );
 }
 
-/** The A6 sheet with everything; it grows (and continues on the next page) instead of cutting anything off. */
-export function SupplementSheet({ profile, catalog, phases }: { profile: ProfileDto; catalog?: CatalogDto; phases: ScheduleDto[] }) {
+/**
+ * The A6 sheet with everything; it grows (and continues on the next page) instead of cutting anything off. [tried] are the
+ * medications that are part of a trial now: what is really taken is what matters here.
+ */
+export function SupplementSheet({ profile, catalog, phases, tried }: { profile: ProfileDto; catalog?: CatalogDto; phases: ScheduleDto[]; tried: TrialDto[] }) {
   const both = useBilingual();
   const meds = new Map((catalog?.medications ?? []).map((med) => [med.id, med]));
+  const amount = (dose: number | null, medicationId: string | null) => (dose === null ? '' : `${dose.toLocaleString('de-DE')} ${meds.get(medicationId ?? '')?.unit ?? ''}`.trim());
+  const onTop = tried.filter((trial) => !phases.some((phase) => phase.medicationDefId === trial.medicationDefId));
+  // At its own times it is not taken as often as the plan beside it says.
+  const plan = (trial: TrialDto) => [amount(trial.dose, trial.medicationDefId), trial.times.length > 0 ? both('card.timesPerDay', { n: trial.times.length }) : ''].filter(Boolean).join(', ');
+  // On a day left out it is as usual, and that may be today.
+  const exception = (trial: TrialDto) =>
+    trial.skippedDates.includes(today()) ? `, ${both(trial.kind === 'MEDICATION' ? 'card.trialNotOn' : 'card.trialUsualOn', { date: formatDate(today()) })}` : '';
   const intolerances = sortIntolerances(profile.intolerances);
   return (
     <div className="mcas-ec-sheet" data-testid="card-sheet">
@@ -191,18 +202,44 @@ export function SupplementSheet({ profile, catalog, phases }: { profile: Profile
         </>
       )}
 
-      {phases.length > 0 && (
+      {(phases.length > 0 || onTop.length > 0) && (
         <>
           <h3>{both('card.regularMeds')}</h3>
           {phases.map((phase) => {
             const med = meds.get(phase.medicationDefId);
+            const trial = tried.find((item) => item.medicationDefId === phase.medicationDefId);
             return (
               <p key={phase.id}>
                 <span className="strong">{med?.name ?? '?'}</span>
-                {phase.dose !== null ? ` ${phase.dose.toLocaleString('de-DE')} ${med?.unit ?? ''}` : ''}
+                {phase.dose !== null ? ` ${amount(phase.dose, phase.medicationDefId)}` : ''}
                 {phase.timesPerDay ? `, ${both('card.timesPerDay', { n: phase.timesPerDay })}` : ''}
                 {(phase.everyDays ?? 1) > 1 ? `, ${both('card.everyDays', { n: phase.everyDays })}` : ''}
                 {med?.excipients ? ` (${both('card.excipients')}: ${med.excipients})` : ''}
+                {trial && (
+                  <>
+                    {' – '}
+                    <span className="strong">
+                      {both(trial.kind === 'OMIT' ? 'card.trialWithout' : 'card.trialDose', { plan: plan(trial), until: formatDate(trial.endDate) })}
+                      {exception(trial)}
+                    </span>
+                  </>
+                )}
+              </p>
+            );
+          })}
+          {onTop.map((trial) => {
+            const med = meds.get(trial.medicationDefId ?? '');
+            return (
+              <p key={trial.id}>
+                <span className="strong">{med?.name ?? '?'}</span>
+                {trial.dose !== null ? ` ${amount(trial.dose, trial.medicationDefId)}` : ''}
+                {trial.times.length > 0 ? `, ${both('card.timesPerDay', { n: trial.times.length })}` : ''}
+                {trial.everyDays > 1 ? `, ${both('card.everyDays', { n: trial.everyDays })}` : ''}
+                {med?.excipients ? ` (${both('card.excipients')}: ${med.excipients})` : ''} –{' '}
+                <span className="strong">
+                  {both('card.trialNew', { until: formatDate(trial.endDate) })}
+                  {exception(trial)}
+                </span>
               </p>
             );
           })}

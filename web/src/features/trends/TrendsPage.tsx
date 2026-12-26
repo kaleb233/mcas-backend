@@ -1,7 +1,7 @@
 import { Group, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Title, useComputedColorScheme } from '@mantine/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useChallenges, useDays, useSchedules } from '../../api/hooks';
+import { useCatalog, useChallenges, useDays, useSchedules, useTrials } from '../../api/hooks';
 import { EChart, type ChartOption } from '../../components/EChart';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
@@ -9,6 +9,7 @@ import { plannedEnd } from '../../lib/challenges';
 import { energyColor } from '../../lib/colors';
 import { dateRange, formatDateShort, shiftDate, today } from '../../lib/dates';
 import { average, movingAverage, round } from '../../lib/stats';
+import { trialName } from '../../lib/trials';
 import { POSITIONS, primaryPosition, restingOf, type Position } from '../../lib/vitals';
 
 type Range = '30' | '90' | '180' | '365';
@@ -23,6 +24,7 @@ export function TrendsPage() {
   const catalog = useCatalog();
   const schedules = useSchedules();
   const challenges = useChallenges();
+  const trials = useTrials();
   const [showBands, setShowBands] = useState(true);
   const [chosenPosition, setChosenPosition] = useState<Position | null>(null);
   const locale = currentLocale();
@@ -60,8 +62,16 @@ export function TrendsPage() {
         label: t('trends.challengeBand', { name: food }),
       });
     }
-    return { lines, areas };
-  }, [schedules.data, challenges.data, catalog.data, from, to, t]);
+    for (const trial of (trials.data ?? []).flatMap((group) => group.trials.filter((item) => !item.held))) {
+      if (trial.endDate < from || trial.startDate > to) continue;
+      areas.push({
+        from: index.get(trial.startDate < from ? from : trial.startDate) ?? 0,
+        to: index.get(trial.endDate > to ? to : trial.endDate) ?? 0,
+        label: t('trends.trialBand', { name: trialName(trial, catalog.data, t, locale) }),
+      });
+    }
+    return { lines, areas: areas.sort((a, b) => a.from - b.from) };
+  }, [schedules.data, challenges.data, trials.data, catalog.data, from, to, t, locale]);
 
   const series = useMemo(() => {
     const byDate = new Map((days.data ?? []).map((d) => [d.date, d]));
@@ -257,10 +267,16 @@ interface Marks {
   areas: { from: number; to: number; label: string }[];
 }
 
-/** Adds phase lines and challenge bands to the first series (category indices on the x-axis). */
-function withMarks(option: ChartOption, marks: Marks): ChartOption {
+/** Room for a name above a band is scarce, and the next one begins soon. */
+const short = (name: string) => (name.length > 26 ? `${name.slice(0, 25)}…` : name);
+
+/** Adds phase lines and the bands of trials and challenges to the first series (category indices on the x-axis). */
+function withMarks(option: ChartOption, marks: Marks, dark: boolean): ChartOption {
   const series = (option.series as Record<string, unknown>[] | undefined) ?? [];
   if (series.length === 0) return option;
+  const labels = (option.xAxis as { data?: unknown[] } | undefined)?.data ?? [];
+  // At the edges the name of a band goes inwards, or it would be cut off.
+  const place = (area: Marks['areas'][number]) => (area.to > labels.length * 0.9 ? 'insideTopRight' : area.from < labels.length * 0.1 ? 'insideTopLeft' : 'insideTop');
   const first = {
     ...series[0],
     markLine: {
@@ -273,15 +289,19 @@ function withMarks(option: ChartOption, marks: Marks): ChartOption {
     markArea: {
       silent: true,
       itemStyle: { color: 'rgba(25, 118, 210, 0.10)' },
-      label: { fontSize: 9, position: 'insideTop' },
-      data: marks.areas.map((area) => [{ xAxis: area.from, name: area.label }, { xAxis: area.to }]),
+      label: { fontSize: 9, color: dark ? '#64b5f6' : '#1565c0', textBorderWidth: 0 },
+      // Neighbours in two lines, so that their names stay apart.
+      data: marks.areas.map((area, index) => [{ xAxis: area.from, name: short(area.label), label: { position: place(area), distance: index % 2 ? 17 : 5 } }, { xAxis: area.to }]),
     },
   };
-  return { ...option, series: [first, ...series.slice(1)] };
+  // With bars, bands begin and end at ticks: one for each day, or a short trial would vanish between two labels.
+  const xAxis = { ...(option.xAxis as Record<string, unknown> | undefined), axisTick: { show: false, interval: 0 } };
+  return { ...option, xAxis, series: [first, ...series.slice(1)] };
 }
 
 function ChartCard({ title, option, marks, right }: { title: string; option: ChartOption; marks: Marks | null; right?: ReactNode }) {
-  const shown = useMemo(() => (marks && (marks.lines.length > 0 || marks.areas.length > 0) ? withMarks(option, marks) : option), [option, marks]);
+  const dark = useComputedColorScheme('light') === 'dark';
+  const shown = useMemo(() => (marks && (marks.lines.length > 0 || marks.areas.length > 0) ? withMarks(option, marks, dark) : option), [option, marks, dark]);
   return (
     <Paper className="mcas-card" p="md">
       <Group justify="space-between" mb="xs">

@@ -68,7 +68,7 @@ export function TherapyPanel() {
           {t('therapy.noPhases')}
         </Alert>
       )}
-      {catalog.data && current.length > 0 && <StandingCards items={current} catalog={catalog.data} adherence={adherence} onOpen={editing.open} />}
+      {catalog.data && <StandingCards items={current} catalog={catalog.data} adherence={adherence} onOpen={editing.open} />}
       {phases.length > 0 && (
         <Paper className="mcas-card" p="md">
           <Title order={5} mb="sm">
@@ -335,7 +335,7 @@ function PhaseTimeline({ phases, catalog }: { phases: ScheduleDto[]; catalog: Ca
 
 type Metric = 'burden' | 'energy';
 
-const SEGMENT_COLORS: Record<string, string> = { EARLIER: '#cfd8dc', BEFORE: '#e65100', RAMP_UP: '#90a4ae', AFTER: '#006b5e' };
+const SEGMENT_COLORS: Record<string, string> = { EARLIER: '#cfd8dc', BEFORE: '#e65100', TRIAL: '#b39ddb', RAMP_UP: '#90a4ae', AFTER: '#006b5e' };
 
 const CATEGORY_ICONS: Record<string, ReactNode> = {
   LOWER: <IconArrowDownRight size={12} />,
@@ -483,7 +483,8 @@ function BeforeAfterCard({ change, catalog }: { change: TherapyChangeDto; catalo
             {change.confounders.map((item, index) => (
               <List.Item key={`${item.kind}-${index}`}>
                 {t(`therapy.confounders.${item.kind}`, {
-                  name: name(item.refId),
+                  // Of something in everyday life the title comes along.
+                  name: item.kind === 'TRIAL' && !item.refId ? item.detail : item.detail === 'OMIT' ? t('trials.without', { name: name(item.refId) }) : name(item.refId),
                   kind: item.detail ? t(`therapy.kinds.${item.detail}`, { defaultValue: item.detail }) : '',
                   date: item.date ? formatDateShort(item.date, locale) : '',
                   side: item.detail ? t(`therapy.${item.detail === 'BEFORE' ? 'beforeShort' : 'afterShort'}`) : '',

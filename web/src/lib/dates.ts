@@ -19,6 +19,11 @@ export function timestampAt(date: string, time: string): number {
   return dayjs(`${date}T${time}`).valueOf();
 }
 
+/** The day of a moment in the browser's time zone. */
+export function dateOf(timestamp: number): string {
+  return dayjs(timestamp).format(ISO);
+}
+
 /** "HH:mm" in the browser's time zone. */
 export function timeOf(timestamp: number | null | undefined): string {
   return timestamp === null || timestamp === undefined ? '' : dayjs(timestamp).format('HH:mm');

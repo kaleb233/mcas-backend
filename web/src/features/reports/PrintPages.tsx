@@ -2,11 +2,12 @@ import { Alert, Button, Group, Loader, Text } from '@mantine/core';
 import { IconPrinter, IconX } from '@tabler/icons-react';
 import { Outlet, useNavigate } from '@tanstack/react-router';
 import dayjs from 'dayjs';
+import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../api/client';
-import { useCatalog, useDoctorReport, useMe, useProfile, useSchedules } from '../../api/hooks';
-import type { CatalogDto, DoctorReportDto, ProfileDto } from '../../api/types.gen';
+import { useCatalog, useDoctorReport, useMe, useProfile, useSchedules, useTrials } from '../../api/hooks';
+import type { CatalogDto, DoctorReportDto, ProfileDto, TrialDto } from '../../api/types.gen';
 import { EChart, type ChartOption } from '../../components/EChart';
 import i18n, { currentLocale } from '../../i18n';
 import { formatMinutes, formatNumber, keyLabel } from '../../lib/analysis';
@@ -17,6 +18,7 @@ import { sortIntolerances } from '../../lib/profile';
 import { defaultJob, loadJob, reportTitle, type ReportJob } from '../../lib/reports';
 import { isRunning, planText } from '../../lib/standing';
 import { symptomName } from '../../lib/symptoms';
+import { appliesNow, isOver, resultWords, triedMedications, trialName } from '../../lib/trials';
 import { CardFaces, SupplementSheet } from './EmergencyCard';
 
 /** Print pages live outside the app frame (it would shift the paper); they still need a session. */
@@ -84,9 +86,11 @@ export function PrintCardPage() {
   const profile = useProfile();
   const catalog = useCatalog();
   const schedules = useSchedules();
+  const trials = useTrials();
   const root = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
-  const loaded = Boolean(profile.data && catalog.data && schedules.data);
+  const loaded = Boolean(profile.data && catalog.data && schedules.data && trials.data);
+  const phases = (schedules.data ?? []).filter((phase) => isRunning(phase, today()));
   const ready = useReady(loaded, root);
   useEffect(() => {
     document.title = t('reports.cardTitle');
@@ -100,7 +104,12 @@ export function PrintCardPage() {
       {loaded && profile.data && (
         <div className="mcas-ec-page" ref={root} data-ready={ready ? 'true' : undefined} data-testid="print-card">
           <CardFaces profile={profile.data} onOverflow={setOverflow} />
-          <SupplementSheet profile={profile.data} catalog={catalog.data} phases={(schedules.data ?? []).filter((phase) => isRunning(phase, today()))} />
+          <SupplementSheet
+            profile={profile.data}
+            catalog={catalog.data}
+            phases={phases}
+            tried={triedMedications(trials.data ?? [], phases)}
+          />
           <div className="mcas-ec-check">
             <div className="line" />
             {de('card.checkLine')} / {en('card.checkLine')}
@@ -194,6 +203,18 @@ function ProfileBlock({ profile, report, catalog }: { profile: ProfileDto; repor
   const { t } = useTranslation();
   const meds = new Map(catalog.medications.map((med) => [med.id, med]));
   const none = t('reports.print.none');
+  // What is tried at the end of the period is not taken as the phases say.
+  const tried = report.medicationTrials.filter((trial) => trial.startDate <= report.to && !isOver(trial, report.to) && appliesNow(trial, report.runningPhases));
+  const regular = [
+    ...report.runningPhases.map((phase) => {
+      const med = meds.get(phase.medicationDefId);
+      const trial = tried.find((item) => item.medicationDefId === phase.medicationDefId);
+      return `${med?.name ?? '?'} ${planText(phase, med?.unit ?? '', t, currentLocale())}${trial ? ` (${triedText(trial, meds, t, currentLocale())})` : ''}`;
+    }),
+    ...tried
+      .filter((trial) => !report.runningPhases.some((phase) => phase.medicationDefId === trial.medicationDefId))
+      .map((trial) => `${meds.get(trial.medicationDefId ?? '')?.name ?? '?'} ${triedText(trial, meds, t, currentLocale())}`),
+  ];
   return (
     <table className="kv keep">
       <tbody>
@@ -208,14 +229,7 @@ function ProfileBlock({ profile, report, catalog }: { profile: ProfileDto; repor
         <tr>
           <td>{t('reports.print.regular')}</td>
           <td>
-            {report.runningPhases.length === 0
-              ? none
-              : report.runningPhases
-                  .map((phase) => {
-                    const med = meds.get(phase.medicationDefId);
-                    return `${med?.name ?? '?'} ${planText(phase, med?.unit ?? '', t, currentLocale())}`;
-                  })
-                  .join('; ')}
+            {regular.length === 0 ? none : regular.join('; ')}
           </td>
         </tr>
         <tr>
@@ -428,6 +442,13 @@ function ReactionsSection({ report, catalog, includeNotes }: { report: DoctorRep
   );
 }
 
+/** "im Versuch: 40 mg · 08:00", or that it was left out. */
+function triedText(trial: TrialDto, meds: Map<string, CatalogDto['medications'][number]>, t: TFunction, locale: string): string {
+  if (trial.kind === 'OMIT') return t('reports.print.triedWithout');
+  const plan = planText({ dose: trial.dose, timesPerDay: null, times: trial.times, everyDays: trial.everyDays }, meds.get(trial.medicationDefId ?? '')?.unit ?? '', t, locale);
+  return t('reports.print.triedPlan', { plan });
+}
+
 function MedicationsSection({ report, catalog }: { report: DoctorReportDto; catalog: CatalogDto }) {
   const { t } = useTranslation();
   const locale = currentLocale();
@@ -462,7 +483,7 @@ function MedicationsSection({ report, catalog }: { report: DoctorReportDto; cata
         </table>
       )}
       {report.medications.some((use) => use.assumed) && <p className="small muted">{t('reports.print.assumedNote')}</p>}
-      {report.phases.length > 0 && (
+      {(report.phases.length > 0 || report.medicationTrials.length > 0) && (
         <>
           <h3>{t('reports.print.phases')}</h3>
           <table>
@@ -497,6 +518,16 @@ function MedicationsSection({ report, catalog }: { report: DoctorReportDto; cata
                   </tr>
                 );
               })}
+              {report.medicationTrials.map((trial) => (
+                <tr key={trial.id}>
+                  <td>{meds.get(trial.medicationDefId ?? '')?.name ?? '?'}</td>
+                  <td>
+                    {formatDateShort(trial.startDate, locale)} – {formatDateShort(trial.endDate, locale)}
+                  </td>
+                  <td>{triedText(trial, meds, t, locale)}</td>
+                  <td>–</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </>
@@ -665,6 +696,44 @@ function TriggersSection({ report, catalog }: { report: DoctorReportDto; catalog
             </tbody>
           </table>
           <p className="small muted">{t('reports.print.challengeNote')}</p>
+        </>
+      )}
+      {report.trials.length > 0 && (
+        <>
+          <h3>{t('reports.print.trials')}</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>{t('reports.print.tried')}</th>
+                <th>{t('reports.print.trialDays')}</th>
+                <th>{t('reports.print.compared')}</th>
+                <th>{t('reports.print.verdict')}</th>
+              </tr>
+            </thead>
+            {report.trials.map((group) => {
+              const taken = group.trials.filter((trial) => trial.startDate <= today() && !trial.held);
+              return (
+                <tbody key={group.trialId} style={{ breakInside: 'avoid' }}>
+                  {taken.map((trial, index) => (
+                    <tr key={trial.id}>
+                      {index === 0 && <td rowSpan={taken.length}>{trialName(trial, catalog, t, locale)}</td>}
+                      <td>
+                        {formatDateShort(trial.startDate, locale)} – {formatDateShort(trial.endDate, locale)}
+                      </td>
+                      {index === 0 && (
+                        <td rowSpan={taken.length}>
+                          {resultWords(group, t) || '–'}
+                          {group.safety.required ? <div className="alert">{t('reports.print.doctor')}</div> : null}
+                        </td>
+                      )}
+                      <td>{trial.verdict ? t(`trials.verdicts.${trial.verdict}`) : !isOver(trial, today()) ? t('trials.states.RUNNING') : '–'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+          </table>
+          <p className="small muted">{t('reports.print.trialsNote')}</p>
         </>
       )}
     </Section>

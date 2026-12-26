@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
+import { dateOf } from './dates';
 
 /** Where a regular medication stands: taken now, off until a day or until further notice, starting later, or over. */
 export type MedicationState = 'RUNNING' | 'PAUSED' | 'PLANNED' | 'ENDED';
@@ -32,6 +33,17 @@ export function regularMedication(phases: ScheduleDto[], today: string): Regular
 /** Taken on [today] and not switched off. */
 export function isRunning(phase: ScheduleDto, today: string): boolean {
   return phase.startDate <= today && (phase.endDate === null || phase.endDate >= today) && !phase.countsUntil;
+}
+
+/** Whether [medicationId] is taken regularly on [day]: not any more on the one on which it was switched off. */
+export function isTaken(schedules: ScheduleDto[], medicationId: string, day: string): boolean {
+  return schedules.some(
+    (phase) =>
+      phase.medicationDefId === medicationId &&
+      phase.startDate <= day &&
+      (phase.endDate === null || phase.endDate >= day) &&
+      (!phase.countsUntil || day < dateOf(phase.countsUntil)),
+  );
 }
 
 /** The regular medications by state (running first) and name. */
@@ -80,8 +92,8 @@ export function byMedication(intakes: StandingIntakeDto[]): { medicationId: stri
 }
 
 /**
- * The planned intakes before a reaction, one line per medication and planned dose: that a dose was changed the day before
- * is what the person looks for.
+ * The planned intakes of a day or before a reaction, one line per medication and planned dose: that a dose was changed is
+ * what the person looks for.
  */
 export function byPlan(intakes: StandingIntakeDto[]): { medicationId: string; dose: number | null; intakes: StandingIntakeDto[] }[] {
   return byMedication(intakes).flatMap(({ medicationId, intakes: list }) =>

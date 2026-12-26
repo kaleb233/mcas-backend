@@ -22,6 +22,7 @@ import { useDay, useSaveEntry, useTimeline } from '../../api/hooks';
 import type { EpisodeDto, SymptomEntryDto } from '../../api/types.gen';
 import { shiftDate, timeOf, timestampAt } from '../../lib/dates';
 import { GRADE_COLORS, nextSeverity, ORGAN_COLORS, ORGAN_SYSTEMS, symptomName } from '../../lib/symptoms';
+import { triedFoods } from '../../lib/trials';
 import type { FormProps } from './EntryModal';
 import { defaultTime, FormActions, useSubmit } from './formParts';
 
@@ -177,7 +178,7 @@ export function EpisodeForm({ date, entry, catalog, onDone }: FormProps<EpisodeD
   const tagById = useMemo(() => new Map(catalog.tags.map((tag) => [tag.id, tag])), [catalog.tags]);
   const foodById = useMemo(() => new Map(catalog.foods.map((food) => [food.id, food])), [catalog.foods]);
 
-  const recentFoods = [...new Set(history.data?.meals.flatMap((meal) => meal.foodIds) ?? [])];
+  const recentFoods = [...new Set([...(history.data?.meals.flatMap((meal) => meal.foodIds) ?? []), ...triedFoods(history.data?.trials ?? [], startTs - 24 * HOUR, startTs)])];
   const recentTags = [
     ...new Set(
       history.data?.dayTags.map((dayTag) => dayTag.tagId).filter((id) => tagById.get(id)?.category !== 'SYMPTOM') ?? [],

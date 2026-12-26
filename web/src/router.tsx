@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router';
 import type { EntryKind } from './api/hooks';
 import { AppLayout } from './components/AppLayout';
+import { PageError } from './components/PageError';
 import { LoginPage, SetupPage } from './features/auth/AuthPages';
 import { ChallengeDetailPage } from './features/challenges/ChallengeDetailPage';
 import { ChallengesPage } from './features/challenges/ChallengesPage';
@@ -10,6 +11,8 @@ import { ReactionsPage } from './features/reactions/ReactionsPage';
 import { JournalPage } from './features/journal/JournalPage';
 import { SettingsPage, type SettingsTab } from './features/settings/SettingsPage';
 import { TablePage } from './features/table/TablePage';
+import { TrialPage } from './features/trials/TrialPage';
+import { TrialsPage } from './features/trials/TrialsPage';
 
 const ENTRY_KINDS: EntryKind[] = ['drink', 'meal', 'medication', 'tag', 'night', 'symptom', 'episode', 'vital'];
 const SETTINGS_TABS: SettingsTab[] = ['data', 'backups', 'catalogs', 'devices', 'account', 'appearance', 'about'];
@@ -100,6 +103,22 @@ const challengesRoute = createRoute({
 });
 
 const challengeRoute = createRoute({ getParentRoute: () => appRoute, path: '/challenges/$challengeId', component: ChallengeDetailPage });
+
+export interface TrialsSearch {
+  /** Opens the form for a trial with this food. */
+  food?: string;
+}
+
+const trialsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/trials',
+  validateSearch: (search: Record<string, unknown>): TrialsSearch => ({
+    food: typeof search.food === 'string' && /^[\w-]+$/.test(search.food) ? search.food : undefined,
+  }),
+  component: TrialsPage,
+});
+
+const trialRoute = createRoute({ getParentRoute: () => appRoute, path: '/trials/$trialId', component: TrialPage });
 export interface ReactionsSearch {
   /** Opens this reaction. */
   episode?: string;
@@ -253,6 +272,8 @@ const routeTree = rootRoute.addChildren([
     reactionsRoute,
     overviewRoute,
     analysisRoute,
+    trialsRoute,
+    trialRoute,
     challengesRoute,
     challengeRoute,
     labsRoute,
@@ -264,7 +285,7 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true });
+export const router = createRouter({ routeTree, defaultPreload: 'intent', scrollRestoration: true, defaultErrorComponent: PageError });
 
 declare module '@tanstack/react-router' {
   interface Register {

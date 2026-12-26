@@ -35,6 +35,7 @@ import { notifyError, notifySuccess } from '../../lib/notify';
 import { EntryModal } from '../journal/EntryModal';
 import { GradeBadge, LabChecklist } from '../journal/SymptomForms';
 import { ChallengeFilesCard } from '../labs/LinkedCards';
+import { useConfirmation } from '../../lib/useConfirmation';
 import { CheckList, ConfounderList, EmergencyHint, OutcomeBadge, SafetyAlert, StatusBadge, useRefNames, VerdictBadge } from './parts';
 
 export function ChallengeDetailPage() {
@@ -71,7 +72,9 @@ function ChallengeDetail({ data, catalog }: { data: ChallengeEvaluationDto; cata
   const apply = useApplyVerdict();
   const { challenge } = data;
   const food = catalog.foods.find((item) => item.id === challenge.foodItemId);
-  const [confirmed, setConfirmed] = useState(data.safety.confirmed);
+  // Sent only when it is said, right now: whatever else is saved says nothing about what has happened since.
+  const confirmation = useConfirmation(data.safety);
+  const confirmed = data.safety.confirmed || confirmation.confirmed;
   const [verdict, setVerdict] = useState<string>(challenge.verdict ?? data.suggestedVerdict ?? '');
   const [comment, setComment] = useState(challenge.comment ?? '');
   const [deleting, setDeleting] = useState(false);
@@ -82,7 +85,7 @@ function ChallengeDetail({ data, catalog }: { data: ChallengeEvaluationDto; cata
 
   const put = async (changes: Partial<ChallengeInput>) => {
     try {
-      await save.mutateAsync({ id: challenge.id, input: challengeInput(challenge, confirmed, changes) });
+      await save.mutateAsync({ id: challenge.id, input: challengeInput(challenge, { ...confirmation.input, ...changes }) });
     } catch (error) {
       notifyError(error);
     }
@@ -153,7 +156,7 @@ function ChallengeDetail({ data, catalog }: { data: ChallengeEvaluationDto; cata
           catalog={catalog}
           confirmable={challenge.status === 'PLANNED'}
           confirmed={confirmed}
-          onConfirm={setConfirmed}
+          onConfirm={confirmation.onChange}
           confirmedAt={challenge.safetyConfirmedAt}
         />
         {data.abortRecommended && challenge.status === 'ACTIVE' && (

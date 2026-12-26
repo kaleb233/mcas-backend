@@ -207,6 +207,15 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
   await shot(page, '15-challenge-safety');
   await safety.getByRole('checkbox').check();
   await expect(safety.getByRole('button', { name: 'Jetzt starten' })).toBeEnabled();
+  // Something comes up while the form is open, entered on another device: the tick was not about that.
+  const lachs = (await api(page, 'get', '/catalog')).foods.find((food: { name: string }) => food.name === 'Lachs');
+  const now = Date.now();
+  const worse = await api(page, 'post', '/episodes', { date: new Date(now).toLocaleDateString('sv-SE'), startTime: now - 60_000, grade: 4, suspectedFoodIds: [lachs.id] });
+  await expect(safety.getByText(/Grad 4/)).toBeVisible();
+  await expect(safety.getByRole('checkbox')).not.toBeChecked();
+  await expect(safety.getByRole('button', { name: 'Jetzt starten' })).toBeDisabled();
+  await api(page, 'delete', `/episodes/${worse.id}?baseRev=${worse.rev}`);
+  await expect(safety.getByText(/Grad 4/)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(safety).toBeHidden();
 
@@ -234,7 +243,7 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
 
   await page.getByRole('link', { name: 'Trends' }).click();
   await page.getByText('180', { exact: true }).click();
-  await expect(page.getByText('Phasen & Austests')).toBeVisible();
+  await expect(page.getByText('Phasen, Versuche & Austests')).toBeVisible();
   await page.waitForTimeout(800);
   await shot(page, '17-trends-bands');
 });
@@ -497,6 +506,306 @@ test('one click says a day was as usual and enters the usual meals', async ({ pa
   }
 });
 
+test('a trial counts by itself, is compared with the days around it, and only the person judges it', async ({ page }) => {
+  await login(page);
+
+  // What is not in the catalogue yet is added along the way.
+  await page.getByRole('link', { name: 'Versuche' }).click();
+  await expect(page.getByText('Noch kein Versuch.')).toBeVisible();
+  await page.getByRole('button', { name: 'Versuch starten' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByText('Ein Lebensmittel', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Was' }).fill('Quinoa');
+  await page.getByRole('option', { name: '„Quinoa“ neu anlegen' }).click();
+  // What should have been eaten earlier today begins tomorrow, unless the person says otherwise.
+  await dialog.getByLabel('Wann').fill('00:00');
+  await expect(dialog.getByRole('button', { name: /^Ab .* starten$/ })).toBeEnabled();
+  await dialog.getByLabel('Wann').fill('23:59');
+  await expect(dialog.getByRole('button', { name: 'Heute starten' })).toBeEnabled();
+  await shot(page, '18e-trial-start');
+  // The new food is in the catalogue before the trial has started, and the form has to live with that.
+  await page.route('**/api/trials', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  const reloaded = page.waitForResponse((response) => response.url().endsWith('/api/catalog'));
+  await dialog.getByRole('button', { name: 'Heute starten' }).click();
+  await reloaded;
+  await expect(dialog.getByRole('combobox', { name: 'Was' })).toHaveValue('Quinoa');
+  await expect(page.getByRole('heading', { name: 'Quinoa' })).toBeVisible();
+  await page.unroute('**/api/trials');
+  await expect(page.getByText('Tag 1 von 5', { exact: false })).toBeVisible();
+
+  // In the journal it counts as eaten; only a day without it has to be said.
+  await page.goto('/journal');
+  const card = page.getByTestId('trial-day');
+  await expect(card).toContainText('1 Portion um 23:59 · zählt als gegessen');
+  await expect(page.locator('.mcas-timeline-item', { hasText: 'Quinoa' })).toContainText('im Versuch');
+  await shot(page, '18f-trial-day');
+  await card.getByRole('button', { name: 'Heute nicht' }).click();
+  await expect(card).toContainText('nicht gegessen');
+  await expect(page.locator('.mcas-timeline-item', { hasText: 'Quinoa' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Doch gegessen' }).click();
+  await expect(card).toContainText('zählt als gegessen');
+  // What speaks against the trial is loaded by itself; if that fails, the card must not look as if there was nothing.
+  await page.route('**/api/trials', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"internal","message":"no"}' }));
+  await page.reload();
+  await expect(card).toContainText('Ob etwas gegen den Versuch spricht, ließ sich nicht laden.');
+  await page.unroute('**/api/trials');
+  await page.reload();
+  await expect(card).toContainText('zählt als gegessen');
+  await expect(card).not.toContainText('ließ sich nicht laden');
+  // Ended before its time today, it was not eaten today; and there is nothing left to say about it.
+  await card.getByRole('button', { name: 'Beenden …' }).click();
+  await page.getByRole('button', { name: /^Heute war der letzte Tag/ }).click();
+  await expect(card).toContainText(/Versuch · beendet um \d\d:\d\d/);
+  await expect(card).toContainText('nicht gegessen');
+  await expect(card.getByRole('button', { name: 'Beenden …' })).toHaveCount(0);
+
+  // One at a time, and after a severe reaction only with a doctor.
+  await page.goto('/trials');
+  await page.getByRole('button', { name: 'Versuch starten' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByText('Ein Lebensmittel', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Was' }).click();
+  await page.getByRole('option', { name: 'Lachs', exact: true }).click();
+  await dialog.getByLabel('Wann').fill('23:59');
+  await expect(dialog.getByText('Es geht immer nur einer', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: /^Danach starten/ }).click();
+  await expect(dialog.getByText('Direkt davor endet ein anderer Versuch.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Nur nach ärztlicher Rücksprache')).toBeVisible();
+  await expect(dialog.getByText(/112/)).toBeVisible();
+  await expect(dialog.getByText('Zwei kurze Versuche zeigen mehr als ein langer.', { exact: false })).toHaveCount(0);
+  const start = dialog.getByRole('button', { name: /^Ab .* starten$/ });
+  await expect(start).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await expect(start).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // In the archive, and with a severe reaction: it is found there, and nobody has to add it once more without its history.
+  const peanut = await api(page, 'post', '/foods', { name: 'Erdnuss', category: 'OTHER' });
+  const lastYear = (hour: number) => new Date(`2025-11-03T${String(hour).padStart(2, '0')}:00:00`).getTime();
+  await api(page, 'post', '/meals', { date: '2025-11-03', timestamp: lastYear(12), foodIds: [peanut.id] });
+  const severe = await api(page, 'post', '/episodes', { date: '2025-11-03', startTime: lastYear(13), endTime: lastYear(15), grade: 4 });
+  await api(page, 'put', `/foods/${peanut.id}`, { ...peanut, isActive: false, baseRev: peanut.rev });
+  await page.goto('/trials');
+  await page.getByRole('button', { name: 'Versuch starten' }).click();
+  await dialog.getByText('Ein Lebensmittel', { exact: true }).click();
+  const what = dialog.getByRole('combobox', { name: 'Was' });
+  await what.click();
+  await expect(page.getByRole('option', { name: /Erdnuss/ })).toHaveCount(0);
+  await what.fill('erdnuss');
+  await expect(page.getByRole('option', { name: /neu anlegen/ })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Erdnuss (archiviert)' }).click();
+  await expect(dialog.getByText('Nur nach ärztlicher Rücksprache')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^(Ab .*|Heute) starten$/ })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await api(page, 'delete', `/episodes/${severe.id}?baseRev=${severe.rev}`);
+
+  // Without a medication for some days: its plan stays what it is, and the trial can be called off before it begins.
+  const cromoglicin = page.locator('[data-medication="Cromoglicinsaeure"]');
+  await page.goto('/medications');
+  const before = await cromoglicin.innerText();
+  await page.goto('/trials');
+  await page.getByRole('button', { name: 'Versuch starten' }).click();
+  await dialog.getByText('Ein Mittel weglassen', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Welches Mittel' }).click();
+  await page.getByRole('option', { name: 'Cromoglicinsaeure', exact: true }).click();
+  await dialog.getByText('3 Tage', { exact: true }).click();
+  await expect(dialog.getByText('Änderungen mit Ärztin/Arzt besprechen.', { exact: false })).toBeVisible();
+  await start.click();
+  await expect(page.getByRole('heading', { name: 'Ohne Cromoglicinsaeure' })).toBeVisible();
+  await page.goto('/medications');
+  await expect(cromoglicin).toBeVisible();
+  expect(await cromoglicin.innerText()).toBe(before);
+  await page.goBack();
+  await page.getByRole('button', { name: 'Absagen' }).click();
+  await page.getByRole('button', { name: 'Wirklich absagen?' }).click();
+  await expect(page.getByRole('heading', { name: 'Versuche' })).toBeVisible();
+  await page.goto('/medications');
+  await expect(cromoglicin).toBeVisible();
+  expect(await cromoglicin.innerText()).toBe(before);
+
+  // One that is long over, written down afterwards: compared, judged, and taken over into the catalogue.
+  const weeks = Array.from({ length: 34 }, (_, i) => new Date(Date.UTC(2026, 8, 28 + i)).toISOString().slice(0, 10));
+  for (const [i, date] of weeks.entries()) {
+    await api(page, 'put', `/days/${date}/evening`, { thirst: i % 9 === 4 ? 1 : 0, nightRating: i % 11 === 3 ? 1 : i % 13 === 6 ? -1 : 0, complaints: i % 10 === 7 ? 1 : 0 });
+  }
+  const buckwheat = await api(page, 'post', '/foods', { name: 'Buchweizen', category: 'GRAIN' });
+  await api(page, 'post', '/trials', { kind: 'FOOD', foodItemId: buckwheat.id, startDate: '2026-10-12', endDate: '2026-10-16', amount: '1 Portion', time: '12:30', start: {} });
+  await page.goto('/trials');
+  await page.getByTestId('trial-row').filter({ hasText: 'Buchweizen' }).click();
+  // There are answers of a few evenings only: it says that just the energy was compared.
+  await expect(page.getByTestId('trial-result')).toContainText(/Energie: kein klarer Unterschied|Energie als sonst/);
+  await expect(page.getByTestId('trial-result')).toContainText('Verglichen ist nur die Energie.');
+  await expect(page.getByTestId('trial-strips')).toBeVisible();
+  await expect(page.getByTestId('trial-numbers')).toContainText('Energie im Mittel');
+  const verdict = page.getByRole('region', { name: 'Dein Urteil' });
+  await expect(verdict).toContainText('In den Katalog kommt es erst, wenn du es dort übernimmst.');
+  await verdict.getByText('verträglich', { exact: true }).click();
+  await verdict.getByRole('button', { name: 'Als Status übernehmen: verträglich' }).click();
+  await expect(verdict.getByRole('button', { name: /Als Status übernehmen/ })).toHaveCount(0);
+  await withoutToasts(page);
+  await shot(page, '18g-trial-result');
+  await page.goto('/foods');
+  await expect(page.getByRole('row', { name: /Buchweizen/ })).toContainText('verträglich');
+  // The evenings go again, so the tests after this one start as before.
+  for (const date of weeks) await api(page, 'patch', `/daily-logs/${date}`, { thirst: null, nightRating: null, complaints: null });
+});
+
+test('what is tried shows wherever the medication does, and a severe reaction holds back what was planned', async ({ page }) => {
+  await login(page);
+  // Today is that of the browser and the server, whatever the time zone of this machine is.
+  const day = (offset: number) => {
+    const date = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const groups = await api(page, 'get', '/trials');
+  const quinoa = groups.flatMap((group: { trials: { foodItemId: string; startDate: string }[] }) => group.trials).find((trial: { startDate: string }) => trial.startDate === day(0));
+  // Only one at a time: the one of today was some weeks ago now.
+  await api(page, 'put', `/trials/${quinoa.id}`, { ...quinoa, startDate: day(-24), endDate: day(-24), baseRev: quinoa.rev });
+  const { medications } = await api(page, 'get', '/catalog');
+  const medication = (name: string) => medications.find((item: { name: string }) => item.name === name).id as string;
+
+  // Another dose, on the card of the medication and on the sheet for an emergency.
+  const dose = await api(page, 'post', '/trials', { kind: 'DOSE', medicationDefId: medication('Cromoglicinsaeure'), dose: 300, startDate: day(0), endDate: day(2), start: {} });
+  await page.goto('/medications');
+  const card = page.locator('[data-medication="Cromoglicinsaeure"]');
+  await expect(card).toContainText(/Im Versuch bis .*: 300 mg/);
+  await expect(card.getByText(/^200 mg/)).toBeVisible();
+  await shot(page, '18h-medication-on-trial');
+  await page.goto('/print/card');
+  const sheet = page.getByTestId('card-sheet');
+  await expect(sheet).toContainText(/Cromoglicinsaeure 200 mg.*im Versuch 300 mg bis .* \/ in a trial 300 mg until/);
+  await expect(sheet).not.toContainText('wie sonst');
+  // Left out today, the usual dose is what was taken: whoever reads the sheet has to know that.
+  const without = await api(page, 'put', `/trials/${dose.id}/days/${day(0)}`, { done: false, baseRev: dose.rev });
+  await page.goto('/print/card');
+  await expect(sheet).toContainText(/in a trial 300 mg until .*, am .* wie sonst \/ as usual on /);
+  await api(page, 'put', `/trials/${dose.id}/days/${day(0)}`, { done: true, baseRev: without.rev });
+  // The days and the dose of what was written down can be put right.
+  await page.goto(`/trials/${dose.id}`);
+  await page.getByTestId('trial-part').getByRole('button', { name: 'Bearbeiten' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Dosis im Versuch').fill('250');
+  await expect(dialog.getByText('Dosis und Uhrzeiten gelten für alle Tage des Versuchs.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('heading', { name: 'Cromoglicinsaeure 250 mg' })).toBeVisible();
+  await page.getByTestId('trial-part').getByRole('button', { name: 'Bearbeiten' }).click();
+  await dialog.getByRole('button', { name: 'Löschen' }).click();
+  await expect(dialog.getByText('An diesen Tagen gilt dann die Dauermedikation.', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Wirklich löschen?' }).click();
+  await expect(page.getByRole('heading', { name: 'Versuche' })).toBeVisible();
+
+  // Taken regularly already, it is no new medication: that is said instead of adding it once more.
+  await page.goto('/trials');
+  await page.getByRole('button', { name: 'Versuch starten' }).click();
+  await dialog.getByText('Ein neues Mittel', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Welches Mittel' }).fill('cromoglicinsaeure');
+  await page.getByRole('option', { name: 'Cromoglicinsaeure (nimmst du regelmäßig)' }).click();
+  await expect(dialog.getByText('An diesen Tagen nimmst du es schon regelmäßig.', { exact: false })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  // Ended right now, the usual counts from now on: on the card, on the sheet and in the journal.
+  const now = await api(page, 'post', '/trials', { kind: 'DOSE', medicationDefId: medication('Cromoglicinsaeure'), dose: 300, startDate: day(0), endDate: day(2), start: {} });
+  await page.goto('/journal');
+  await page.getByTestId('trial-day').getByRole('button', { name: 'Beenden …' }).click();
+  await page.getByRole('button', { name: /^Ab jetzt wieder wie sonst/ }).click();
+  await expect(page.getByTestId('trial-day')).toContainText('beendet um');
+  await page.goto('/medications');
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText('Im Versuch');
+  const [stopped] = (await api(page, 'get', `/trials/${now.id}/report`)).group.trials;
+  await api(page, 'delete', `/trials/${now.id}?baseRev=${stopped.rev}`);
+
+  // Planned four days ago for today; since then there was a severe reaction to the same food.
+  const amaranth = await api(page, 'post', '/foods', { name: 'Amaranth', category: 'GRAIN' });
+  const at = (offset: number, hour: number) => new Date(`${day(offset)}T${String(hour).padStart(2, '0')}:00:00`).getTime();
+  const episode = await api(page, 'post', '/episodes', { date: day(-2), startTime: at(-2, 14), endTime: at(-2, 16), grade: 3, suspectedFoodIds: [amaranth.id] });
+  const planned = await api(page, 'post', '/trials', { kind: 'FOOD', foodItemId: amaranth.id, startDate: day(0), endDate: day(4), amount: '1 Portion', time: '08:00', createdAt: at(-4, 12) });
+  await page.goto('/journal');
+  const today = page.getByTestId('trial-day');
+  await expect(today).toContainText('Versuch · nicht begonnen');
+  await expect(today).toContainText('Nicht begonnen: erst mit Ärztin/Arzt besprechen');
+  await expect(page.locator('.mcas-timeline-item', { hasText: 'Amaranth' })).toHaveCount(0);
+  await shot(page, '18i-trial-held');
+  await page.goto('/trials');
+  await page.getByRole('region', { name: 'Geplant' }).getByTestId('trial-row').filter({ hasText: 'Amaranth' }).click();
+  await expect(page.getByTestId('trial-part')).toContainText('nicht begonnen');
+  // Planned anew it begins, once a doctor knows. All of its days move along.
+  await page.getByTestId('trial-part').getByRole('button', { name: 'Bearbeiten' }).click();
+  await dialog.getByLabel('Ab', { exact: true }).click();
+  await page.locator('.mantine-DatePickerInput-calendarHeaderControl[data-direction="next"]').click();
+  await page.locator('.mantine-DatePickerInput-day:not([data-outside])').filter({ hasText: /^15$/ }).click();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Nur nach ärztlicher Rücksprache')).toBeVisible();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByTestId('trial-part')).toContainText('geplant');
+  await expect(page.getByTestId('trial-part')).toContainText('5 Tage ab');
+  await page.getByRole('button', { name: 'Absagen' }).click();
+  await page.getByRole('button', { name: 'Wirklich absagen?' }).click();
+  await expect(page.getByRole('heading', { name: 'Versuche' })).toBeVisible();
+  await expect(page.getByTestId('trial-row').filter({ hasText: 'Amaranth' })).toHaveCount(0);
+  expect((await page.request.get(`/api/trials/${planned.id}/report`)).status()).toBe(404);
+  // The same while an earlier one waits for its result: that is what the thing is about, and the reason is said all the same.
+  const earlier = await api(page, 'post', '/trials', { kind: 'FOOD', foodItemId: amaranth.id, startDate: day(-5), endDate: day(-3), time: '08:00', createdAt: at(-8, 12) });
+  const second = await api(page, 'post', '/trials', { kind: 'FOOD', foodItemId: amaranth.id, startDate: day(0), endDate: day(4), time: '08:00', createdAt: at(-4, 12) });
+  await page.goto('/journal');
+  await expect(today).toContainText('Nicht begonnen: erst mit Ärztin/Arzt besprechen');
+  await page.goto('/trials');
+  await page.getByRole('region', { name: 'Geplant' }).getByTestId('trial-row').filter({ hasText: 'Amaranth' }).click();
+  const waiting = page.getByTestId('trial-part').filter({ hasText: 'nicht begonnen' });
+  await expect(waiting).toContainText('Nicht begonnen: erst mit Ärztin/Arzt besprechen');
+  await expect(page.getByRole('region', { name: 'Dein Urteil zum 1. Versuch' })).toBeVisible();
+  await waiting.getByRole('button', { name: 'Absagen' }).click();
+  await waiting.getByRole('button', { name: 'Wirklich absagen?' }).click();
+  await expect(page.getByTestId('trial-part')).toHaveCount(1);
+  await api(page, 'delete', `/trials/${earlier.id}?baseRev=${earlier.rev}`);
+  expect((await page.request.get(`/api/trials/${second.id}/report`)).status()).toBe(404);
+  // The reaction goes again, so the tests after this one start as before.
+  await api(page, 'delete', `/episodes/${episode.id}?baseRev=${episode.rev}`);
+
+  // One that is planned while another of its kind goes on is called off on its own card.
+  await api(page, 'post', '/trials', { kind: 'HABIT', title: 'Spazieren', startDate: day(0), endDate: day(1), start: {} });
+  await api(page, 'post', '/trials', { kind: 'HABIT', title: 'Spazieren', startDate: day(5), endDate: day(6), start: {} });
+  await page.goto('/trials');
+  await page.getByTestId('trial-row').filter({ hasText: 'Spazieren' }).click();
+  const parts = page.getByTestId('trial-part');
+  await expect(parts).toHaveCount(2);
+  await parts.filter({ hasText: 'geplant' }).getByRole('button', { name: 'Absagen' }).click();
+  await parts.filter({ hasText: 'geplant' }).getByRole('button', { name: 'Wirklich absagen?' }).click();
+  await expect(parts).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Spazieren' })).toBeVisible();
+
+  // It was something else after all, with a severe reaction the last time: whoever puts that right is asked as well.
+  const ran = await api(page, 'post', '/trials', { kind: 'HABIT', title: 'Laufen', startDate: day(-9), endDate: day(-8), start: {} });
+  const severe = await api(page, 'post', '/episodes', { date: day(-9), startTime: at(-9, 14), endTime: at(-9, 16), grade: 4 });
+  await parts.getByRole('button', { name: 'Bearbeiten' }).click();
+  await dialog.getByLabel('Was').fill('Laufen');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByText('Nur nach ärztlicher Rücksprache')).toBeVisible();
+  await dialog.getByRole('checkbox').check();
+  // A confirmation is about one thing: with another name it has to be given again.
+  await dialog.getByLabel('Was').fill('Laufe');
+  await dialog.getByLabel('Was').fill('Laufen');
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('heading', { name: 'Laufen' })).toBeVisible();
+  await expect(parts).toHaveCount(2);
+  const [run] = (await api(page, 'get', '/trials')).filter((group: { trials: { title: string | null }[] }) => group.trials[0].title === 'Laufen');
+  for (const trial of run.trials) await api(page, 'delete', `/trials/${trial.id}?baseRev=${trial.rev}`);
+  expect(run.trials.map((trial: { id: string }) => trial.id)).toContain(ran.id);
+  await api(page, 'delete', `/episodes/${severe.id}?baseRev=${severe.rev}`);
+});
+
 /** Node's Buffer without Node types (the e2e files are type-checked with the web settings). */
 const NodeBuffer = (globalThis as unknown as { Buffer: { from(data: string, encoding: string): unknown } }).Buffer;
 
@@ -525,10 +834,10 @@ async function syntheticPhoto(page: Page, hue: number): Promise<unknown> {
 
 const MINI_PDF = '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n';
 
-async function api(page: Page, method: 'post' | 'put' | 'patch', path: string, data: unknown) {
+async function api(page: Page, method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, data?: unknown) {
   const response = await page.request[method](`/api${path}`, { data, headers: { 'X-Requested-With': 'mcas' } });
-  expect(response.ok()).toBe(true);
-  return response.json();
+  expect(response.ok(), `${method} ${path}: ${response.status()} ${response.ok() ? '' : await response.text()}`).toBe(true);
+  return response.status() === 204 ? null : response.json();
 }
 
 test('labs, tryptase rule, documents and photos', async ({ page }) => {
@@ -840,6 +1149,9 @@ test("doctor's report and emergency card print as A4", async ({ page }) => {
   await expect(paper).toContainText('Seit Oktober häufiger Herzrasen');
   await expect(paper.getByRole('cell', { name: 'Grad 3' }).first()).toBeVisible();
   await expect(paper.locator('h3:text-is("verdächtig") + table')).toContainText('Tomate');
+  // Only trials the person has judged.
+  await expect(paper.locator('h3:text-is("Versuche über mehrere Tage") + table')).toContainText('Buchweizen');
+  await expect(paper).not.toContainText('Quinoa');
   await expect(paper).toContainText('Kriterium erfüllt');
   await expect(paper).toContainText('entspricht dem Puls-Kriterium');
   await expect.poll(() => paper.getByRole('img', { name: 'Rötung Unterarm' }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

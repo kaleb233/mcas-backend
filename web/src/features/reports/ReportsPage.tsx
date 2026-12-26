@@ -25,7 +25,7 @@ import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../api/client';
-import { useAttachments, useCatalog, useProfile, useSaveProfile, useSchedules } from '../../api/hooks';
+import { useAttachments, useCatalog, useProfile, useSaveProfile, useSchedules, useTrials } from '../../api/hooks';
 import type { ProfileDto, ProfileInput } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
@@ -34,6 +34,7 @@ import { formatDateShort, ISO, today } from '../../lib/dates';
 import { notifyError, notifySuccess } from '../../lib/notify';
 import { cleanInput, inputOf, isDirty } from '../../lib/profile';
 import { isRunning } from '../../lib/standing';
+import { triedMedications } from '../../lib/trials';
 import { defaultJob, loadJob, PERIOD_PRESETS, periodFrom, REPORT_SECTIONS, saveJob, type ReportJob, type ReportSection } from '../../lib/reports';
 import type { ReportsSearch, ReportsTab } from '../../router';
 import { CardFaces, SupplementSheet } from './EmergencyCard';
@@ -217,6 +218,7 @@ function CardEditor() {
   const profile = useProfile();
   const catalog = useCatalog();
   const schedules = useSchedules();
+  const trials = useTrials();
   const save = useSaveProfile();
   const [draft, setDraft] = useState<ProfileInput | null>(null);
   const [overflow, setOverflow] = useState(false);
@@ -233,6 +235,7 @@ function CardEditor() {
   const preview: ProfileDto = { ...clean, rev: saved.rev, updatedAt: saved.updatedAt };
   const todayIso = today();
   const phases = (schedules.data ?? []).filter((phase) => isRunning(phase, todayIso));
+  const tried = triedMedications(trials.data ?? [], phases);
 
   const submit = async () => {
     try {
@@ -284,7 +287,7 @@ function CardEditor() {
               {t('profile.preview')}
             </Text>
             <CardFaces profile={preview} layout="column" onOverflow={setOverflow} />
-            <SupplementSheet profile={preview} catalog={catalog.data} phases={phases} />
+            <SupplementSheet profile={preview} catalog={catalog.data} phases={phases} tried={tried} />
           </Paper>
         </Stack>
       </Grid.Col>

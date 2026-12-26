@@ -73,6 +73,15 @@ body {
   background: var(--mcas-surface-container);
 }
 
+.mcas-row {
+  border-radius: var(--mantine-radius-md);
+  transition: background 120ms ease;
+}
+
+.mcas-row:hover {
+  background: var(--mcas-surface-container);
+}
+
 .mcas-table-cell-editable {
   cursor: text;
   border-radius: 6px;

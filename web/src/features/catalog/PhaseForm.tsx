@@ -273,12 +273,24 @@ export function DayInput({
 }
 
 /** Clock times; where one is [missing] it says so, in red only after the person has [attempted] to save. */
-function TimesInput({ value, onChange, missing, attempted }: { value: string[]; onChange: (value: string[]) => void; missing: boolean; attempted: boolean }) {
+export function TimesInput({
+  value,
+  onChange,
+  missing,
+  attempted,
+  label,
+}: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  missing: boolean;
+  attempted: boolean;
+  label?: string;
+}) {
   const { t } = useTranslation();
   return (
     <Stack gap={4}>
       <Text size="sm" fw={500}>
-        {t('therapy.times')}
+        {label ?? t('therapy.times')}
       </Text>
       <Group gap="xs">
         {value.map((time, index) => (
