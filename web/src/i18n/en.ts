@@ -1231,7 +1231,7 @@ export const en: Dictionary = {
     everyDays: 'every {{value}} days',
     weekly: 'weekly',
     counts: 'Counts as taken without an entry',
-    countsHint: 'From now on. Earlier days stay as you logged them.',
+    countsHint: 'From today on. What you have logged already does not count twice, and earlier days stay as they are.',
     countsWhole: 'Applies to the whole phase.',
     uncount: 'The days so far will no longer count either',
     uncountText: 'In this phase only what you entered then counts. If you turn it on again later, it counts from then on only.',

@@ -1229,7 +1229,7 @@ export const de = {
     everyDays: 'alle {{value}} Tage',
     weekly: 'wöchentlich',
     counts: 'Zählt ohne Eintragen als genommen',
-    countsHint: 'Ab jetzt. Frühere Tage bleiben so, wie du sie erfasst hast.',
+    countsHint: 'Ab heute. Was du schon eingetragen hast, zählt nicht doppelt, und frühere Tage bleiben, wie sie sind.',
     countsWhole: 'Gilt für die ganze Phase.',
     uncount: 'Auch die bisherigen Tage zählen dann nicht mehr',
     uncountText: 'In dieser Phase zählt dann nur noch, was du eingetragen hast. Schaltest du es später wieder ein, zählt es erst ab dann.',

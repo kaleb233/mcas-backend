@@ -21,9 +21,10 @@ Augenblick, in dem die Person es einschaltet (`countsFrom`), zählt jede geplant
 Einträge anzulegen. Das ergäbe tausend Zeilen im Jahr, doppelte beim Abgleich zweier Geräte, falsche Vergangenheit nach jeder
 Berichtigung, und jeder Tag sähe erfasst aus, obwohl niemand etwas eingetragen hat.
 
-- **Ein Augenblick statt eines Tages:** `countsFrom` und `countsUntil` sind Zeitpunkte. Wer um 15 Uhr einrichtet oder
-  ausschaltet, bekommt genau die Einnahmen davor oder danach; was heute schon eingetragen war, zählt nicht doppelt. 0 heißt:
-  zählt nur mit Eintrag, wie bisher. Tage vor dem Einrichten bleiben, wie sie erfasst wurden, auch wenn die Phase früher begann.
+- **Ein Augenblick statt eines Tages:** `countsFrom` und `countsUntil` sind Zeitpunkte. Wer um 15 Uhr ausschaltet, bekommt genau
+  die Einnahmen davor. Wer einrichtet, bekommt den ganzen heutigen Tag (siehe Nachtrag); was heute schon eingetragen war, zählt
+  nicht doppelt. 0 heißt: zählt nur mit Eintrag, wie bisher. Tage vor dem Einrichten bleiben, wie sie erfasst wurden, auch wenn die
+  Phase früher begann.
 - **Ein Tag gilt dadurch nicht als erfasst.** Weder die Tagesübersicht noch „beobachtete Tage“ der Analyse sehen eine
   geplante Einnahme. Nur Ausgelassenes ist eine Angabe der Person und steht in der Übersicht.
 
@@ -89,3 +90,11 @@ Beenden steht „Änderungen mit Ärztin/Arzt besprechen“, ohne zu sperren.
   beim Speichern, behält der Server ihre Werte ([ADR 0020](0020-api-revisions.md)).
 - Handy und Server können in verschiedenen Zeitzonen stehen. Uhrzeiten gelten dort, wo gerechnet wird; an einem Reisetag kann eine
   Einnahme deshalb auf beiden Seiten zu verschiedenen Zeitpunkten stehen.
+
+## Nachtrag (26.12.2026): Einrichten zählt ab heute, nicht ab jetzt
+
+Zuerst galt auch das Einrichten ab dem Augenblick. Wer nachmittags etwas für morgens einrichtete, sah es deshalb im heutigen
+Tagesverlauf nicht und hielt es für verloren. Jetzt setzen Web und App `countsFrom` auf den Beginn des Tages. Steht das Mittel heute
+schon als Eintrag da, zählt es erst zwei Stunden nach dem letzten: So lange kann ein Eintrag für eine geplante Einnahme stehen
+(dieselbe Grenze wie beim Hinweis „zählt schon als genommen“). War heute etwas anders, genügt ein Tipp auf die Uhrzeit.
+Ausschalten und wieder Einschalten gelten weiter ab jetzt.

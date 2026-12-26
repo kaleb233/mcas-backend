@@ -20,6 +20,8 @@ paths:
   - Notiz = `intake_exceptions` mit `Ids.intakeId(medicationDefId, date, time)`; hängt am Medikament, nicht an der Phase. Beim
     Ändern immer `StandingIntakeDto.notedTime` und `rev` schicken. Zurücksetzen heißt `taken = true` ohne Dosis, nie löschen;
     gelöscht wird sie nur mit der Phase (`ScheduleService.delete`) oder dem Medikament. `taken` und `dose` werden nie gemergt.
+  - Einrichten zählt ab dem Beginn von heute, sonst fehlt es im heutigen Tagesverlauf; nach einem Eintrag von heute erst zwei Stunden
+    danach (`countsSince` in Web und App). Aus- und wieder Einschalten gelten ab jetzt.
   - `countsFrom` auf 0 setzen nimmt auch, was die Phase bisher gezählt hat, und lässt sich nicht zurücknehmen: Formulare sagen das
     vorher. Zusammenfassungen über mehrere Tage nennen jede geplante Dosis einzeln, sonst verschwindet eine Dosisänderung.
   - Wer Einnahmen zählt oder zeigt, nimmt `IntakeRecord` bzw. `standing` dazu, nicht nur `medication_entries`. Ein Eintrag an

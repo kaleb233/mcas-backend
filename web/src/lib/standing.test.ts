@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
@@ -8,6 +9,7 @@ import {
   canCount,
   cleanTimes,
   countsAlready,
+  countsSince,
   isDifferent,
   isTaken,
   latestResume,
@@ -156,5 +158,23 @@ describe('plan and intakes', () => {
   it('cleans the times of the form', () => {
     expect(cleanTimes(['22:00', '', '08:00', '22:00', '25:00', '8:00'])).toEqual(['08:00', '22:00']);
     expect([[], ['08:00'], ['08:00', '22:00', '12:00', '18:00']].map(nextTime)).toEqual(['08:00', '22:00', '00:00']);
+  });
+});
+
+describe('countsSince', () => {
+  const at = (time: string) => dayjs(`2026-12-26T${time}`).valueOf();
+  /** The planned times of the day that count by themselves when the medication is set up at ten to five. */
+  const counting = (planned: string[], entered: string[]) => planned.filter((time) => at(time) >= countsSince(entered.map(at), at('16:50')));
+
+  it('counts all of the day on which it is set up', () => {
+    expect(counting(['00:00', '08:00', '22:00'], [])).toEqual(['00:00', '08:00', '22:00']);
+  });
+
+  it('does not count twice what was entered that day', () => {
+    expect(counting(['08:00', '14:00', '22:00'], ['08:05'])).toEqual(['14:00', '22:00']);
+    expect(counting(['08:00', '14:00', '22:00'], ['07:20', '14:10'])).toEqual(['22:00']);
+    // Taken late, or early: it is that intake all the same.
+    expect(counting(['08:00', '22:00'], ['11:00'])).toEqual(['22:00']);
+    expect(counting(['08:00', '18:00'], ['16:00'])).toEqual([]);
   });
 });

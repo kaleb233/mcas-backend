@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import type { TFunction } from 'i18next';
 import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
 import { dateOf } from './dates';
@@ -130,6 +131,14 @@ export function canCount(phase: ScheduleDto | undefined, end: string | null, tod
 export function latestResume(item: RegularMedication): string | null {
   const last = item.planned.at(-1) ?? (item.state === 'RUNNING' ? item.phase : undefined);
   return last?.endDate ?? null;
+}
+
+/**
+ * From when on a medication counts without entries that is set up [now]: from the beginning of today, so that the day shows it at once.
+ * What was [entered] today must not count twice: an entry may stand for an intake that is planned up to two hours later.
+ */
+export function countsSince(entered: number[], now: number): number {
+  return Math.max(dayjs(now).startOf('day').valueOf(), ...entered.map((timestamp) => timestamp + SAME_INTAKE_MS + 1));
 }
 
 /** What the form shows after another medication was picked: a value that came along with the one before goes with it, a typed one stays. */

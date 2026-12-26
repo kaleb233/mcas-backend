@@ -269,6 +269,11 @@ test('regular medication counts by itself, and only what was different is noted'
   await expect(dialog).toBeHidden();
   const card = page.locator('[data-medication="Ketotifen"]');
   await expect(card).toContainText('1 mg · 07:30');
+  // The day on which it is set up shows it at once, whatever the time is.
+  await page.goto('/journal');
+  await expect(page.getByTestId('standing-day')).toContainText('Ketotifen 1 mg');
+  await expect(page.getByTestId('standing-day').getByRole('button', { name: /Ketotifen 07:30/ })).toBeVisible();
+  await page.goto('/medications');
   const taken = card.getByRole('switch', { name: 'Ketotifen wird genommen' });
   // The track lies over the input itself.
   const toggle = () => card.locator('.mantine-Switch-track').click();
