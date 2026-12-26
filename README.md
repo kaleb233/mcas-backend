@@ -173,7 +173,7 @@ Weitere Dokumentation:
   - [x] 3d – Standalone: eigene Datenbank auf dem Handy mit Backups, ohne Server
   - [x] 3e – Abgleich zwischen Handy und Server, auch mit Daten, die bisher nur auf dem Handy waren
   - [x] 3f – Einfacher erfassen: Energie jeden Tag mit Erinnerung, Dauermedikation, „Alles wie immer“ mit üblichen Mahlzeiten und Versuche
-  - [ ] danach weitere Funktionen
+  - [ ] 3g – Sehen, was war, und festhalten, wann es losgeht: Kurven, Reaktion mit einem Tipp und Auslöser-Hinweise in der App, auch ohne Server
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund

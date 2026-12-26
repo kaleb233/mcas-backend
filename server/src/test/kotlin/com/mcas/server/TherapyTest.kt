@@ -1,14 +1,14 @@
 package com.mcas.server
 
-import com.mcas.server.analysis.AnalysisData
 import com.mcas.core.store.string
 import com.mcas.server.analysis.BeforeAfter
-import com.mcas.server.analysis.Blocks
-import com.mcas.server.analysis.ChangeKind
 import com.mcas.server.analysis.EffectCategory
 import com.mcas.core.Ids
+import com.mcas.core.analysis.AnalysisData
+import com.mcas.core.analysis.Blocks
+import com.mcas.core.analysis.ChangeKind
 import com.mcas.core.analysis.ReactionSource
-import com.mcas.server.analysis.TherapyChanges
+import com.mcas.core.analysis.TherapyChanges
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
 import com.mcas.core.api.EveningInput

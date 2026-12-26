@@ -16,6 +16,7 @@ import com.mcas.server.api.ScheduleSuggestions
 import com.mcas.core.service.ProfileService
 import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
+import com.mcas.core.service.FindingsService
 import com.mcas.core.service.VitalService
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
@@ -91,7 +92,8 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val exports = ExportService(db, store, config.tmpDir, config.version, files)
     val days = DayService(db, store, config.zone, files::exists)
     val entries = EntryService(db, store)
-    val analysis = AnalysisService(db, config.zone, clock)
+    val findings = FindingsService(db, config.zone, clock)
+    val analysis = AnalysisService(db, config.zone, clock, findings)
     val schedules = ScheduleService(db, store, entries, config.zone)
     val evenings = EveningService(db, store, entries, config.zone)
     val trials = TrialService(db, store, entries, schedules, config.zone)
@@ -103,9 +105,9 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val standTests = StandTestService(db, store, entries, config.zone)
     val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
     val profile = ProfileService(db, store, config.zone)
-    val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile, trials)
+    val reports = ReportService(db, store, config.zone, findings, labs, standTests, attachments, profile, trials)
     /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
-    val operations = Operations(entries, days, profile, vitals, schedules, evenings, trials, clock, config.zone)
+    val operations = Operations(entries, days, profile, vitals, schedules, evenings, trials, findings, clock, config.zone)
     val sync = SyncService(db, store, entries, operations, config.zone) { conn -> SettingsStore.get(conn, SettingsStore.SERVER_EPOCH).orEmpty() }
 
     fun start(): Services {

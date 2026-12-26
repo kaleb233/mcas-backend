@@ -150,12 +150,12 @@ class LabsTest {
 
     @Test
     fun `lab writes do not change the analysis data version`() = withServices { services, _ ->
-        val before = services.db.read { services.analysis.version(it) }
+        val before = services.db.read { services.findings.version(it) }
         services.labs.createResult(LabResultInput(labTestId = tryptaseId, date = "2026-11-02", value = 5.1, unit = "µg/l"))
         services.labs.createTest(LabTestInput(name = "Ferritin", unit = "µg/l"))
-        assertEquals(before, services.db.read { services.analysis.version(it) })
+        assertEquals(before, services.db.read { services.findings.version(it) })
         services.entries.createMeal(MealInput(date = "2026-11-02", timestamp = at("2026-11-02", "12:00")))
-        assertNotEquals(before, services.db.read { services.analysis.version(it) })
+        assertNotEquals(before, services.db.read { services.findings.version(it) })
     }
 
     @Test

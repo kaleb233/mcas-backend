@@ -15,6 +15,7 @@ import com.mcas.core.service.Challenges
 import com.mcas.core.service.DayService
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.EveningService
+import com.mcas.core.service.FindingsService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
@@ -110,7 +111,8 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, zone: ZoneId
         private val schedules = ScheduleService(db, store, entries, zone)
         protected val operations = Operations(
             entries, DayService(db, store, zone) { false }, ProfileService(db, store, zone), VitalService(db, store, entries, zone),
-            schedules, EveningService(db, store, entries, zone), TrialService(db, store, entries, schedules, zone), { now + skew }, zone,
+            schedules, EveningService(db, store, entries, zone), TrialService(db, store, entries, schedules, zone), FindingsService(db, zone, { now + skew }),
+            { now + skew }, zone,
         )
 
         init {

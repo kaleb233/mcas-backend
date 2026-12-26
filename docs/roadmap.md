@@ -34,6 +34,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Erfassen | Energie ist die eine tägliche Pflichtangabe, die App erinnert daran; Dauermedikation wie ein Dauerauftrag, eingetragen wird nur, was anders war | 25.12.2026 | [ADR 0023](adr/0023-standing-medication.md), Phase 3f |
 | Alles wie immer | Abends eine zweite Frage nach Durst, Nacht und Beschwerden, verglichen mit üblichen Tagen; „Ja“ trägt übliche Mahlzeiten ein; ohne Antwort wird nichts angenommen; ersetzt „heute symptomfrei“ | 25.12.2026 | [ADR 0024](adr/0024-evening-answer-usual-meals.md), Phase 3f |
 | Versuche | ein Weg für Lebensmittel, neue Mittel, andere Dosis, Weglassen und Alltag, mehrere Tage am Stück; verglichen mit den Wochen davor und danach, das Urteil setzt der Mensch; der Austest in Stufen bleibt im Web | 25.12.2026 | [ADR 0025](adr/0025-trials.md), Phase 3f |
+| App nach 3f | Kurven, Reaktion mit einem Tipp, Auslöser-Hinweise; alles in allen drei Modi, auch ohne Server. Labor, Dokumente, Fotos, Stehtest und Arztbericht bleiben im Web; keine Anbindung von Uhren | 26.12.2026 | Phase 3g |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -78,7 +79,8 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
 | **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | ✓ 3e-1 [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 [#23](https://github.com/kaleb233/mcas-backend/pull/23) und [kaleb233/mcas-app-android#13](https://github.com/kaleb233/mcas-app-android/pull/13) |
 | **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web ([ADR 0025](adr/0025-trials.md)), 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 ✓ [#21](https://github.com/kaleb233/mcas-backend/pull/21), 3f-5 ✓ [kaleb233/mcas-app-android#11](https://github.com/kaleb233/mcas-app-android/pull/11), 3f-6 ✓ [#22](https://github.com/kaleb233/mcas-backend/pull/22), 3f-7 ✓ [kaleb233/mcas-app-android#12](https://github.com/kaleb233/mcas-app-android/pull/12) |
-| 3g ff. | Weitere Funktionen in der App | Skizze, **als Nächstes zu planen** |
+| **3g** | **Sehen, was war, und festhalten, wann es losgeht** – 3g-1 App: Kurven im Verlauf, 3g-2 App: Reaktion mit einem Tipp, 3g-3 Auslöser-Analyse in `core` ([ADR 0026](adr/0026-analysis-in-core.md)), 3g-4 App: was auffällt | 3g-1 [kaleb233/mcas-app-android#14](https://github.com/kaleb233/mcas-app-android/pull/14), 3g-3 ✓ [#24](https://github.com/kaleb233/mcas-backend/pull/24), dann 3g-2 und 3g-4 |
+| 3h ff. | Weitere Funktionen in der App | nach Bedarf |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -191,7 +193,8 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e ✓ | beide | Abgleich: 3e-1 Server und `core`, 3e-2 App mit Daten vom Server, 3e-3 Standalone-Daten mitnehmen |
 | 3f ✓ | beide | Einfacher erfassen: 3f-1 Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 in der App, 3f-4 „Alles wie immer“ in Server und Web, 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App |
-| 3g ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Austesten, Analyse auf dem Gerät, Druck |
+| 3g | beide | Sehen, was war, und festhalten, wann es losgeht: 3g-1 Kurven im Verlauf, 3g-2 Reaktion mit einem Tipp, 3g-3 Auslöser-Analyse in `core` ✓, 3g-4 Auslöser-Hinweise |
+| 3h ff. | beide | nach Bedarf; Fotos, Stehtest, Labor, Austeste in Stufen und Druck bleiben vorerst im Web |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
 Gestaltung kommt vor allen Funktionen, weil sie sich nur an Bildern prüfen lässt und der Nutzer sie freigeben will.
@@ -265,6 +268,36 @@ App-Repo.
   }
   EOF
   ```
+
+### Phase 3g – Sehen, was war, und festhalten, wann es losgeht
+
+Ziel: Die App zeigt zurück, was die Einträge ergeben, und hält den Beginn einer Reaktion mit einem Tipp fest. Plan mit drei Entwürfen
+freigegeben am 26.12.2026; je Schritt ein PR. **Alles funktioniert in allen drei Modi, auch ganz ohne Server.**
+
+**3g-1 – App: Kurven** (kaleb233/mcas-app-android#14): „Verlauf“ → „Kurven“ für 4 Wochen, 3 Monate oder 1 Jahr. Eine Karte je Thema, nur wenn es
+eingetragen ist; darüber, was anders war (Versuche, geänderte Medikamente). Ein Tag lässt sich in allen Kurven markieren. Die App zeigt nur und
+deutet nichts, Lücken bleiben Lücken.
+
+**3g-2 – App: Reaktion mit einem Tipp:**
+- Kachel in den Schnelleinstellungen, Knopf auf dem Startbildschirm, langer Druck aufs App-Symbol. Der Beginn ist sofort festgehalten, auch ohne
+  Verbindung.
+- Ein kleines Fenster fragt „Wie stark?“, auch bei gesperrtem Handy, wo Android es erlaubt. „Ging es schon früher los?“ verschiebt den Beginn,
+  „War ein Versehen“ verwirft alles. Bei Grad 4 steht dort sofort „Notfall: 112 anrufen“ mit dem Weg zum Notfallausweis.
+- Solange sie läuft, bleibt eine Benachrichtigung mit „Vorbei“ und „Was war dabei?“ (öffnet das Blatt „Symptom“, die häufigsten zuerst).
+- Ohne Grad kein Eintrag: „Heute“ fragt noch drei Tage lang. Die App nimmt nie selbst einen Grad an.
+
+**Umgesetzt (3g-3 – Auslöser-Analyse in `core`):** Auslöser und gute und schlechte Tage rechnet jetzt der gemeinsame Kern
+([ADR 0026](adr/0026-analysis-in-core.md)). Im Web ändert sich keine Zahl, die API bleibt bei Revision 6. Nebenbei berichtigt: Die
+API-Beschreibung nannte ein Zeitfenster (8–24 h), das der Server nie annahm.
+
+**3g-4 – App: Was auffällt:**
+- Karte im Reiter „Reaktionen“, dahinter zwei Listen: nach dem Essen (Lebensmittel, Zubereitung, Tags) und gute und schlechte Tage (zählt auch ohne
+  Uhrzeiten, nach Energie und Abendantwort), jeweils beobachtet gegen erwartet.
+- Ein Hinweis im Einzelnen: wann danach, was oft in derselben Mahlzeit war, alle Vorkommen.
+- Nur zum Lesen: kein „Jetzt testen“, kein Urteil.
+
+**Grenzen:** Hinweise brauchen eingetragene Mahlzeiten; was jeden Tag gegessen wird, hat keinen Vergleich, dafür sind die Versuche da. Auf älteren
+Geräten verlangt Android das Entsperren vor der Frage „Wie stark?“, der Beginn steht dann trotzdem schon fest.
 
 ### Phase 3f – Einfacher erfassen
 
@@ -342,7 +375,7 @@ Einordnung gibt es erst nach rund neun Wochen mit Antworten, nicht nach sechs, u
 berechnet, weil er bei Anzeichen, die sich fast nie ändern, sonst zu oft falsch läge. Heute beenden wirkt sofort. Neues lässt sich im
 Formular anlegen, Vergangenes nachtragen, und das Tagebuch sagt vier Wochen lang, wenn ein Urteil fehlt. Gründe im ADR.
 
-**3f-7 – App: Versuche** (nächster Schritt):
+**Umgesetzt (3f-7 – App: Versuche,** kaleb233/mcas-app-android#12**):**
 - „Mehr“ → „Versuche“: Liste, Start mit denselben fünf Arten, Ergebnis mit allen Tagen, Urteil und Übernahme in den Katalog. Entwürfe
   sind freigegeben.
 - „Heute“: der laufende Versuch oben, mit „Heute nicht“ und „Beenden …“; darunter, wenn ein Ergebnis da ist. Verlauf und Vorgeschichte
@@ -689,8 +722,8 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Backups des Handys** (Standalone) sind unverschlüsselt (Entscheidung des Nutzers) und enthalten den ganzen
   Änderungsverlauf, auch frühere und gelöschte Werte; verdichten ginge später. Ordner-Anbieter verhalten sich
   unterschiedlich, manche Cloud-Apps bieten keine Ordner an – das Backup von Hand geht immer.
-- **Standalone ohne Server-Funktionen:** keine Therapiephasen (der Notfallausweis zeigt dort keine Dauermedikation,
-  sie gehört vorerst unter „Weitere Hinweise“), keine Analyse, Austeste, Labor, Dateien, Stehtest und Berichte.
+- **Standalone ohne Server-Funktionen:** keine Zusammenhänge, kein Vorher/Nachher, keine Austeste in Stufen, Labor, Dateien, Stehtest und
+  Berichte.
 - **Emulator-Tests** nur mit Android 10 (Datenbank) und Android 16 (Update von der vorigen Version), beide x86_64; andere
   Versionen und ARM-Geräte prüft die CI nur über die APK (Bibliothek je ABI, 16-KB-Ausrichtung).
 

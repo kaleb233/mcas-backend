@@ -4,7 +4,8 @@ Ziel: aus den eigenen Einträgen **Hinweise** gewinnen, was Reaktionen auslöst 
 bei einer Person, verzögerten Reaktionen und gemeinsam gegessenen Lebensmitteln unvermeidbar ist. Ein Hinweis ist
 kein Beweis: bestätigt wird durch gezieltes Austesten (bei schweren Reaktionen nur mit ärztlicher Begleitung).
 
-Code: `server/src/main/kotlin/com/mcas/server/analysis/`.
+Code: Auslöser und Tage in `core/src/main/kotlin/com/mcas/core/analysis/`, gerechnet auf dem Server und am Handy
+([ADR 0026](adr/0026-analysis-in-core.md)); Zusammenhänge, Vorher/Nachher und Austeste in `server/src/main/kotlin/com/mcas/server/analysis/`.
 
 ## Was als Reaktion zählt
 

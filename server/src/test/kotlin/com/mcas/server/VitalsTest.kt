@@ -149,7 +149,7 @@ class VitalsTest {
 
     @Test
     fun `vital signs only change the cache version of the correlations, stand tests none`() = withServices { services, _ ->
-        fun version(withVitals: Boolean) = services.db.read { services.analysis.version(it, withVitals) }
+        fun version(withVitals: Boolean) = services.db.read { services.findings.version(it, withVitals) }
         val plain = version(false)
         val withVitals = version(true)
         services.vitals.create(vital("2026-11-10", "08:00", hr = 62))
@@ -183,7 +183,7 @@ class VitalsTest {
             }
             if (day % 5 == 0 && day < 105) services.vitals.create(vital(date, "07:35", bp = 120 + random.nextInt(-8, 9) to 78))
         }
-        val report = services.analysis.correlations(services.analysis.params(null, null))
+        val report = services.analysis.correlations(services.findings.params(null, null))
         assertTrue("restingHr" in report.series, report.series.toString())
         assertTrue("restingHr" in report.outcomes)
         assertFalse("systolic" in report.series, "21 values, but too sparse for the trend removal")

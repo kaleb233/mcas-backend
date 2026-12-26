@@ -10,7 +10,6 @@ import com.mcas.core.api.InfoDto
 import com.mcas.core.api.PairResultDto
 import com.mcas.core.api.PairingCodeDto
 import com.mcas.server.Services
-import com.mcas.server.analysis.DayOutcome
 import com.mcas.core.api.ApiException
 import com.mcas.server.api.AttachmentService
 import com.mcas.core.service.EntryService
@@ -132,18 +131,7 @@ fun Route.apiRoutes(s: Services) = authenticated(s.auth, s.devices) {
     // Journal, days, catalogues, profile and vitals: the same code answers on the phone (core).
     for (endpoint in s.operations.endpoints) answer(s.operations, endpoint)
 
-    fun ApiCall<*>.analysisParams() = s.analysis.params(query("from"), query("to"), query("window"), query("sources"), query("minSeverity"), query("days"))
-    serve(Endpoints.triggers) { io { s.analysis.triggers(analysisParams()) } }
-    serve(Endpoints.trigger) { io { s.analysis.trigger(path("key"), analysisParams()) } }
-    serve(Endpoints.dayAnalysis) {
-        val outcome = when (query("outcome") ?: "reaction") {
-            "reaction" -> DayOutcome.REACTION
-            "energy" -> DayOutcome.ENERGY
-            else -> badRequest("validation", "outcome must be reaction or energy")
-        }
-        io { s.analysis.days(analysisParams(), outcome) }
-    }
-    serve(Endpoints.correlations) { io { s.analysis.correlations(analysisParams()) } }
+    serve(Endpoints.correlations) { io { s.analysis.correlations(s.findings.params(this)) } }
     serve(Endpoints.foodStats) { io { s.analysis.foods() } }
     serve(Endpoints.therapy) { io { s.analysis.therapy() } }
     serve(Endpoints.overview) { io { s.analysis.overview().copy(activeChallenge = s.challenges.activeSummary()) } }

@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 import kotlin.math.ln
 

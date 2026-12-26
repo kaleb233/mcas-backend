@@ -1,6 +1,7 @@
 package com.mcas.server.api
 
 import com.mcas.core.service.DayService
+import com.mcas.core.service.FindingsService
 import com.mcas.core.service.ReactionInputs
 import com.mcas.core.service.ProfileService
 import com.mcas.core.service.StandingIntakes
@@ -13,16 +14,15 @@ import com.mcas.core.service.toScheduleDto
 import com.mcas.core.service.toTrialDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.store.string
-import com.mcas.server.analysis.AnalysisData
-import com.mcas.server.analysis.AnalysisService
-import com.mcas.server.analysis.Category
+import com.mcas.core.analysis.AnalysisData
+import com.mcas.core.analysis.Category
 import com.mcas.core.analysis.ReactionSource
 import com.mcas.core.analysis.Reactions
 import com.mcas.core.analysis.RestingVitals
 import com.mcas.core.analysis.Safety
 import com.mcas.core.analysis.StandTestEvaluator
-import com.mcas.server.analysis.Stats
-import com.mcas.server.analysis.Window
+import com.mcas.core.analysis.Stats
+import com.mcas.core.analysis.Window
 import com.mcas.server.db.Database
 import com.mcas.core.store.RowStore
 import com.mcas.core.store.Seeds
@@ -57,7 +57,7 @@ class ReportService(
     private val db: Database,
     private val store: RowStore,
     private val zone: ZoneId,
-    private val analysis: AnalysisService,
+    private val findings: FindingsService,
     private val labs: LabService,
     private val standTests: StandTestService,
     private val attachments: AttachmentService,
@@ -327,11 +327,11 @@ class ReportService(
     private fun triggers(): ReportTriggersDto {
         val empty = ReportTriggersDto(
             available = false, from = null, to = null, window = Window.H0_8.key,
-            sources = ReactionSource.entries.map { AnalysisService.sourceName(it) }.sorted(), minSeverity = 2,
+            sources = ReactionSource.entries.map { FindingsService.sourceName(it) }.sorted(), minSeverity = 2,
             observedDays = 0, reactions = 0, tested = 0, chanceWatch = 0.0, suspicious = emptyList(), watch = emptyList(),
         )
-        if (db.read { AnalysisService.dataBounds(it) } == null) return empty
-        val report = analysis.triggers(analysis.params(null, null))
+        if (db.read { FindingsService.dataBounds(it) } == null) return empty
+        val report = findings.triggers(findings.params(null, null))
         if (report.threshold == null) return empty.copy(from = report.from, to = report.to, observedDays = report.observedDays, reactions = report.reactions)
         return ReportTriggersDto(
             available = true,
