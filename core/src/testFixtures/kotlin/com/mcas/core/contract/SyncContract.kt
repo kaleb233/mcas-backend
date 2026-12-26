@@ -18,6 +18,7 @@ import com.mcas.core.api.TrialDayInput
 import com.mcas.core.api.TrialEndInput
 import com.mcas.core.api.TrialInput
 import com.mcas.core.api.TrialStartInput
+import com.mcas.core.service.Challenges
 import com.mcas.core.store.Migrations
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.TableSpec
@@ -94,6 +95,7 @@ object SyncContract {
         case("the first contact of two filled databases") { firstContact() },
         case("a restored server gets back what it lost") { restored() },
         case("a database file put back from outside is noticed") { rolledBack() },
+        case("what the person has brought back on the phone does not go again without a word") { putBack() },
         case("a new version of the app loads everything once more") { newVersion() },
         case("the version of the app before this one noted more than it kept") { olderNotes() },
         case("a newer server says more than this version of the app can keep") { newerServer() },
@@ -1135,6 +1137,59 @@ object SyncContract {
         phone.sync()
         phone.sync.answerAll(SERVER)
         phone.sync()
+        assertInStep()
+    }
+
+    /** A backup of the phone, made while it was in step, is put back when it is on its own again; later it meets the server once more. */
+    private fun SyncWorld.putBack() {
+        val (kept, deleted, changed, both) = List(4) { server.create(Tables.drinkEntries, "volumeMl" to 200 + it) }
+        val food = server.create(Tables.foodItems, "name" to "Reis")
+        server.put(Tables.foodChallenges, "foodItemId" to food, "startDate" to day(-1), "steps" to JsonArray(listOf(buildJsonObject { put("dayOffset", 0); put("time", now); put("outcome", "SEVERE") })))
+        phone.sync()
+        val backup = phone.db.dump()
+        phone.delete(Tables.drinkEntries, deleted)
+        phone.edit(Tables.drinkEntries, changed, "volumeMl" to 500)
+        val later = phone.create(Tables.drinkEntries, "comment" to "danach")
+        phone.sync()
+        assertInStep()
+
+        phone.sync.setActive(false)
+        assertEquals(phone.sync.begin().let { it.since to it.mark }, assertNotNull(phone.sync.lastPosition()).let { it.since to it.mark })
+        phone.db.load(backup)
+        phone.sync.setActive(false)
+        phone.sync.forget()
+        assertNull(phone.sync.lastSuccess())
+        assertNull(phone.sync.lastPosition())
+        assertEquals(1, phone.db.read(Challenges::all).size, "how a challenge went is still known")
+        server.edit(Tables.drinkEntries, both, "volumeMl" to 300)
+        phone.sync.setActive(true)
+        phone.sync()
+        val issues = phone.sync.issues().associateBy { it.id }
+        assertEquals(setOf(deleted, changed, both), issues.keys, "what is the same on both sides is no question: $kept, $food")
+        assertEquals(SyncQuestion.DELETED_ON_SERVER, issues.getValue(deleted).question)
+        assertEquals(List(2) { setOf("volumeMl") }, listOf(changed, both).map { issues.getValue(it).fields })
+        assertTrue(phone.isLive(Tables.drinkEntries, deleted) && phone.isLive(Tables.drinkEntries, later))
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(listOf<Any?>(201L, 202L, 203L), listOf(deleted, changed, both).map { server.value(Tables.drinkEntries, it, "volumeMl") })
+        assertInStep()
+
+        // Cleared while the phone was on its own, and then one state is brought back after the other until it is this one again. That a field
+        // is empty is what the person wanted, also in a row that both sides could have made without knowing of each other.
+        val checkIn = phone.create(Tables.dailyLogs, "energyLevel" to 1, "comment" to "Tippfehler")
+        phone.create(Tables.profile, "bloodType" to "AB+", "notes" to "alt")
+        phone.sync()
+        assertInStep()
+        phone.sync.setActive(false)
+        phone.edit(Tables.dailyLogs, checkIn, "comment" to null)
+        phone.edit(Tables.profile, Ids.PROFILE_ID, "bloodType" to null)
+        phone.sync.forget()
+        phone.sync.setActive(true)
+        phone.sync()
+        assertEquals(mapOf(checkIn to setOf("comment"), Ids.PROFILE_ID to setOf("bloodType")), phone.sync.issues().associate { it.id to it.fields })
+        phone.sync.answerAll(PHONE)
+        phone.sync()
+        assertEquals(listOf<Any?>(null, null, "alt"), listOf(server.value(Tables.dailyLogs, checkIn, "comment"), server.value(Tables.profile, Ids.PROFILE_ID, "bloodType"), server.value(Tables.profile, Ids.PROFILE_ID, "notes")))
         assertInStep()
     }
 

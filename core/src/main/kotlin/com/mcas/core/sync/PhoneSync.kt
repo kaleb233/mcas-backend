@@ -78,6 +78,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore, privat
         Position(memory.state(sql, CURSOR)?.toLong() ?: 0L, memory.state(sql, MARK))
     }
 
+    /** Where the last load ended, or null if this phone knows of no server. Unlike [begin] this only looks, also on a phone that is on its own. */
+    fun lastPosition(): Position? = db.read { sql -> memory.state(sql, MARK)?.let { Position(memory.state(sql, CURSOR)?.toLong() ?: 0L, it) } }
+
     /** Takes a page over; true if it had anything new. */
     fun take(page: SyncPageDto): Boolean = db.write { sql ->
         val again = memory.state(sql, LOADED) != SyncTables.signature
@@ -117,9 +120,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore, privat
             else -> pasts(table, dto.id, known, server, mine)
         }
         // Deleted on the server: nothing to ask if the phone has nothing that the server did not have before. A row that
-        // the person made here without knowing of the server's is news, though, whatever it says.
+        // the person made here without knowing of the server's is news, though, whatever it says, and so is one they brought back.
         val nothingNew = phone != null && server.deleted && (
-            phone.deleted || known != null && phone.sameFields(server, table.attachedFields) ||
+            phone.deleted || known != null && !known.returned && phone.sameFields(server, table.attachedFields) ||
                 pasts.all { it != null && phone.sameFields(SyncContent(it, false), table.attachedFields) }
             )
         if (!changedHere || nothingNew) {
@@ -425,7 +428,22 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore, privat
      */
     fun startOver() = db.write { sql ->
         memory.forgetServer(sql)
-        for (key in listOf(MARK, CURSOR, PARTIAL, LOADED, LOADING)) memory.setState(sql, key, null)
+        forgetPosition(sql)
+    }
+
+    /**
+     * An older state of the phone's data is back, because the person wanted it, on a phone that is on its own. What it says of a
+     * server is from back then: a sync that went on from there would undo without a word what they have just brought back. So
+     * this phone knows of no server any more. The next one is joined like a new one, and whatever differs in a row that was in step
+     * once is asked, also what one side has left empty or deleted. Only how food challenges went is still known (`Challenges`).
+     */
+    fun forget() = db.write { sql ->
+        memory.forget(sql)
+        forgetPosition(sql)
+    }
+
+    private fun forgetPosition(sql: Sql) {
+        for (key in listOf(MARK, CURSOR, PARTIAL, LOADED, LOADING, LAST_SUCCESS)) memory.setState(sql, key, null)
     }
 
     // ---- Edits in a form that was open meanwhile -----------------------------------------

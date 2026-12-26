@@ -27,6 +27,8 @@ internal class Known(
     val sent: List<SyncContent>,
     /** The row was on a server whose data was replaced since: others may know it too. */
     val lost: Boolean,
+    /** The person has brought back an older state of the phone, and the row with it ([SyncMemory.forget]). */
+    val returned: Boolean,
 )
 
 /** An open question (table `sync_issues`): [question] about the row as a whole, and the [fields] both sides changed. */
@@ -53,6 +55,7 @@ internal class SyncMemory(private val clock: () -> Long) {
                 localRev = row.getLong(3),
                 sent = sent(row.getString(4)).map { SyncContent(table.read(it.data), it.deleted) },
                 lost = row.getInt(5) != 0,
+                returned = row.getInt(5) == RETURNED,
             )
         }
 
@@ -103,6 +106,15 @@ internal class SyncMemory(private val clock: () -> Long) {
         sql.exec("DELETE FROM sync_issues")
     }
 
+    /**
+     * The phone has an older state again, because the person wanted that. All that is noted of rows that were in step once is that
+     * nothing about them is to change without a word: also a deletion or an empty field is a difference then.
+     */
+    fun forget(sql: Sql) {
+        sql.exec("UPDATE sync_rows SET serverRev = 0, base = NULL, localRev = 0, sent = NULL, lost = CASE WHEN base IS NULL AND sent IS NULL AND lost = 0 THEN 0 ELSE $RETURNED END")
+        sql.exec("DELETE FROM sync_issues")
+    }
+
     fun issue(sql: Sql, table: SyncTable, id: String): Issue? = issues(sql, "WHERE tbl = ? AND rowId = ?", table.name, id).firstOrNull()
 
     fun issues(sql: Sql): List<Issue> = issues(sql, "ORDER BY at, tbl, rowId")
@@ -148,5 +160,8 @@ internal class SyncMemory(private val clock: () -> Long) {
     companion object {
         private val NAMES = ListSerializer(String.serializer())
         private val SENT = ListSerializer(Sent.serializer())
+
+        /** A value of `sync_rows.lost`; 1 is what [forgetServer] notes. */
+        private const val RETURNED = 2
     }
 }
