@@ -46,6 +46,7 @@ import com.mcas.core.api.badRequest
 import com.mcas.core.service.DayService
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.EveningService
+import com.mcas.core.service.FindingsService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
@@ -110,6 +111,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
         schedules = schedules,
         evenings = EveningService(db, store, entries, zone),
         trials = TrialService(db, store, entries, schedules, zone),
+        findings = FindingsService(db, zone, { now }),
         clock = { now },
         zone = zone,
     )
@@ -155,6 +157,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private val usualTea = id(34)
     private val secondTea = id(35)
     private val riceTrial = id(36)
+    private val carafe = id(60)
     private val walkTrial = id(37)
     private val cheeseTrial = id(38)
     private val doseTrial = id(39)
@@ -417,9 +420,17 @@ internal class ClientScenario(private val db: SqlDatabase) {
         get(Endpoints.trialList)
         get(Endpoints.trialReport, path = mapOf("id" to walkTrial))
         delete(Endpoints.trials.delete, doseTrial, rev("trials", doseTrial))
+        // One that nothing was drunk from.
+        create(Endpoints.containers.create, ContainerInput("Karaffe", 1_000, id = carafe, createdAt = now))
+        delete(Endpoints.containers.delete, carafe, rev("containers", carafe))
 
         get(Endpoints.days)
         get(Endpoints.episodeList)
+        get(Endpoints.triggers)
+        get(Endpoints.trigger, path = mapOf("key" to "food:$rice"), query = mapOf("window" to "0-24", "days" to "90"))
+        expectError(get(Endpoints.trigger, path = mapOf("key" to "food:$water")), 404, ErrorCodes.NOT_FOUND)
+        get(Endpoints.dayAnalysis, query = mapOf("outcome" to "energy"))
+        expectError(get(Endpoints.dayAnalysis, query = mapOf("outcome" to "other")), 400, ErrorCodes.VALIDATION)
         get(Endpoints.day, path = mapOf("date" to TODAY))
         get(Endpoints.vitalsReport, query = mapOf("from" to YESTERDAY, "to" to TODAY))
         get(Endpoints.catalog)
@@ -479,7 +490,6 @@ internal class ClientScenario(private val db: SqlDatabase) {
         editedAt: Long? = null,
     ): Answer {
         now += 1_000
-        played += endpoint
         val context = when {
             who == Who.WEB -> WriteContext(EntryService.SOURCE)
             endpoint.method == Method.GET || endpoint.method == Method.POST -> WriteContext(DEVICE_SOURCE)
@@ -501,6 +511,8 @@ internal class ClientScenario(private val db: SqlDatabase) {
             val output = WriteContext.within(context) { operations.handle(endpoint, input, params) }
             val response = endpoint.response
             val json = if (response is Body.Json) McasJson.encodeToJsonElement(response.serializer, output) else null
+            // Only an answer shows that the endpoint works, not a refusal.
+            played += endpoint
             Answer(endpoint.status, null, context.conflicts.distinct(), json)
         } catch (e: ApiException) {
             Answer(e.status, e.code, emptyList(), McasJson.encodeToJsonElement(ErrorDto.serializer(), ErrorDto(e.code, e.message, e.details)))

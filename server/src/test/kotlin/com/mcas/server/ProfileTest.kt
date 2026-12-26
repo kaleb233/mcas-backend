@@ -138,9 +138,9 @@ class ProfileTest {
 
     @Test
     fun `the profile is in the full export and no analysis input`() = withServices { services, _ ->
-        val before = services.db.read { services.analysis.version(it, withVitals = true) }
+        val before = services.db.read { services.findings.version(it, withVitals = true) }
         services.profile.put(input(0))
-        assertEquals(before, services.db.read { services.analysis.version(it, withVitals = true) })
+        assertEquals(before, services.db.read { services.findings.version(it, withVitals = true) })
 
         val bytes = ByteArrayOutputStream().also { services.exports.writeFullZip(it) }.toByteArray()
         val names = mutableListOf<String>()

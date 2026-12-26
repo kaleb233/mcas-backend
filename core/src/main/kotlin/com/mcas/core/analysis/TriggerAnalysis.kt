@@ -1,8 +1,5 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
-import com.mcas.core.analysis.ReactionSource
-import com.mcas.core.analysis.Reaction
-import com.mcas.core.analysis.Reactions
 import java.time.Instant
 import kotlin.math.max
 import kotlin.math.min
@@ -115,12 +112,14 @@ class CandidateResult(
     val lastSeenDay: Int?,
     val medianLatencyMin: Int?,
 ) {
-    val ratio: Double? get() = if (tally.expected > 0) tally.observed / tally.expected else null
-    val ratioInterval: Pair<Double, Double>? get() =
+    val ratio: Double? = if (tally.expected > 0) tally.observed / tally.expected else null
+
+    /** Worked out once: the results are sorted by it. */
+    val ratioInterval: Pair<Double, Double>? =
         if (tally.expected > 0) Stats.poissonInterval(tally.observed).let { (lo, hi) -> lo / tally.expected to hi / tally.expected } else null
 
     /** Upper bound of the extra reaction risk per exposure that the data cannot rule out. */
-    val excessRiskUpper: Double? get() =
+    val excessRiskUpper: Double? =
         if (tally.n == 0) null else min(1.0, max(0.0, (Stats.poissonUpper(tally.observed) - tally.expected) / tally.n))
 }
 

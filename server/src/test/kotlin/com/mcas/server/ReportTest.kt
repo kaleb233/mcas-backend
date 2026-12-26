@@ -198,7 +198,7 @@ class ReportTest {
         assertTrue(report.triggers.available)
         val suspiciousFoods = report.triggers.suspicious.filter { it.kind == "FOOD" }.map { it.refId }.toSet()
         assertTrue(suspiciousFoods.containsAll(setOf(tomato.id, food("Kaese").id)), suspiciousFoods.toString())
-        val page = services.analysis.triggers(services.analysis.params(null, null))
+        val page = services.findings.triggers(services.findings.params(null, null))
         assertEquals(page.candidates.filter { it.category == "WATCH" }.map { it.key }, report.triggers.watch.map { it.key })
         assertEquals("0-8", report.triggers.window)
 

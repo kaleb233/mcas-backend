@@ -1,13 +1,13 @@
 package com.mcas.server.api
 
+import com.mcas.core.analysis.Regimens
+import com.mcas.core.analysis.Stats
 import com.mcas.core.api.ScheduleSuggestionDto
+import com.mcas.core.service.FindingsService
 import com.mcas.core.store.RowStore
 import com.mcas.core.store.Tables
 import com.mcas.core.store.query
 import com.mcas.core.store.string
-import com.mcas.server.analysis.AnalysisService
-import com.mcas.server.analysis.Regimens
-import com.mcas.server.analysis.Stats
 import com.mcas.server.db.Database
 import java.time.Instant
 import java.time.LocalDate
@@ -25,7 +25,7 @@ class ScheduleSuggestions(private val db: Database, private val store: RowStore,
     private class Taken(val date: LocalDate, val minute: Int, val dose: Double?)
 
     fun list(): List<ScheduleSuggestionDto> = db.read { conn ->
-        val lastDataDay = AnalysisService.dataBounds(conn)?.second ?: return@read emptyList()
+        val lastDataDay = FindingsService.dataBounds(conn)?.second ?: return@read emptyList()
         val regular = conn.query("SELECT id FROM medication_defs WHERE deleted = 0 AND asNeeded = 0 AND COALESCE(kind, '') <> 'EMERGENCY'") {
             it.getString(1)
         }.toSet()

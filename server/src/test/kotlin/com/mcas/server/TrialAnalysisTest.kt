@@ -1,5 +1,12 @@
 package com.mcas.server
 
+import com.mcas.core.analysis.AnalysisData
+import com.mcas.core.analysis.Blocks
+import com.mcas.core.analysis.ChangeKind
+import com.mcas.core.analysis.DayEngine
+import com.mcas.core.analysis.DayFeature
+import com.mcas.core.analysis.DayOutcome
+import com.mcas.core.analysis.TherapyChanges
 import com.mcas.core.api.ChallengeInput
 import com.mcas.core.api.ChallengeStepDto
 import com.mcas.core.api.EveningInput
@@ -15,13 +22,6 @@ import com.mcas.core.api.TherapyReportDto
 import com.mcas.core.api.TrialInput
 import com.mcas.core.api.TrialStartInput
 import com.mcas.core.api.TrialVerdictInput
-import com.mcas.server.analysis.AnalysisData
-import com.mcas.server.analysis.Blocks
-import com.mcas.server.analysis.ChangeKind
-import com.mcas.server.analysis.DayEngine
-import com.mcas.server.analysis.DayFeature
-import com.mcas.server.analysis.DayOutcome
-import com.mcas.server.analysis.TherapyChanges
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId

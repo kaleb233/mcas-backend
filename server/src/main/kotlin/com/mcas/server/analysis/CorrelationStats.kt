@@ -1,49 +1,12 @@
 package com.mcas.server.analysis
 
-import org.apache.commons.math3.distribution.BetaDistribution
-import org.apache.commons.math3.distribution.GammaDistribution
-import kotlin.math.abs
-import kotlin.math.ceil
+import com.mcas.core.analysis.Stats
 import kotlin.math.max
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
-object Stats {
-    /** Exact (Garwood) interval for a Poisson mean given [observed] events. */
-    fun poissonInterval(observed: Int, level: Double = 0.95): Pair<Double, Double> {
-        val alpha = 1 - level
-        val low = if (observed == 0) 0.0 else GammaDistribution(observed.toDouble(), 1.0).inverseCumulativeProbability(alpha / 2)
-        val high = GammaDistribution(observed + 1.0, 1.0).inverseCumulativeProbability(1 - alpha / 2)
-        return low to high
-    }
-
-    /** One-sided upper bound of a Poisson mean. */
-    fun poissonUpper(observed: Int, level: Double = 0.95): Double =
-        GammaDistribution(observed + 1.0, 1.0).inverseCumulativeProbability(level)
-
-    /** One-sided Clopper-Pearson upper bound of a proportion. */
-    fun binomialUpper(successes: Int, trials: Int, level: Double = 0.95): Double =
-        if (trials == 0 || successes >= trials) 1.0
-        else BetaDistribution(successes + 1.0, (trials - successes).toDouble()).inverseCumulativeProbability(level)
-
-    /** Standardised excess of observed over expected events; small expectations are floored at 1. */
-    fun z(observed: Int, expected: Double): Double = (observed - expected) / sqrt(max(expected, 1.0))
-
-    /** Empirical quantile that never interpolates downwards (conservative for thresholds). */
-    fun upperQuantile(values: DoubleArray, q: Double): Double {
-        require(values.isNotEmpty())
-        val sorted = values.sortedArray()
-        val index = (ceil(q * sorted.size).toInt() - 1).coerceIn(0, sorted.size - 1)
-        return sorted[index]
-    }
-
-    fun median(values: List<Double>): Double? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
-    }
-
+/** The numbers behind the correlations between daily series. */
+object CorrelationStats {
     /** Average ranks (1-based), ties share their mean rank. */
     fun ranks(values: DoubleArray): DoubleArray {
         val order = values.indices.sortedBy { values[it] }
@@ -117,14 +80,6 @@ object Stats {
             val value = series[i] ?: return@Array null
             val window = ArrayList<Double>()
             for (j in max(0, i - halfBefore)..minOf(series.size - 1, i + halfAfter)) series[j]?.let { window += it }
-            if (window.size < minValues) null else value - median(window)!!
+            if (window.size < minValues) null else value - Stats.median(window)!!
         }
-
-    fun round(value: Double, digits: Int = 3): Double {
-        if (value.isNaN() || value.isInfinite()) return value
-        val factor = Math.pow(10.0, digits.toDouble())
-        return kotlin.math.round(value * factor) / factor
-    }
-
-    fun nearlyEqual(a: Double, b: Double, eps: Double = 1e-9) = abs(a - b) <= eps
 }

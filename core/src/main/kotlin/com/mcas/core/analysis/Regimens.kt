@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 /** A stretch of regular intake, estimated from the days with an intake (indices of one calendar). */
 data class Regimen(val first: Int, val last: Int, val intakeDays: Int)
