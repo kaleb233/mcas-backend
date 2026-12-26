@@ -8,7 +8,9 @@ import com.mcas.core.api.SyncResultDto
 import com.mcas.core.api.SyncRowDto
 import com.mcas.core.api.SyncWriteDto
 import com.mcas.core.merge.FieldValues
+import com.mcas.core.service.Challenges
 import com.mcas.core.service.Clash
+import com.mcas.core.service.SyncZone
 import com.mcas.core.service.WriteContext
 import com.mcas.core.store.References
 import com.mcas.core.store.Row
@@ -26,8 +28,11 @@ import com.mcas.core.store.TableSpec
  * puts the calls together to one sync.
  *
  * As the phone's [Clash] it also covers edits made in a form that was open while a change of the server arrived.
+ *
+ * [then] is called inside the transaction when everything new is there: for what follows from entries of several tables
+ * and is stored (`TrialService.holdBack`). It writes as the phone does.
  */
-class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clash {
+class PhoneSync(private val db: SqlDatabase, private val store: RowStore, private val then: (Sql) -> Unit) : Clash {
     private val memory = SyncMemory(store::now)
     private val rows = PhoneRows(store)
     private val repair = PhoneRepair(store, rows, memory)
@@ -76,7 +81,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
     /** Takes a page over; true if it had anything new. */
     fun take(page: SyncPageDto): Boolean = db.write { sql ->
         val again = memory.state(sql, LOADED) != SyncTables.signature
-        val news = page.rows.count { take(sql, it, again = again, mine = it.updatedBy == page.source) } > 0
+        page.timeZone?.let { SyncZone.tell(sql, it) }
+        val told = page.challenges?.let { Challenges.tell(sql, store, it) } == true
+        val news = page.rows.count { take(sql, it, again = again, mine = it.updatedBy == page.source) } > 0 || told
         memory.setState(sql, MARK, page.mark)
         memory.setState(sql, CURSOR, page.cursor.toString())
         memory.setState(sql, PARTIAL, YES.takeIf { page.more })
@@ -84,8 +91,8 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             memory.setState(sql, LOADED, SyncTables.signature)
             memory.setState(sql, LOADING, null)
             repair.joinByName(sql)
-            repair.fixLinks(sql)
         }
+        follow(sql)
         news
     }
 
@@ -111,8 +118,10 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         }
         // Deleted on the server: nothing to ask if the phone has nothing that the server did not have before. A row that
         // the person made here without knowing of the server's is news, though, whatever it says.
-        val nothingNew = phone != null && server.deleted &&
-            (phone.deleted || known != null && phone.sameFields(server) || pasts.all { it != null && phone.sameFields(SyncContent(it, false)) })
+        val nothingNew = phone != null && server.deleted && (
+            phone.deleted || known != null && phone.sameFields(server, table.attachedFields) ||
+                pasts.all { it != null && phone.sameFields(SyncContent(it, false), table.attachedFields) }
+            )
         if (!changedHere || nothingNew) {
             val rev = if (phone != null && phone.sameAs(server)) stored.rev else rows.take(sql, table, dto, server, stored)
             memory.remember(sql, table, dto, rev)
@@ -126,7 +135,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         // it is not: someone brought the row back.
         val sent = known?.sent.orEmpty()
         val stillDeleted = answered != null || sent.none { it.deleted } &&
-            (mine && sent.any { it.sameAs(server) } || known?.base?.deleted != true && pasts.any { it != null && SyncContent(it, false).sameFields(server) })
+            (mine && sent.any { it.sameAs(server, table.attachedFields) } || known?.base?.deleted != true && pasts.any { it != null && SyncContent(it, false).sameFields(server, table.attachedFields) })
         val question = when {
             server.deleted -> SyncQuestion.DELETED_ON_SERVER
             !phone.deleted -> null
@@ -149,8 +158,9 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
     private fun pasts(table: SyncTable, id: String, known: Known?, server: SyncContent, mine: Boolean): List<Row?> {
         val sent = known?.sent.orEmpty()
         // The phone's own change arrived, only the answer got lost. (Somebody else may choose the same value, too.) What
-        // it said is the past, not what else the server has: an older version of the app did not know all fields.
-        if (mine) sent.firstOrNull { it.sameAs(server) }?.let { return listOf(table.blank + it.fields) }
+        // it said is the past, not what else the server has: an older version of the app did not know all fields, and the
+        // server may have drawn its conclusions.
+        if (mine) sent.firstOrNull { it.sameAs(server, table.attachedFields) }?.let { return listOf(table.blank + it.fields) }
         val base = known?.base?.let { table.blank + table.content(it).fields }
         // One of the versions sent may have arrived, and someone changed the row after that – or none did.
         val arrived = sent.map { table.blank + it.fields }
@@ -279,7 +289,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             }
         }
         memory.setState(sql, MARK, answer.mark)
-        fixLinks(sql)
+        follow(sql)
         refused
     }
 
@@ -317,7 +327,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
     fun answer(table: String, id: String, answer: SyncAnswer) = db.write { sql ->
         refresh(sql)
         SyncTables.byName(table)?.let { answer(sql, it, id, answer) }
-        fixLinks(sql)
+        follow(sql)
     }
 
     /** Settles every question in favour of [side], as [SyncIssue.answers] says. */
@@ -327,7 +337,7 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             val issue = issue(sql, open) ?: continue
             for (answer in issue.answers(side)) answer(sql, issue.table, issue.id, answer)
         }
-        fixLinks(sql)
+        follow(sql)
     }
 
     /** A decision is an edit of this moment, also when the phone's row stays as it is. */
@@ -353,8 +363,10 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
             is SyncAnswer.Fields -> {
                 val server = base?.let { table.content(it).fields }.orEmpty()
                 val chosen = answer.choices.filterKeys { it in issue.fields }
-                val theirs = chosen.filterValues { it == SyncSide.SERVER }.keys.flatMap { table.groups.getValue(it) }.filter { it in server }
-                if (chosen.isNotEmpty()) rows.change(sql, table, stored, theirs.associateWith { server[it] })
+                val theirs = chosen.filterValues { it == SyncSide.SERVER }.keys.flatMap { table.groups.getValue(it) }.filter { it in server }.associateWith { server[it] }
+                val phone = table.content(stored).fields
+                val row = GroupMerge.attach(table, phone + theirs, phone, server) { phone }
+                if (chosen.isNotEmpty()) rows.change(sql, table, stored, theirs + row.filterKeys { it in table.attachedFields })
                 memory.save(sql, Issue(issue.table, id, issue.question, issue.fields - chosen.keys, issue.code, issue.message))
             }
             SyncAnswer.SendAgain -> if (issue.question == SyncQuestion.REJECTED) memory.close(sql, table.name, id)
@@ -394,8 +406,11 @@ class PhoneSync(private val db: SqlDatabase, private val store: RowStore) : Clas
         if (isWhole(sql)) repair.dropNotes(sql)
     }
 
-    private fun fixLinks(sql: Sql) {
-        if (isWhole(sql)) repair.fixLinks(sql)
+    /** What follows from rows of several tables, once they are all there. */
+    private fun follow(sql: Sql) {
+        if (!isWhole(sql)) return
+        repair.fixLinks(sql)
+        WriteContext.within(WriteContext(WriteContext.LOCAL)) { then(sql) }
     }
 
     /** Not between two pages: what a row links to may still be on its way then. */

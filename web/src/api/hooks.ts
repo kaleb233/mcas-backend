@@ -61,6 +61,14 @@ import type {
   MedicationEntryInput,
   NightEntryDto,
   NightEntryInput,
+  TrialCheckDto,
+  TrialDayInput,
+  TrialDto,
+  TrialEndInput,
+  TrialGroupDto,
+  TrialInput,
+  TrialReportDto,
+  TrialVerdictInput,
   SymptomDefDto,
   SymptomDefInput,
   SymptomEntryDto,
@@ -107,6 +115,9 @@ export const keys = {
   challenges: ['challenges'] as const,
   challenge: (id: string) => ['challenges', 'evaluation', id] as const,
   challengePrecheck: (foodId: string, startDate: string) => ['challenges', 'precheck', foodId, startDate] as const,
+  trials: ['trials'] as const,
+  trialReport: (id: string) => ['trials', 'report', id] as const,
+  trialCheck: (query: string) => ['trials', 'check', query] as const,
   schedules: ['schedules'] as const,
   scheduleSuggestions: ['schedules', 'suggestions'] as const,
   therapy: ['analysis', 'therapy'] as const,
@@ -251,6 +262,8 @@ function useInvalidateData() {
     void client.invalidateQueries({ queryKey: ['analysis'] });
     void client.invalidateQueries({ queryKey: keys.overview });
     void client.invalidateQueries({ queryKey: keys.challenges });
+    // What was said about a day is what a trial is compared by.
+    void client.invalidateQueries({ queryKey: keys.trials });
     // Reactions decide which measurements are resting values; meals, drinks and intakes are stand test conditions.
     void client.invalidateQueries({ queryKey: ['vitals'] });
   };
@@ -467,6 +480,91 @@ export function useApplyVerdict() {
       void client.invalidateQueries({ queryKey: ['analysis'] });
     },
   });
+}
+
+// ---- Trials (ADR 0025) ----------------------------------------------------------------------
+
+export function useTrials() {
+  return useQuery({ queryKey: keys.trials, queryFn: () => api.get<TrialGroupDto[]>('/trials'), staleTime: 30_000 });
+}
+
+export function useTrialReport(id: string) {
+  return useQuery({ queryKey: keys.trialReport(id), queryFn: () => api.get<TrialReportDto>(`/trials/${encodeURIComponent(id)}/report`) });
+}
+
+/** What is to be known before [input] is tried; null while it is not said yet what it is. */
+export function useTrialCheck(input: Pick<TrialInput, 'kind' | 'foodItemId' | 'medicationDefId' | 'title' | 'dose' | 'startDate' | 'endDate'> | null) {
+  const query = filterQuery(input ?? {});
+  return useQuery({
+    queryKey: keys.trialCheck(query),
+    queryFn: () => api.get<TrialCheckDto>(`/trials/check?${query}`),
+    enabled: input !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A trial changes what counts as taken and as eaten, and through both the analysis. */
+function useInvalidateTrials() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateSchedules();
+  return () => {
+    invalidate();
+    void client.invalidateQueries({ queryKey: keys.trials });
+  };
+}
+
+export function useStartTrial() {
+  const invalidate = useInvalidateTrials();
+  return useMutation({ mutationFn: (input: TrialInput) => api.post<TrialDto>('/trials', input), onSettled: invalidate });
+}
+
+export function useSaveTrial() {
+  const invalidate = useInvalidateTrials();
+  return useMutation({ mutationFn: ({ id, input }: { id: string; input: TrialInput }) => api.put<TrialDto>(`/trials/${id}`, input), onSettled: invalidate });
+}
+
+export function useEndTrial() {
+  const invalidate = useInvalidateTrials();
+  return useMutation({ mutationFn: ({ id, input }: { id: string; input: TrialEndInput }) => api.post<TrialDto>(`/trials/${id}/end`, input), onSettled: invalidate });
+}
+
+/** Says that the person did without on a day, or not after all; pending until the day shows it. */
+export function useSetTrialDay() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateTrials();
+  return useMutation({
+    mutationFn: ({ id, date, input }: { id: string; date: string; input: TrialDayInput }) => api.put<TrialDto>(`/trials/${id}/days/${date}`, input),
+    onSettled: (_data, _error, { date }) => {
+      invalidate();
+      return client.refetchQueries({ queryKey: keys.day(date) }, { cancelRefetch: false });
+    },
+  });
+}
+
+export function useTrialVerdict() {
+  const invalidate = useInvalidateTrials();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: TrialVerdictInput }) => api.put<TrialDto>(`/trials/${id}/verdict`, input),
+    onSettled: invalidate,
+  });
+}
+
+/** Takes the verdict over as the food's tolerance – only after an explicit confirmation. */
+export function useApplyTrialVerdict() {
+  const client = useQueryClient();
+  const invalidate = useInvalidateTrials();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: ApplyVerdictInput }) => api.post<FoodDto>(`/trials/${id}/apply-verdict`, input),
+    onSettled: () => {
+      invalidate();
+      void client.invalidateQueries({ queryKey: keys.catalog });
+    },
+  });
+}
+
+export function useDeleteTrial() {
+  const invalidate = useInvalidateTrials();
+  return useMutation({ mutationFn: ({ id, rev }: { id: string; rev: number }) => api.delete(`/trials/${id}?baseRev=${rev}`), onSettled: invalidate });
 }
 
 // ---- Therapy phases -------------------------------------------------------------------------

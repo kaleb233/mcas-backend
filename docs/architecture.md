@@ -40,7 +40,7 @@ Anfragen zur Laufzeit.
 
 | Modul | Inhalt |
 |---|---|
-| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `ScheduleService`, `EveningService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`), die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `Safety`) und beide Hälften des Abgleichs (`sync/`, [ADR 0022](adr/0022-sync.md)). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) und der des Abgleichs (`contract/SyncContract`) |
+| `core/` | geteilt mit dem mobilen Client ([ADR 0016](adr/0016-mobile-client.md), [ADR 0021](adr/0021-standalone-core.md)): API-DTOs (`com.mcas.core.api`), Endpunkt-Beschreibungen (`Endpoints`, `Endpoint<I, O>`), Fehlercodes (`ErrorCodes`, `ApiException`), Protokoll-Regeln (`Protocol`: Header, Token-Präfix, Ereignisnamen, Tagesprotokoll-Felder; `McasJson`; `API_VERSION`/`API_REVISION`, [ADR 0020](adr/0020-api-revisions.md)), erlaubte Werte und Grenzen (`Rules`, mit `discussWithDoctor`), Kopplungs-Link (`PairingLink`), Nacht-Regel (`NightTime`), IDs (`Ids`: UUIDv5 für Tagesprotokolle, Seeds, Profil), Seed-Katalog, 3-Wege-Merge (`merge/ThreeWayMerge`). Dazu die Logik, die Server und Handy teilen: SQL-Schnittstelle und Speicher (`store/`: `Sql`, `SqlDatabase`, Tabellen-Registry, `Values`, `RowStore`, `Seeds`, `Migrations` mit den SQL-Migrationen), Dienste (`service/`: `EntryService`, `DayService`, `ProfileService`, `VitalService`, `ScheduleService`, `EveningService`, `TrialService`, `Validation`, `DtoMapping`, `WriteContext`, Endpunkt-Verzeichnis `Operations`), die Reaktions-Logik (`analysis/`: `Reactions` mit Nacht-Normalisierung, `RestingVitals`, `StandTestEvaluator`, `TrialEvaluator`, `Safety`) und beide Hälften des Abgleichs (`sync/`, [ADR 0022](adr/0022-sync.md)). Reines Kotlin/JVM, nur kotlinx.serialization; die CI prüft gegen die Java-APIs von Android 10 (animal-sniffer). Test-Fixtures: der Vertrag jeder SQL-Umsetzung (`contract/CoreContract`) und der des Abgleichs (`contract/SyncContract`) |
 | `server/` | Ktor-Server: Dienste, Datenbank, Analyse, Routen, Auslieferung der Web-App |
 | `web/` | React-Web-App |
 
@@ -50,7 +50,7 @@ denselben Beschreibungen, und `typegen/OpenApiGenerator` erzeugt daraus das Open
 (`/api/openapi.json`, `docs/openapi.json`). Die TypeScript-Typen der Web-App kommen wie bisher aus den DTOs.
 
 Was das Handy im Standalone-Modus selbst beantwortet ([ADR 0021](adr/0021-standalone-core.md)) – Einträge, Kataloge,
-Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Dauermedikation, Abendantwort und übliche Mahlzeiten –, ordnet
+Tage, Reaktionen, Zeitleiste, Vitals-Einträge, Profil, Verlauf, Dauermedikation, Abendantwort, übliche Mahlzeiten und Versuche –, ordnet
 `Operations` in `core` den Dienst-Funktionen zu, samt Standard-Zeiträumen und Parameter-Prüfung. Der Server registriert für jeden
 dieser Endpunkte eine Route (`web/Routes.kt`), das Handy ruft `Operations.handle` direkt auf. Die Dienste sehen die
 Datenbank nur über `Sql`/`SqlDatabase`: auf dem Server JDBC (`db/Jdbc.kt`, `Database`), auf dem Handy das gebündelte
@@ -120,7 +120,7 @@ Für Handys mit eigener Datenbank; Regeln und Gründe in [ADR 0022](adr/0022-syn
 
 | Teil | Aufgabe |
 |---|---|
-| `SyncTables` | die abgeglichenen Tabellen mit ihren Feldern (Namen der API), zusammengehörigen Feldgruppen, Verweisen und dem, was zwei Katalog-Einträge zum selben macht |
+| `SyncTables` | die abgeglichenen Tabellen mit ihren Feldern (Namen der API), zusammengehörigen Feldgruppen, Feldern, die an anderen hängen (`Attached`), Verweisen und dem, was zwei Katalog-Einträge zum selben macht |
 | `SyncService` (Server) | `changes`: Zeilen ab einer `rev` samt den Zeilen, auf die sie verweisen; `push`: jede Änderung einzeln über `Operations`, nur auf der aktuellen `rev`; `mark` kennzeichnet den Datenstand |
 | `PhoneSync` (Handy) | übernehmen, zusammenführen (`GroupMerge`), Fragen (`SyncIssue`, `SyncAnswer`), senden, Neuanfang nach einer Wiederherstellung; `run` setzt daraus einen Durchgang zusammen |
 | `PhoneRepair` | gleiche Namen und Verweise auf Gelöschtes, sobald alles geladen ist |
@@ -171,6 +171,20 @@ Regeln und Gründe in [ADR 0024](adr/0024-evening-answer-usual-meals.md).
 | `analysis/AnalysisData` (`EveningObs`) | welche Tage dadurch beobachtet und welche schlecht sind, bei welchen die Symptomlast geschätzt ist |
 | `analysis/Stretches` | Abschnitte, in denen etwa gleich viele Tage beobachtet sind; nur Tage aus solchen Abschnitten werden verglichen |
 
+### Versuche
+
+Regeln und Gründe in [ADR 0025](adr/0025-trials.md), der Vergleich in [analysis.md](analysis.md#versuche-anders-als-sonst).
+
+| Teil | Aufgabe |
+|---|---|
+| `store/Tables.trials` | was (Lebensmittel, Medikament mit Dosis, Uhrzeiten und Rhythmus, oder ein Name), von wann bis wann, Menge und Uhrzeit, der Augenblick, in dem er heute begann oder endete, ausgelassene Tage, Urteil, Bestätigung und was sie deckt, und ob er nach etwas Schwerem nicht begonnen hat (`held`) |
+| `service/Trials` (in `core`) | die Tage eines Versuchs, abgeleitet und nie gespeichert: der wievielte, gemacht oder nicht, und was dabei als gegessen gilt |
+| `service/Challenges` (in `core`) | Austeste, soweit andere davon wissen müssen (Lebensmittel, Tage, Stufen, Ergebnis): aus der Tabelle des Servers, am Handy aus der letzten Antwort des Abgleichs |
+| `analysis/Safety` (in `core`) | was damit an schweren Reaktionen und Beschwerden an Atemwegen oder Kreislauf bekannt ist, für Versuche und Austeste gleich; ob das gegen einen geplanten Versuch spricht. Liest die Reaktionen einmal je Transaktion |
+| `service/StandingIntakes` (in `core`) | die Einnahmen eines Tages aus Phasen, Versuchen und Notizen: Ein Versuch steht neben dem Plan und ändert ihn nie |
+| `service/TrialService` (in `core`) | starten, berichtigen, beenden, Tag auslassen, urteilen, übernehmen, löschen; prüft jeden Tag, der dazukommt; hält nach jedem Eintrag, der dafür zählt, zurück, was nach etwas Schwerem nicht von selbst beginnen darf (`holdBack`, über `EntryService.follow` in derselben Transaktion; im Abgleich, sobald alles da ist: auf dem Server nach allen Änderungen eines Handys, am Handy nach der letzten Seite und nach jeder Antwort); liest Gruppen (gleiche Sache) mit Ergebnis und Sicherheit |
+| `analysis/TrialEvaluator` (in `core`) | vergleicht die Tage mit denen davor und danach – reine Funktion über den Kalender der Person |
+
 ### Dauermedikation und Austeste
 
 | Teil | Aufgabe |
@@ -179,7 +193,7 @@ Regeln und Gründe in [ADR 0024](adr/0024-evening-answer-usual-meals.md).
 | `store/Tables.intakeExceptions` | eine geplante Einnahme, die anders war: ausgelassen oder andere Dosis (feste ID aus Medikament, Tag, Uhrzeit) |
 | `store/Tables.foodChallenges` | Austest: Lebensmittel, Start, Status, Beobachtungszeit, Stufen (`JSON`), Urteil, Sicherheitsbestätigung |
 | `service/SchedulePlan` (in `core`) | was Aus- und Einschalten, eine andere Dosis und überlappende Phasen aus den Phasen eines Medikaments machen – reine Funktionen |
-| `service/StandingIntakes` (in `core`) | die geplanten Einnahmen aus Phasen und Notizen, nie gespeichert ([ADR 0023](adr/0023-standing-medication.md)); in Tag, Zeitleiste und Auswertung |
+| `service/StandingIntakes` (in `core`) | die geplanten Einnahmen aus Phasen, Versuchen und Notizen, nie gespeichert ([ADR 0023](adr/0023-standing-medication.md)); in Tag, Zeitleiste und Auswertung |
 | `service/ScheduleService` (in `core`) | Phasen ohne Überlappung je Medikament, Änderungen als Ganzes (`stop`, `resume`, `change`), Notizen zu Einnahmen |
 | `api/ScheduleSuggestions` | Vorschläge aus früheren Einnahmen mit den üblichen Uhrzeiten (`analysis/Regimens`) |
 | `api/ChallengeService` | CRUD (ein aktiver Austest, frische Sicherheitsbestätigung zum Starten, Mahlzeit-Links geprüft), Auswertung, Vorabprüfung, Status übernehmen, Übersichtskarte |

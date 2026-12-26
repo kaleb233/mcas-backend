@@ -13,6 +13,7 @@ import com.mcas.core.api.CorrelationReportDto
 import com.mcas.core.api.DayFeatureDto
 import com.mcas.core.api.DayReportDto
 import com.mcas.core.service.DayService
+import com.mcas.core.service.Trials
 import com.mcas.core.api.FoodStatDto
 import com.mcas.core.api.FoodStatsDto
 import com.mcas.core.api.KpiDto
@@ -251,8 +252,8 @@ class AnalysisService(
                 JOIN meal_entries m ON m.id = x.mealEntryId
                 WHERE m.deleted = 0 GROUP BY x.foodItemId
                 """.trimIndent(),
-            ) { Triple(it.string(1), it.getInt(2), it.getString(3)) }
-        }
+            ) { Triple(it.string(1), it.getInt(2), it.string(3)) } + Trials.foods(conn, EARLIEST, today(), zone).groupBy { it.foodItemId }.map { (food, days) -> Triple(food, days.size, days.maxOf { it.date }.toString()) }
+        }.groupBy { it.first }.map { (food, parts) -> Triple(food, parts.sumOf { it.second }, parts.maxOf { it.third }) }
         return FoodStatsDto(
             from = params.from.toString(),
             to = params.to.toString(),
@@ -480,6 +481,7 @@ class AnalysisService(
         private val IGNORED_TABLES = listOf("food_challenges", "lab_tests", "lab_results", "attachments", "stand_tests", "profile", "usual_meals", "vital_entries")
 
         const val DEFAULT_DAYS = 730
+        private val EARLIEST = LocalDate.of(2000, 1, 1)
         const val MAX_DAYS = 3660L
         private const val CACHE_SIZE = 24
         private const val CACHE_MS = 10 * 60 * 1000L

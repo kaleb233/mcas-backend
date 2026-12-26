@@ -31,13 +31,15 @@ data class Phase(
 
     fun covers(date: LocalDate): Boolean = date >= start && (end == null || date <= end)
 
+    /** Whether it is a day on which something is taken: with a rhythm of two days, every other one. */
+    fun inRhythm(date: LocalDate): Boolean = covers(date) && ChronoUnit.DAYS.between(start, date) % everyDays == 0L
+
+    /** Whether it is taken regularly on [date]: also between two intakes, but not any more on the day it was switched off. */
+    fun isTaken(date: LocalDate, zone: ZoneId): Boolean = covers(date) && (countsUntil == 0L || date < SchedulePlan.date(countsUntil, zone))
+
     /** The planned intakes of [date] with their moments, whether they count or not. */
     fun intakes(date: LocalDate, zone: ZoneId): List<Pair<LocalTime, Long>> =
-        if (!covers(date) || ChronoUnit.DAYS.between(start, date) % everyDays != 0L) {
-            emptyList()
-        } else {
-            times.map { it to date.atTime(it).atZone(zone).toInstant().toEpochMilli() }
-        }
+        if (!inRhythm(date)) emptyList() else times.map { it to date.atTime(it).atZone(zone).toInstant().toEpochMilli() }
 
     /** The intakes of [date] that count without an entry. */
     fun counting(date: LocalDate, zone: ZoneId): List<Pair<LocalTime, Long>> =
@@ -80,9 +82,10 @@ object SchedulePlan {
      * Switched off [at] this moment: what was planned earlier that day still counts. It comes back by itself on
      * [resumeOn], until [plannedEnd] if it is known; without that day it stays off, marked as paused or, if [ended], as
      * over. What was planned for later goes, too – otherwise it would start on its own. Null if there is nothing to
-     * switch off, or nothing left to come back on that day.
+     * switch off, or nothing left to come back on that day. [due] are the moments of today's intakes, if they are not those
+     * of the plan.
      */
-    fun stop(phases: List<Phase>, at: Long, resumeOn: LocalDate?, ended: Boolean, zone: ZoneId, plannedEnd: LocalDate? = null): List<Phase>? {
+    fun stop(phases: List<Phase>, at: Long, resumeOn: LocalDate?, ended: Boolean, zone: ZoneId, plannedEnd: LocalDate? = null, due: List<Long>? = null): List<Phase>? {
         val today = date(at, zone)
         require(resumeOn == null || resumeOn > today && !ended)
         val running = running(phases, today)
@@ -100,7 +103,7 @@ object SchedulePlan {
         val stopped = if (running == null) {
             last.copy(paused = off)
         } else {
-            val reached = running.times.isEmpty() || running.intakes(today, zone).any { (_, time) -> time < at }
+            val reached = running.times.isEmpty() || (due ?: running.intakes(today, zone).map { it.second }).any { it < at }
             running.copy(end = if (reached) today else maxOf(today.minusDays(1), running.start), countsUntil = at, paused = off)
         }
         return (past - last + stopped + back).sortedBy { it.start }
@@ -109,7 +112,7 @@ object SchedulePlan {
     /**
      * Switched on again [at] this moment with what it was before, or with what was planned to come next; it ends on
      * [plannedEnd] if that is known and still to come. On the day it was switched off, that is taken back: it goes on as
-     * one phase, and what was due meanwhile is up to the caller ([missed]).
+     * one phase, and what was due meanwhile is up to the caller ([offSince]).
      */
     fun resume(phases: List<Phase>, at: Long, zone: ZoneId, plannedEnd: LocalDate? = null): List<Phase> {
         val today = date(at, zone)
@@ -135,15 +138,11 @@ object SchedulePlan {
     }
 
     /**
-     * The intakes that were due while the medication was off, if switching it on [at] this moment made [after] of
-     * [before] as one phase: they would count as taken now.
+     * The moment since which the medication was off, if switching it on again made [after] of [before] as one phase: what was
+     * due since then would count as taken now.
      */
-    fun missed(before: List<Phase>, after: List<Phase>, at: Long, zone: ZoneId): List<Pair<LocalDate, LocalTime>> {
-        val off = before.find { phase -> phase.countsUntil != 0L && after.any { it.id == phase.id && it.countsUntil == 0L } } ?: return emptyList()
-        val on = after.first { it.id == off.id }
-        val day = date(off.countsUntil, zone)
-        return on.counting(day, zone).filter { (_, time) -> time in off.countsUntil until at }.map { (time, _) -> day to time }
-    }
+    fun offSince(before: List<Phase>, after: List<Phase>): Long? =
+        before.find { phase -> phase.countsUntil != 0L && after.any { it.id == phase.id && it.countsUntil == 0L } }?.countsUntil
 
     /**
      * From [from] on it is taken like [to] (its days, moments and id do not matter), for good or up to [until]; after that

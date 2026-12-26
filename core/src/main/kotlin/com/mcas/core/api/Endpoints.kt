@@ -218,6 +218,39 @@ object Endpoints {
         errors = listOf(ErrorCodes.NO_VERDICT, ErrorCodes.STALE),
     )
 
+    // ---- Trials --------------------------------------------------------------------------
+
+    val trialList = get<List<TrialGroupDto>>("/api/trials", "All trials by what is tried, the latest first, and what they say together", "Trials")
+    val trials = crud<TrialInput, TrialDto>(
+        "/api/trials", "trial", "Trials",
+        errors = listOf(ErrorCodes.TRIAL_OVERLAP, ErrorCodes.TRIAL_PLAN, ErrorCodes.SAFETY_CONFIRMATION_REQUIRED),
+    )
+    val trialCheck = get<TrialCheckDto>(
+        "/api/trials/check", "What is to be known before something is tried (never writes)", "Trials",
+        query = listOf(
+            QueryParam("kind", required = true, allowed = listOf("FOOD", "MEDICATION", "DOSE", "OMIT", "HABIT")),
+            QueryParam("foodItemId"), QueryParam("medicationDefId"), QueryParam("title"), QueryParam("dose"),
+            QueryParam("startDate", ParamType.DATE, required = true), QueryParam("endDate", ParamType.DATE, required = true),
+        ),
+    )
+    val trialReport = get<TrialReportDto>("/api/trials/{id}/report", "A trial and all others of the same thing, day by day and compared with the days around them", "Trials")
+    val endTrial = send<TrialEndInput, TrialDto>(
+        Method.POST, "/api/trials/{id}/end", "End a trial before the day planned", "Trials",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val setTrialDay = send<TrialDayInput, TrialDto>(
+        Method.PUT, "/api/trials/{id}/days/{date}", "Say that the person did without on a day of the trial, or not", "Trials",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val setTrialVerdict = send<TrialVerdictInput, TrialDto>(
+        Method.PUT, "/api/trials/{id}/verdict", "What the person says came of a trial that is over", "Trials",
+        errors = listOf(ErrorCodes.STALE),
+    )
+    val applyTrialVerdict = send<ApplyVerdictInput, FoodDto>(
+        Method.POST, "/api/trials/{id}/apply-verdict", "Take the person's verdict over as the food's tolerance", "Trials",
+        errors = listOf(ErrorCodes.NO_VERDICT, ErrorCodes.STALE),
+    )
+
     // ---- Catalogues ----------------------------------------------------------------------
 
     val catalog = get<CatalogDto>("/api/catalog", "All catalogues, archived entries included", "Catalog")

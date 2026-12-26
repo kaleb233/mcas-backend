@@ -30,10 +30,10 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | Verbindung der App | HTTP und HTTPS frei wählbar, Schalter „Zertifikat nicht prüfen“ für selbst signierte Zertifikate | 29.11.2026 | [ADR 0017](adr/0017-device-pairing.md) |
 | Build & Release der App | Vorschau-APK je PR (eigener Schlüssel), signiertes Release bei Merge; Schlüssel nur als CI-Secrets | 29.11.2026 | Phase 3b |
 | Gestaltung der App | Design-System aus der Web-App, Freigabe per Screenshots vor allen Funktionen | 29.11.2026 | [ADR 0019](adr/0019-mobile-design.md) |
-| Abgleich | Bei Widersprüchen fragt die App immer; abgeglichen wird nur bei geöffneter App; aufs Handy kommt nur, was die App zeigt (kein Labor, keine Austeste, Stehtests, Fotos und Dokumente) | 24.12.2026 | [ADR 0022](adr/0022-sync.md) |
+| Abgleich | Bei Widersprüchen fragt die App immer; abgeglichen wird nur bei geöffneter App; aufs Handy kommt nur, was die App zeigt (kein Labor, keine Austeste, Stehtests, Fotos und Dokumente). Abweichung seit 3f-6: Es hört, wie Austeste ausgingen, denn eine schwere Stufe spricht gegen einen Versuch | 24.12.2026 | [ADR 0022](adr/0022-sync.md) |
 | Erfassen | Energie ist die eine tägliche Pflichtangabe, die App erinnert daran; Dauermedikation wie ein Dauerauftrag, eingetragen wird nur, was anders war | 25.12.2026 | [ADR 0023](adr/0023-standing-medication.md), Phase 3f |
 | Alles wie immer | Abends eine zweite Frage nach Durst, Nacht und Beschwerden, verglichen mit üblichen Tagen; „Ja“ trägt übliche Mahlzeiten ein; ohne Antwort wird nichts angenommen; ersetzt „heute symptomfrei“ | 25.12.2026 | [ADR 0024](adr/0024-evening-answer-usual-meals.md), Phase 3f |
-| Versuche | ein Weg für Lebensmittel, neue Mittel, andere Dosis, Weglassen und Alltag, mehrere Tage am Stück; verglichen mit den Wochen davor und danach, das Urteil setzt der Mensch; der Austest in Stufen bleibt im Web | 25.12.2026 | Phase 3f |
+| Versuche | ein Weg für Lebensmittel, neue Mittel, andere Dosis, Weglassen und Alltag, mehrere Tage am Stück; verglichen mit den Wochen davor und danach, das Urteil setzt der Mensch; der Austest in Stufen bleibt im Web | 25.12.2026 | [ADR 0025](adr/0025-trials.md), Phase 3f |
 | KI | optional, eigener OpenAI-kompatibler Endpunkt (Cloud oder lokal) | 26.11.2026 | [ADR 0010](adr/0010-optional-ai.md) |
 | Öffentlich | Repo und Image public, AGPL-3.0-only | 28.11.2026 | [ADR 0011](adr/0011-public-agpl.md) |
 | Betrieb im Homelab | macht der Nutzer selbst, gehört nicht zum Projekt | 28.11.2026 | – |
@@ -77,7 +77,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
 | **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 ✓ [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 ✓ [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 nach 3f |
-| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 [#21](https://github.com/kaleb233/mcas-backend/pull/21), **nächster Schritt: 3f-5** |
+| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web ([ADR 0025](adr/0025-trials.md)), 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 ✓ [#21](https://github.com/kaleb233/mcas-backend/pull/21), 3f-5 ✓ [kaleb233/mcas-app-android#11](https://github.com/kaleb233/mcas-app-android/pull/11), 3f-6 [#22](https://github.com/kaleb233/mcas-backend/pull/22), **nächster Schritt: 3f-7** |
 | 3g ff. | Weitere Funktionen in der App | Skizze |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -190,7 +190,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server ✓, 3e-3 Standalone-Daten mitnehmen |
-| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag ✓, 3f-2 Dauermedikation in Server und Web ✓, 3f-3 in der App ✓, 3f-4 „Alles wie immer“ in Server und Web, 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App |
+| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag ✓, 3f-2 Dauermedikation in Server und Web ✓, 3f-3 in der App ✓, 3f-4 „Alles wie immer“ in Server und Web ✓, 3f-5 in der App ✓, 3f-6 Versuche in Server und Web, 3f-7 in der App |
 | 3g ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Austesten, Analyse auf dem Gerät, Druck |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
@@ -319,27 +319,35 @@ nächste geplante Phase. Ein anderes Medikament bringt seine eigene übliche Dos
 **Abweichungen vom Plan (3f-4):** übliche Mahlzeiten ohne Reihenfolge und ohne „aktiv“, ein eigener Aufruf für eine einzelne
 Mahlzeit, die Trennung von Zeiten mit unterschiedlich vielen erfassten Tagen (auch ohne Abendantworten). Gründe im ADR.
 
-**3f-5 – App: „Alles wie immer“** (nächster Schritt):
+**Umgesetzt (3f-5 – App: „Alles wie immer“,** kaleb233/mcas-app-android#11**):**
 - Nach dem Tipp auf die Energie bleibt die Benachrichtigung stehen und fragt „Sonst alles wie immer?“; „Ja“ speichert, „Nein“ öffnet
-  die App mit „Was war anders?“. Die zweite Antwort wartet ohne Verbindung wie die Energie (`ReminderStore`).
-- „Heute“: Karte mit der Frage, Knöpfe für übliche Mahlzeiten; „Mehr“ → „Übliche Mahlzeiten“; „Als übliche Mahlzeit merken“ im Blatt
-  „Mahlzeit“. Offene Abende stehen drei Tage in „Heute“, wie die Energie.
+  die App mit „Was war anders?“. Ohne Verbindung wartet die Antwort wie die Energie, und die App sagt, was aus ihr wurde.
+- „Heute“: dieselbe Frage oben, für heute und die letzten drei Tage, Knöpfe für übliche Mahlzeiten; „Mehr“ → „Übliche Mahlzeiten“; „Als
+  übliche Mahlzeit merken“ im Blatt „Mahlzeit“. Für jeden anderen Tag geht es im Check-in.
 - Der Abgleich verlangt Revision 5. Im Client-Modus mit älterem Server bleibt es bei der Energie.
 
-**3f-6 – Server, `core`, Web: Versuche** (API-Revision 6):
-- Fünf Arten, ein Weg: ein Lebensmittel dazu, ein neues Mittel, eine andere Dosis, ein Mittel weglassen, etwas im Alltag. Bei
-  Medikamenten stellt der Versuch die Dauermedikation mit um, danach gilt wieder der alte Plan. Tabelle `trials`, Migration `V11`.
-- *Vergleich* (`TrialEvaluator` in `core`, läuft auch am Handy): Versuchstage und der Tag danach gegen bis zu 14 freie Tage je Seite,
-  über Energie, Durst, Nacht und Beschwerden zusammen und je für sich. Maßstab ist dieselbe Differenz an allen anderen Stellen des
-  eigenen Kalenders, die Grenze kommt aus der t-Verteilung mit so vielen Freiheitsgraden, wie der Kalender unabhängige Abschnitte
-  hat. Wiederholungen werden gemittelt. In der Simulation mit 90 Tagen Vorlauf: 2–6 % Fehlalarme; ein mittlerer Unterschied fällt nach
-  einem Versuch von 5 Tagen in 31–38 % auf, nach zwei in 50–66 %, nach drei in 65–81 %. Eingeordnet wird ab etwa sechs Wochen
-  Abendantworten, davor stehen dort nur die Zahlen.
-- *Urteil* nur durch den Menschen, in den Katalog kommt es erst mit „übernehmen“. Sicherheit wie beim Austest: Abbruch-Hinweis bei
-  kritischen Reaktionen, Bestätigung vor einem neuen Versuch damit; nie ein Vorschlag, was oder welche Dosis zu testen ist.
-- Web: „Austesten“ heißt „Versuche“; der Austest in Stufen bleibt dort als Variante für Lebensmittel.
+**Umgesetzt (3f-6 – Server, `core`, Web: Versuche; API-Revision 6):**
+- Fünf Arten, ein Weg, nach [ADR 0025](adr/0025-trials.md): ein Lebensmittel dazu, ein neues Mittel, eine andere Dosis, ein Mittel
+  weglassen, etwas im Alltag. Migration `V11__trials.sql`; `TrialService`, `Trials` und `TrialEvaluator` in `core`; `/api/trials`.
+  Versuche gleichen sich in beide Richtungen ab.
+- Mit einem Mittel steht der Versuch neben der Dauermedikation: Die Einnahmen eines Tages folgen aus beidem, der Plan bleibt unangetastet.
+- Web: Menüpunkt „Versuche“ statt „Austesten“, der Austest in Stufen ist dort ein Reiter. Start-Formular mit Hinweisen und
+  Bestätigung, Ergebnis mit allen Tagen auf einen Blick, eigenes Urteil. Der laufende Versuch steht oben im Tagebuch. Vorgeschichte,
+  Trends, Lebensmittel, Dauermedikation, Arztbericht und das Beiblatt zum Notfallausweis kennen ihn.
+- Der Vergleich mit Kalibrierung und Trennschärfe steht in [analysis.md](analysis.md#versuche-anders-als-sonst).
 
-**3f-7 – App: Versuche:** Liste, Start, Ergebnis, Karte in „Heute“, Eintrag unter „Mehr“.
+**Abweichungen vom Plan (3f-6):** Der Versuch stellt die Dauermedikation nicht um, sondern steht daneben: Beim Umstellen kam der alte Plan
+in manchen Fällen nicht zurück. Ein geplanter Versuch beginnt nach einer schweren Reaktion auf dieselbe Sache nicht von selbst. Eine
+Einordnung gibt es erst nach rund neun Wochen mit Antworten, nicht nach sechs, und der Vergleich findet etwas weniger als im Entwurf
+berechnet, weil er bei Anzeichen, die sich fast nie ändern, sonst zu oft falsch läge. Heute beenden wirkt sofort. Neues lässt sich im
+Formular anlegen, Vergangenes nachtragen, und das Tagebuch sagt vier Wochen lang, wenn ein Urteil fehlt. Gründe im ADR.
+
+**3f-7 – App: Versuche** (nächster Schritt):
+- „Mehr“ → „Versuche“: Liste, Start mit denselben fünf Arten, Ergebnis mit allen Tagen, Urteil und Übernahme in den Katalog. Entwürfe
+  sind freigegeben.
+- „Heute“: der laufende Versuch oben, mit „Heute nicht“ und „Beenden …“; darunter, wenn ein Ergebnis da ist. Verlauf und Vorgeschichte
+  zeigen, was gerade versucht wurde.
+- Alles auch ohne Verbindung und im Standalone-Modus; der Abgleich verlangt Revision 6. Keine Austeste in Stufen.
 
 ### Phase 3e – Abgleich zwischen Handy und Server
 
@@ -640,6 +648,9 @@ Notfallausweis offline im mobilen Client (falls nicht schon in Phase 3).
 - **Fixture-Nächte** liegen auf dem Datum des Morgens (anders als die echte App, die das Abend-Datum speichert).
 - **Vorher/Nachher** mit 4 Wochen je Seite erkennt nur große Änderungen (Halbierung der Reaktionen in ~9–17 %);
   längere Fenster wären trennschärfer, aber anfälliger für andere Änderungen.
+- **Versuche** vergleichen Selbsteinschätzungen: Ein einzelner über 5 Tage findet einen mittleren Unterschied in 27–37 % der Fälle, und
+  ohne rund neun Wochen Abendantworten gibt es nur Zahlen. Eine als schwer bestätigte Stufe eines Austests, zu der keine Reaktion
+  eingetragen ist, kennt nur der Server.
 - **Austest-Fenster** von 72 h enthalten bei häufigen Reaktionen fast immer zufällig eine Reaktion (Testdaten ~78 %);
   die Zufallsrate steht deshalb an jeder Stufe.
 - **Therapie-Bericht** ist wie die Analyse 10 Minuten gecacht; ein neuer Austest erscheint dort als Störfaktor erst

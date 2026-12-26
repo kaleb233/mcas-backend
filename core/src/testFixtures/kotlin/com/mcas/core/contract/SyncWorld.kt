@@ -1,6 +1,7 @@
 package com.mcas.core.contract
 
 import com.mcas.core.Ids
+import com.mcas.core.analysis.Safety
 import com.mcas.core.api.Body
 import com.mcas.core.api.Endpoint
 import com.mcas.core.api.Endpoints
@@ -10,6 +11,7 @@ import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
 import com.mcas.core.api.SyncRowDto
 import com.mcas.core.api.UsualMealEntryInput
+import com.mcas.core.service.Challenges
 import com.mcas.core.service.DayService
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.EveningService
@@ -17,6 +19,9 @@ import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
 import com.mcas.core.service.ScheduleService
+import com.mcas.core.service.Trial
+import com.mcas.core.service.TrialService
+import com.mcas.core.service.Trials
 import com.mcas.core.service.VitalService
 import com.mcas.core.service.WriteContext
 import com.mcas.core.store.Row
@@ -39,17 +44,22 @@ import com.mcas.core.sync.SyncService
 import com.mcas.core.sync.SyncTable
 import com.mcas.core.sync.SyncTables
 import com.mcas.core.sync.run
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.fail
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 internal val SYNC_ZONE: ZoneId = ZoneId.of("Europe/Berlin")
+
+/** What the form of a trial adds when the person says whether a doctor [knows]. */
+internal fun doctorKnows(knows: Boolean = true) = buildJsonObject { put("safetyConfirmed", knows) }
 
 /** A message that did not come through. */
 internal class Lost : Exception("connection lost")
@@ -71,30 +81,36 @@ internal open class Net(val pageSize: Int = SyncService.PAGE) {
 
 /**
  * A server and its phones, each on a database of its own and with the code that runs there, connected by a network
- * the test controls. Every message travels as the JSON it would be. The databases are emptied first.
+ * the test controls. Every message travels as the JSON it would be. The databases are emptied first. The phones are in [zone].
  */
-internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) -> Long = { 0L }) {
+internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, zone: ZoneId = SYNC_ZONE, skew: (Int) -> Long = { 0L }) {
     /** The time everywhere (a phone's clock may be off by its skew); each write moves it on by a second. */
     var now = 1_796_000_000_000L
         private set
 
     val today: String get() = Instant.ofEpochMilli(now).atZone(SYNC_ZONE).toLocalDate().toString()
 
+    /** Nothing happens for some [days]. */
+    fun pass(days: Int) {
+        now += days * 86_400_000L
+    }
+
     private var ids = 0
 
     val server = Server(Gap(databases[0]))
-    val phones = List(phones) { Phone(it + 1, databases[it + 1], skew(it + 1)) }
+    val phones = List(phones) { Phone(it + 1, databases[it + 1], skew(it + 1), zone) }
     val phone: Phone get() = phones[0]
 
     fun newId(): String = String.format(Locale.ROOT, "%08x-0000-4000-8000-000000000000", ++ids)
 
     /** One place that keeps rows: the server or a phone. Reads and writes go through core's operations. */
-    abstract inner class Side(val db: SqlDatabase, private val skew: Long) {
+    abstract inner class Side(val db: SqlDatabase, private val skew: Long, val zone: ZoneId = SYNC_ZONE) {
         val store = RowStore({ now + skew })
         protected val entries = EntryService(db, store)
+        private val schedules = ScheduleService(db, store, entries, zone)
         protected val operations = Operations(
-            entries, DayService(db, store, SYNC_ZONE) { false }, ProfileService(db, store, SYNC_ZONE), VitalService(db, store, entries, SYNC_ZONE),
-            ScheduleService(db, store, entries, SYNC_ZONE), EveningService(db, store, entries, SYNC_ZONE), { now + skew }, SYNC_ZONE,
+            entries, DayService(db, store, zone) { false }, ProfileService(db, store, zone), VitalService(db, store, entries, zone),
+            schedules, EveningService(db, store, entries, zone), TrialService(db, store, entries, schedules, zone), { now + skew }, zone,
         )
 
         init {
@@ -179,11 +195,37 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             return WriteContext.within(context()) { operations.handle(Endpoints.enterUsualMeal, input, Call(mapOf("id" to id))) }.id
         }
 
-        /** Something that may change several phases of [medication] at once; [act] gets the rev to send as the base. */
+        /** Something that may change several phases of [medication] at once; [act] gets the rev to send as the base, 0 without phases. */
         fun plan(medication: String, act: Operations.(baseRev: Long, params: Params) -> Unit) {
             now += 1000
-            val rev = db.read { store.list(it, Tables.medicationSchedules, "deleted = 0 AND medicationDefId = ?", listOf(medication)) }.maxOf { it.rev }
-            WriteContext.within(context()) { operations.act(rev, Call(mapOf("id" to medication))) }
+            val rev = db.read { store.list(it, Tables.medicationSchedules, "deleted = 0 AND medicationDefId = ?", listOf(medication)) }.maxOfOrNull { it.rev }
+            WriteContext.within(context()) { operations.act(rev ?: 0, Call(mapOf("id" to medication))) }
+        }
+
+        /** Writes a row past everything core does with one: what an import does, or core by itself. */
+        fun put(spec: TableSpec, vararg fields: Pair<String, Any?>, id: String = newId(), deleted: Boolean = false, source: String = context().source): String {
+            now += 1000
+            db.write { sql ->
+                val existing = store.get(sql, spec, id)
+                val data = Values.complete(spec, mapOf("id" to id, "updatedAt" to now) + fields, existing?.data, now)
+                store.put(sql, spec, data, source, deleted = deleted, foodIds = existing?.foodIds)
+            }
+            return id
+        }
+
+        /** What follows from a row that was [put], as after any other write. */
+        fun holdBack() = db.write { TrialService.holdBack(it, store, zone) }
+
+        /** Whether something severe speaks against letting the trial [id] begin, as far as this side knows. */
+        fun mustWait(id: String): Boolean = db.read { sql -> Safety(sql, zone).speaksAgainst(Trial(store.get(sql, Tables.trials, id)!!), Trials.all(sql)) }
+
+        /** Whether the first day of the trial [id] is still to come, or today without anyone having started it. */
+        fun isAhead(id: String): Boolean = Trial(stored(Tables.trials, id)!!).let { it.isAhead(SYNC_ZONE) && it.start.toString() >= today }
+
+        /** Any call of a client, as this side answers it. */
+        fun <I, O> call(endpoint: Endpoint<I, O>, input: I, params: Params = Call(emptyMap())): O {
+            now += 1000
+            return WriteContext.within(context()) { operations.handle(endpoint, input, params) }
         }
 
         private fun <I> send(endpoint: Endpoint<I, *>, input: JsonObject, path: Map<String, String> = emptyMap(), query: Map<String, String> = emptyMap()) {
@@ -209,6 +251,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             Tables.profile -> table(spec).blank
             Tables.medicationSchedules -> mapOf("startDate" to today)
             Tables.intakeExceptions -> mapOf("date" to today, "time" to "22:00", "taken" to false)
+            Tables.trials -> mapOf("kind" to "HABIT", "title" to "Spazieren", "startDate" to today, "endDate" to today)
             else -> error("${spec.name} is not written here")
         }
     }
@@ -231,7 +274,7 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
     /** The server; edits made here are the web app's. */
     inner class Server(val gap: Gap) : Side(gap, 0) {
         private var epoch = 1
-        val sync = SyncService(db, store, entries, operations) { "epoch-$epoch" }
+        val sync = SyncService(db, store, entries, operations, SYNC_ZONE) { "epoch-$epoch" }
 
         override fun context() = WriteContext()
 
@@ -254,21 +297,11 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
             epoch++
         }
 
-        /** Writes a row that core has no endpoint for: food challenges, what an import does. */
-        fun put(spec: TableSpec, vararg fields: Pair<String, Any?>, id: String = newId(), deleted: Boolean = false, source: String = "web"): String {
-            now += 1000
-            db.write { sql ->
-                val existing = store.get(sql, spec, id)
-                val data = Values.complete(spec, mapOf("id" to id, "updatedAt" to now) + fields, existing?.data, now)
-                store.put(sql, spec, data, source, deleted = deleted, foodIds = existing?.foodIds)
-            }
-            return id
-        }
     }
 
     /** A phone with its own database; edits made here are the person's on this phone. */
-    inner class Phone(val number: Int, db: SqlDatabase, skew: Long) : Side(db, skew) {
-        val sync = PhoneSync(db, store)
+    inner class Phone(val number: Int, db: SqlDatabase, skew: Long, zone: ZoneId) : Side(db, skew, zone) {
+        val sync = PhoneSync(db, store) { TrialService.holdBack(it, store, zone) }.also { it.setActive(true) }
 
         override fun context() = WriteContext(WriteContext.LOCAL, merge = true, clash = sync)
 
@@ -333,7 +366,9 @@ internal class SyncWorld(databases: List<SqlDatabase>, phones: Int, skew: (Int) 
     }
 
     /** What [phone] and the server do not agree on. Rows deleted before the server ever heard of them stay on the phone. */
-    fun differences(phone: Phone): List<String> = SyncTables.all.flatMap { table ->
+    fun differences(phone: Phone): List<String> = listOf(server, phone).map { it.db.read(Challenges::all) }.let { (there, here) ->
+        if (there == here) emptyList() else listOf("food challenges $there / $here")
+    } + SyncTables.all.flatMap { table ->
         val there = server.all(table)
         val here = phone.all(table)
         (there.keys + here.keys).mapNotNull { id ->

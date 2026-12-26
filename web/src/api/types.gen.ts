@@ -155,6 +155,7 @@ export interface DayDetailDto {
   standTests: StandTestItemDto[];
   standing?: StandingIntakeDto[];
   usualMeals?: DayUsualMealDto[];
+  trials?: TrialDayDto[];
 }
 
 export interface DailyLogDto {
@@ -366,12 +367,50 @@ export interface StandingIntakeDto {
   plannedDose: number | null;
   notedTime: string;
   rev: number;
+  trialId?: string | null;
 }
 
 export interface DayUsualMealDto {
   meal: UsualMealDto;
   mealEntryId: string | null;
   removed?: boolean;
+}
+
+export interface TrialDayDto {
+  trial: TrialDto;
+  date: string;
+  number: number;
+  day: number;
+  days: number;
+  done: boolean;
+  byHand?: boolean;
+  timestamp: number | null;
+  logged?: boolean;
+}
+
+export interface TrialDto {
+  id: string;
+  kind: string;
+  foodItemId: string | null;
+  medicationDefId: string | null;
+  title: string | null;
+  dose: number | null;
+  times: string[];
+  everyDays: number;
+  startDate: string;
+  endDate: string;
+  beginsAt: number | null;
+  endsAt: number | null;
+  amount: string | null;
+  time: string | null;
+  skippedDates: string[];
+  verdict: string | null;
+  safetyConfirmedAt: number | null;
+  held: boolean;
+  comment: string | null;
+  rev: number;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface DaySummaryDto {
@@ -539,6 +578,150 @@ export interface EveningDto {
   meals: MealDto[];
 }
 
+export interface TrialInput {
+  kind: string;
+  foodItemId?: string | null;
+  medicationDefId?: string | null;
+  title?: string | null;
+  dose?: number | null;
+  times?: string[] | null;
+  everyDays?: number | null;
+  startDate: string;
+  endDate: string;
+  beginsAt?: number | null;
+  endsAt?: number | null;
+  amount?: string | null;
+  time?: string | null;
+  skippedDates?: string[] | null;
+  verdict?: string | null;
+  safetyConfirmedAt?: number | null;
+  safetyConfirmedFor?: string[] | null;
+  held?: boolean | null;
+  comment?: string | null;
+  baseRev?: number | null;
+  id?: string | null;
+  createdAt?: number | null;
+  start?: TrialStartInput | null;
+}
+
+export interface TrialStartInput {
+  safetyConfirmed?: boolean;
+  safetyConfirmedFor?: string[] | null;
+}
+
+export interface TrialEndInput {
+  lastDate: string;
+  baseRev?: number | null;
+  at?: number | null;
+}
+
+export interface TrialDayInput {
+  done: boolean;
+  baseRev?: number | null;
+}
+
+export interface TrialVerdictInput {
+  verdict: string | null;
+  baseRev?: number | null;
+}
+
+export interface TrialGroupDto {
+  trials: TrialDto[];
+  trialId: string;
+  state: string;
+  day?: number | null;
+  days?: number | null;
+  resultOn?: string | null;
+  comparable?: boolean;
+  result: TrialResultDto;
+  verdict: string | null;
+  safety: ChallengeSafetyDto;
+}
+
+export interface TrialResultDto {
+  outcome: string;
+  signs?: string[];
+  leading?: string[];
+  clear?: TrialClearSignDto[];
+  trials?: number;
+}
+
+export interface TrialClearSignDto {
+  sign: string;
+  worse: boolean;
+}
+
+export interface ChallengeSafetyDto {
+  required: boolean;
+  confirmed: boolean;
+  reasons: SafetyReasonDto[];
+  known?: string[];
+}
+
+export interface SafetyReasonDto {
+  kind: string;
+  time: number;
+  date: string;
+  grade: number | null;
+  organSystems: string[];
+  delayMin: number | null;
+  episodeId: string | null;
+  challengeId: string | null;
+  trialId?: string | null;
+}
+
+export interface TrialReportDto {
+  group: TrialGroupDto;
+  parts: TrialPartDto[];
+}
+
+export interface TrialPartDto {
+  trialId: string;
+  days: TrialDayValuesDto[];
+  numbers: TrialNumbersDto[];
+  critical: SafetyReasonDto[];
+  others: TrialOtherDto[];
+  alike?: number;
+}
+
+export interface TrialDayValuesDto {
+  date: string;
+  part: string;
+  energy: number | null;
+  thirst: number | null;
+  night: number | null;
+  complaints: number | null;
+}
+
+export interface TrialNumbersDto {
+  sign: string;
+  trial: TrialSignDaysDto;
+  around: TrialSignDaysDto;
+}
+
+export interface TrialSignDaysDto {
+  days: number;
+  mean: number | null;
+  more: number;
+  less: number;
+}
+
+export interface TrialOtherDto {
+  kind: string;
+  date: string;
+  refId: string;
+  trial?: TrialDto | null;
+}
+
+export interface TrialCheckDto {
+  safety: ChallengeSafetyDto;
+  trials: number;
+  overlaps: TrialDto | null;
+  freeDays: number | null;
+  freeDaysAfter?: number | null;
+  challenge: boolean;
+}
+
 export interface NightEntryInput {
   date: string;
   wakeTime: number;
@@ -649,6 +832,7 @@ export interface TimelineDto {
   shiftedNightIds: string[];
   vitals: VitalDto[];
   standing?: StandingIntakeDto[];
+  trials?: TrialDayDto[];
 }
 
 export interface TriggerReportDto {
@@ -1089,6 +1273,7 @@ export interface ChallengeInput {
   baseRev?: number | null;
   id?: string | null;
   createdAt?: number | null;
+  safetyConfirmedFor?: string[] | null;
 }
 
 export interface ApplyVerdictInput {
@@ -1158,23 +1343,6 @@ export interface ChallengeCheckDto {
   reasons?: string[];
   dates?: string[];
   refIds?: string[];
-}
-
-export interface ChallengeSafetyDto {
-  required: boolean;
-  confirmed: boolean;
-  reasons: SafetyReasonDto[];
-}
-
-export interface SafetyReasonDto {
-  kind: string;
-  time: number;
-  date: string;
-  grade: number | null;
-  organSystems: string[];
-  delayMin: number | null;
-  episodeId: string | null;
-  challengeId: string | null;
 }
 
 export interface ChallengeMealDto {
@@ -1524,6 +1692,8 @@ export interface DoctorReportDto {
   tryptase: TryptaseRuleDto[];
   triggers: ReportTriggersDto;
   challenges: ChallengeDto[];
+  trials: TrialGroupDto[];
+  medicationTrials: TrialDto[];
   foods: ReportFoodsDto;
   standTests: ReportStandTestDto[];
   photos: AttachmentDto[];

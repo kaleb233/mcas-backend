@@ -1,12 +1,28 @@
 package com.mcas.server.api
 
+import com.mcas.core.analysis.Safety
+import com.mcas.core.api.ActiveChallengeDto
+import com.mcas.core.api.ApplyVerdictInput
+import com.mcas.core.api.ChallengeDto
+import com.mcas.core.api.ChallengeEvaluationDto
+import com.mcas.core.api.ChallengeInput
+import com.mcas.core.api.ChallengePrecheckDto
+import com.mcas.core.api.ChallengeStepDto
+import com.mcas.core.api.FoodDto
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.conflict
+import com.mcas.core.api.notFound
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.Validation
 import com.mcas.core.service.toChallengeDto
 import com.mcas.core.service.toFoodDto
-import com.mcas.core.api.badRequest
-import com.mcas.core.api.notFound
-import com.mcas.core.api.conflict
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Sql
+import com.mcas.core.store.Stored
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
+import com.mcas.core.store.queryOne
 import com.mcas.core.store.string
 import com.mcas.server.AppJson
 import com.mcas.server.analysis.AnalysisData
@@ -14,29 +30,12 @@ import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.ChallengeContext
 import com.mcas.server.analysis.ChallengeEvaluator
 import com.mcas.server.analysis.MealObs
-import com.mcas.core.analysis.Safety
 import com.mcas.server.db.Database
-import com.mcas.core.store.Row
-import com.mcas.core.store.RowStore
-import com.mcas.core.store.Stored
-import com.mcas.core.store.Tables
-import com.mcas.core.store.query
-import com.mcas.core.store.queryOne
-import kotlinx.serialization.builtins.ListSerializer
-import com.mcas.core.store.Sql
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import com.mcas.core.api.ActiveChallengeDto
-import com.mcas.core.api.ApplyVerdictInput
-import com.mcas.core.api.ChallengeDto
-import com.mcas.core.api.ChallengeEvaluationDto
-import com.mcas.core.api.ChallengeInput
-import com.mcas.core.api.ChallengePrecheckDto
-import com.mcas.core.api.ChallengeSafetyDto
-import com.mcas.core.api.ChallengeStepDto
-import com.mcas.core.api.FoodDto
-import com.mcas.core.api.SafetyReasonDto
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.encodeToJsonElement
 
 /**
  * Food challenges. The server only proposes – step outcomes, the verdict and the food's tolerance are
@@ -65,9 +64,8 @@ class ChallengeService(
         }
 
     fun evaluation(id: String): ChallengeEvaluationDto {
-        val challenge = db.read { conn -> store.get(conn, Tables.foodChallenges, id) }?.takeUnless { it.deleted }?.toChallengeDto()
-            ?: notFound("food_challenges/$id")
-        return evaluate(challenge)
+        val challenge = db.read { conn -> store.get(conn, Tables.foodChallenges, id) }?.takeUnless { it.deleted } ?: notFound("food_challenges/$id")
+        return evaluate(challenge.toChallengeDto(), Safety.Confirmation.of(challenge.data))
     }
 
     /** Preconditions and safety for a challenge that is not saved yet (assistant). */
@@ -76,7 +74,7 @@ class ChallengeService(
         val alive = db.read { conn -> conn.queryOne("SELECT 1 FROM food_items WHERE id = ? AND deleted = 0", foodId) { true } } == true
         if (!alive) notFound("food_items/$foodId")
         val draft = ChallengeDto("", foodId, start, "PLANNED", DEFAULT_HOURS, emptyList(), null, null, null, 0, 0, 0)
-        val result = evaluate(draft)
+        val result = evaluate(draft, null)
         return ChallengePrecheckDto(result.preconditions, result.safety, db.read(::activeId))
     }
 
@@ -97,7 +95,8 @@ class ChallengeService(
         val active = db.read { conn ->
             store.list(conn, Tables.foodChallenges, "deleted = 0 AND status = 'ACTIVE'", orderBy = "startDate DESC").firstOrNull()
         }?.toChallengeDto() ?: return null
-        val result = evaluate(active)
+        // Only whether there is anything to talk about; the page of the challenge says whether that was confirmed.
+        val result = evaluate(active, null)
         val next = result.nextStepIndex?.let { active.steps[it] }
         return ActiveChallengeDto(
             id = active.id,
@@ -113,7 +112,7 @@ class ChallengeService(
         )
     }
 
-    private fun evaluate(challenge: ChallengeDto): ChallengeEvaluationDto {
+    private fun evaluate(challenge: ChallengeDto, confirmation: Safety.Confirmation?): ChallengeEvaluationDto {
         val watch = analysis.watchList()
         val now = store.now()
         return db.read { conn ->
@@ -126,7 +125,7 @@ class ChallengeService(
             val to = listOfNotNull(lastPlanned, lastExposure).max()
             val from = start.minusDays(LOOKBACK_DAYS)
             val data = AnalysisData.load(conn, zone, from, to, now)
-            val reasons = Safety.reasons(conn, challenge.foodItemId, zone)
+            val reasons = Safety(conn, zone).aboutFood(challenge.foodItemId)
             val firstEaten = conn.query(
                 "SELECT x.foodItemId, MIN(m.timestamp) FROM meal_food_cross_ref x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 GROUP BY x.foodItemId",
             ) { it.string(1) to it.getLong(2) }.toMap()
@@ -140,7 +139,7 @@ class ChallengeService(
                 steps = result.steps,
                 preconditions = result.preconditions,
                 confounders = result.confounders,
-                safety = safetyDto(reasons, challenge.safetyConfirmedAt),
+                safety = Safety.toDto(reasons, listOfNotNull(confirmation)),
                 abortRecommended = result.abortRecommended,
                 suggestedVerdict = result.suggestedVerdict,
                 suggestionReasons = result.suggestionReasons,
@@ -148,12 +147,6 @@ class ChallengeService(
             )
         }
     }
-
-    private fun safetyDto(reasons: List<Safety.Reason>, confirmedAt: Long?) = ChallengeSafetyDto(
-        required = reasons.isNotEmpty(),
-        confirmed = reasons.isNotEmpty() && Safety.confirmed(reasons, confirmedAt),
-        reasons = reasons.map { SafetyReasonDto(it.kind, it.time, it.date, it.grade, it.organSystems, it.delayMin, it.episodeId, it.challengeId) },
-    )
 
     private fun linkedMeals(conn: Sql, challenge: ChallengeDto): Map<String, MealObs> {
         val ids = challenge.steps.mapNotNull { it.mealEntryId }.distinct()
@@ -227,14 +220,15 @@ class ChallengeService(
             ) { it.getString(1) }
             if (other != null) conflict("challenge_active", "another challenge is active")
         }
-        val reasons = Safety.reasons(conn, input.foodItemId, zone)
-        val latest = reasons.maxOfOrNull { it.time }
-        val kept = previous?.safetyConfirmedAt?.takeIf { previous.foodItemId == input.foodItemId && (latest == null || it >= latest) }
-        val confirmedAt = if (input.safetyConfirmed) kept ?: store.now() else null
-        if (starting && reasons.isNotEmpty() && !Safety.confirmed(reasons, confirmedAt)) {
-            conflict("safety_confirmation_required", "discuss with a doctor and confirm before starting")
+        val reasons = Safety(conn, zone).aboutFood(input.foodItemId)
+        val before = current?.takeIf { previous?.foodItemId == input.foodItemId }?.let { Safety.Confirmation.of(it.data) }
+        val covered = Safety.confirmed(reasons, listOfNotNull(before))
+        val confirms = input.safetyConfirmed && (before == null || !covered)
+        val confirmation = if (confirms) Safety.confirm(reasons, input.safetyConfirmedFor, store.now()) else before
+        if (confirms && confirmation == null || starting && !confirms && !covered) {
+            conflict("safety_confirmation_required", "discuss with a doctor and confirm before starting", AppJson.encodeToJsonElement(Safety.toDto(reasons, emptyList())))
         }
-        return mapOf("safetyConfirmedAt" to confirmedAt)
+        return Safety.Confirmation.fields(confirmation)
     }
 
     private fun toleranceFor(challenge: Stored): String? {

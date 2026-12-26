@@ -20,6 +20,7 @@ import { currentLocale } from '../../i18n';
 import { TAG_CATEGORY_COLORS } from '../../lib/colors';
 import { timeOf } from '../../lib/dates';
 import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
+import { trialName } from '../../lib/trials';
 import { formatVitals, OVERALL_COLORS } from '../../lib/vitals';
 import type { EditTarget } from './EntryModal';
 import { StandingDay } from './StandingDay';
@@ -87,6 +88,26 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
       details: [t(`entry.sizes.${meal.size}`, { defaultValue: meal.size }), meal.comment].filter(Boolean).join(' · '),
       target: { kind: 'meal', entry: meal } as EditTarget,
     })),
+    // A food that is tried counts as eaten without an entry.
+    ...(day.trials ?? [])
+      .filter((item) => item.timestamp !== null)
+      .map((item) => ({
+        key: `f-${item.trial.id}`,
+        time: item.timestamp ?? 0,
+        icon: <IconToolsKitchen2 size={18} />,
+        color: 'orange',
+        title: (
+          <Group gap={6}>
+            <span>{trialName(item.trial, catalog, t, locale)}</span>
+            <Badge size="xs" variant="light" color="teal" leftSection={<IconFlask2 size={10} />}>
+              {t('trials.badge')}
+            </Badge>
+          </Group>
+        ),
+        details: [item.trial.amount, t('trials.day.done.FOOD')].filter(Boolean).join(' · '),
+        target: null,
+        open: () => void navigate({ to: '/trials/$trialId', params: { trialId: item.trial.id } }),
+      })),
     ...day.medications.map((entry) => {
       const med = meds.get(entry.medicationDefId);
       return {

@@ -1,29 +1,10 @@
 package com.mcas.server.api
 
-import com.mcas.core.service.DayService
-import com.mcas.core.service.VitalService
-import com.mcas.core.service.EntryService
-import com.mcas.core.service.Validation
-import com.mcas.core.service.StandingIntakes
-import com.mcas.core.service.toStandTestDto
-import com.mcas.core.api.badRequest
-import com.mcas.core.api.notFound
-import com.mcas.server.AppJson
-import com.mcas.core.store.string
+import com.mcas.core.Rules
 import com.mcas.core.analysis.Reactions
 import com.mcas.core.analysis.RestingVitals
 import com.mcas.core.analysis.Safety
 import com.mcas.core.analysis.StandTestEvaluator
-import com.mcas.server.db.Database
-import com.mcas.core.store.Row
-import com.mcas.core.store.RowStore
-import com.mcas.core.store.Tables
-import com.mcas.core.store.query
-import kotlinx.serialization.builtins.ListSerializer
-import com.mcas.core.store.Sql
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import com.mcas.core.api.ConditionMedicationDto
 import com.mcas.core.api.ConditionScheduleDto
 import com.mcas.core.api.StandTestConditionsDto
@@ -33,6 +14,28 @@ import com.mcas.core.api.StandTestInput
 import com.mcas.core.api.StandTestItemDto
 import com.mcas.core.api.StandTestPrecheckDto
 import com.mcas.core.api.StandTestReadingDto
+import com.mcas.core.api.badRequest
+import com.mcas.core.api.notFound
+import com.mcas.core.service.DayService
+import com.mcas.core.service.EntryService
+import com.mcas.core.service.StandingIntakes
+import com.mcas.core.service.Trial
+import com.mcas.core.service.Trials
+import com.mcas.core.service.Validation
+import com.mcas.core.service.VitalService
+import com.mcas.core.service.toStandTestDto
+import com.mcas.core.store.Row
+import com.mcas.core.store.RowStore
+import com.mcas.core.store.Sql
+import com.mcas.core.store.Tables
+import com.mcas.core.store.query
+import com.mcas.core.store.string
+import com.mcas.server.AppJson
+import com.mcas.server.db.Database
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * Stand tests. The browser runs the guided test and sends the finished document; the server validates it
@@ -87,7 +90,7 @@ class StandTestService(
         val planned = StandingIntakes.between(conn, LocalDate.parse(test.date).minusDays(1), LocalDate.parse(test.date), zone)
             .filter { it.taken && it.timestamp in (start - DAY_MS)..start }
             .map { ConditionMedicationDto(it.medicationDefId, it.timestamp, it.dose, assumed = true) }
-        val schedules = conn.query(
+        val phases = conn.query(
             """
             SELECT medicationDefId, startDate, dose, timesPerDay, everyDays FROM medication_schedules
             WHERE deleted = 0 AND startDate <= ?1 AND (endDate IS NULL OR endDate >= ?1) AND (countsUntil = 0 OR countsUntil > ?2) ORDER BY startDate
@@ -105,11 +108,12 @@ class StandTestService(
             start - BEFORE_MS, start,
         ) { it.getInt(1) }.first()
         val day = LocalDate.parse(test.date)
+        val tried = Trials.withMedication(conn, day, day).filter { day !in it.skipped && start in it.begins(zone) until it.ends(zone) }
         val inputs = DayService.reactionInputs(conn, day.minusDays(2).toString(), day.plusDays(1).toString())
         val windows = RestingVitals.reactionWindows(inputs.events, inputs.episodes)
         return StandTestConditionsDto(
             medications = (entries + planned).sortedBy { it.timestamp },
-            schedules = schedules,
+            schedules = regular(phases, tried),
             mealsBefore = meals.size,
             lastMealTime = meals.lastOrNull(),
             fluidBeforeMl = fluid,
@@ -117,6 +121,12 @@ class StandTestService(
             reactionDuring = windows.any { it.start <= end && it.end >= start },
         )
     }
+
+    /** What is taken regularly as the [phases] and the trials beside them say (ADR 0025): left out it is not taken, whatever is planned. */
+    private fun regular(phases: List<ConditionScheduleDto>, tried: List<Trial>): List<ConditionScheduleDto> = phases.mapNotNull { phase ->
+        val trial = tried.lastOrNull { it.medicationDefId == phase.medicationDefId } ?: return@mapNotNull phase
+        if (trial.kind == Rules.Trials.OMIT) null else phase.copy(dose = trial.dose, timesPerDay = trial.times.size.takeIf { it > 0 } ?: phase.timesPerDay)
+    } + tried.filter { it.kind == Rules.Trials.MEDICATION }.map { ConditionScheduleDto(it.medicationDefId!!, it.start.toString(), it.dose, it.times.size, it.everyDays) }
 
     private fun values(input: StandTestInput): Row {
         val status = Validation.oneOf(input.status, "status", StandTestEvaluator.STATUSES)

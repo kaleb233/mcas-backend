@@ -21,8 +21,8 @@ interface Params {
 
 /**
  * The endpoints that server and phone answer with the same code (ADR 0021): journal, days and episodes, catalogues,
- * profile, vitals, the regular medication (ADR 0023) and the evening answer (ADR 0024), each mapped to its service call with default ranges and parameter
- * checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
+ * profile, vitals, the regular medication (ADR 0023), the evening answer (ADR 0024) and trials (ADR 0025), each mapped to
+ * its service call with default ranges and parameter checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
  * the caller's [WriteContext].
  */
 class Operations(
@@ -32,6 +32,7 @@ class Operations(
     private val vitals: VitalService,
     private val schedules: ScheduleService,
     private val evenings: EveningService,
+    private val trials: TrialService,
     private val clock: () -> Long,
     private val zone: ZoneId,
 ) {
@@ -112,6 +113,20 @@ class Operations(
         on(Endpoints.stopMedication) { input, p -> schedules.stop(p.path("id"), input) }
         on(Endpoints.resumeMedication) { input, p -> schedules.resume(p.path("id"), input) }
         on(Endpoints.saveIntakeException) { input, _ -> schedules.note(input) }
+
+        on(Endpoints.trialList) { _, _ -> trials.list() }
+        on(Endpoints.trialCheck) { _, p ->
+            trials.check(
+                p.query("kind"), p.query("foodItemId"), p.query("medicationDefId"), p.query("title"), p.query("dose")?.toDoubleOrNull(),
+                p.query("startDate") ?: badRequest(ErrorCodes.VALIDATION, "startDate is required"), p.query("endDate") ?: badRequest(ErrorCodes.VALIDATION, "endDate is required"),
+            )
+        }
+        on(Endpoints.trialReport) { _, p -> trials.report(p.path("id")) }
+        crud(Endpoints.trials, Tables.trials, trials::create, trials::update, trials::delete)
+        on(Endpoints.endTrial) { input, p -> trials.end(p.path("id"), input) }
+        on(Endpoints.setTrialDay) { input, p -> trials.setDay(p.path("id"), p.path("date"), input) }
+        on(Endpoints.setTrialVerdict) { input, p -> trials.setVerdict(p.path("id"), input) }
+        on(Endpoints.applyTrialVerdict) { input, p -> trials.applyVerdict(p.path("id"), input) }
 
         crud(Endpoints.vitals, Tables.vitalEntries, vitals::create, vitals::update)
         on(Endpoints.vitalsReport) { _, p -> vitals.report(p.query("from"), p.query("to")) }

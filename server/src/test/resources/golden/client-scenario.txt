@@ -465,7 +465,8 @@
   ],
   "standTests": [],
   "standing": [],
-  "usualMeals": []
+  "usualMeals": [],
+  "trials": []
 }
 
 ### 53 device GET /api/days/2026-11-19
@@ -487,7 +488,8 @@
   "vitals": [],
   "standTests": [],
   "standing": [],
-  "usualMeals": []
+  "usualMeals": [],
+  "trials": []
 }
 
 ### 54 device GET /api/timeline?from=1795042800000&to=1795215540000
@@ -526,7 +528,8 @@
   "vitals": [
     {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
   ],
-  "standing": []
+  "standing": [],
+  "trials": []
 }
 
 ### 55 device GET /api/episodes?from=2026-11-01&to=2026-11-20
@@ -842,6 +845,8 @@
 {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172405000,"updatedAt":1795172406000,"rev":52,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>","symptomDefId":null}
 {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172406000,"updatedAt":1795172407000,"rev":53,"deleted":0,"updatedBy":"device:<device>","origin":"device:<device>","symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244"}
 {"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172407000,"updatedAt":1795172436000,"rev":78,"deleted":1,"updatedBy":"device:<device>","origin":"device:<device>","symptomDefId":null}
+
+### trials
 
 ### usual_meals
 

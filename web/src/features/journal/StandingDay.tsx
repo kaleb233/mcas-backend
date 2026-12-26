@@ -6,7 +6,7 @@ import { useSaveIntakeException } from '../../api/hooks';
 import type { CatalogDto, MedicationDefDto, StandingIntakeDto } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
 import { notifyError } from '../../lib/notify';
-import { byMedication, isDifferent } from '../../lib/standing';
+import { byPlan, isDifferent } from '../../lib/standing';
 
 /** The standing medication of a day in one block: it counts by itself, a click on a time says what was different. */
 export function StandingDay({ intakes, catalog }: { intakes: StandingIntakeDto[]; catalog: CatalogDto }) {
@@ -25,14 +25,14 @@ export function StandingDay({ intakes, catalog }: { intakes: StandingIntakeDto[]
           {t('standing.hint')}
         </Text>
       </Group>
-      {byMedication(intakes).map((line) => {
+      {/* One line for each planned dose: during the first day of a trial the evening is another one than the morning. */}
+      {byPlan(intakes).map((line) => {
         const med = meds.get(line.medicationId);
-        const dose = line.intakes[0].plannedDose;
         return (
-          <Group key={line.medicationId} gap={6} pl={22}>
+          <Group key={`${line.medicationId} ${line.dose}`} gap={6} pl={22}>
             <Text size="sm">
               {med?.name ?? '?'}
-              {dose !== null ? ` ${dose.toLocaleString(locale)} ${med?.unit ?? ''}` : ''}
+              {line.dose !== null ? ` ${line.dose.toLocaleString(locale)} ${med?.unit ?? ''}` : ''}
             </Text>
             {line.intakes.map((intake) => (
               <IntakeButton key={intake.time} intake={intake} med={med} />

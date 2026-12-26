@@ -22,12 +22,14 @@ import { useNavigate } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '../../api/client';
 import { useCatalog, useChallengePrecheck, useFoodStats, useSaveChallenge } from '../../api/hooks';
 import type { ChallengeStepDto } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
 import { emptyStep, MAX_STEPS, stepDate, stepsValid, TEMPLATE_KEYS, templateSteps, type TemplateKey } from '../../lib/challenges';
 import { formatDateShort, ISO, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
+import { useConfirmation } from '../../lib/useConfirmation';
 import { EvidenceBadge, SevereBadge } from '../analysis/parts';
 import { CheckList, SafetyAlert } from './parts';
 
@@ -54,8 +56,9 @@ function WizardContent({ initialFoodId, onClose }: { initialFoodId?: string; onC
   const [steps, setSteps] = useState<ChallengeStepDto[]>(() => templateSteps('standard', amountLabel));
   const [startDate, setStartDate] = useState(today());
   const [hours, setHours] = useState<number | string>(72);
-  const [confirmed, setConfirmed] = useState(false);
   const precheck = useChallengePrecheck(active === 2 ? foodId : null, startDate);
+  const confirmation = useConfirmation(precheck.data?.safety);
+  const { confirmed, onChange: setConfirmed } = confirmation;
 
   useEffect(() => setConfirmed(false), [foodId]);
 
@@ -91,7 +94,7 @@ function WizardContent({ initialFoodId, onClose }: { initialFoodId?: string; onC
           observationHours: observation,
           steps: steps.map((step) => ({ ...step, amount: step.amount.trim() })),
           verdict: null,
-          safetyConfirmed: confirmed,
+          ...confirmation.input,
           comment: null,
           baseRev: null,
         },
@@ -99,6 +102,7 @@ function WizardContent({ initialFoodId, onClose }: { initialFoodId?: string; onC
       onClose();
       void navigate({ to: '/challenges/$challengeId', params: { challengeId: challenge.id } });
     } catch (error) {
+      if (isApiError(error, 'safety_confirmation_required')) void precheck.refetch();
       notifyError(error);
     }
   };

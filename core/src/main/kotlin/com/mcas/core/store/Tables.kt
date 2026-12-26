@@ -237,9 +237,23 @@ object Tables {
         cols = listOf(
             id(), text("foodItemId"), text("startDate"), text("status", default = "PLANNED"), int("observationHours", default = 72L),
             json("steps"), text("verdict", nullable = true), int("safetyConfirmedAt", nullable = true), text("comment", nullable = true),
-            created(), updated(),
+            created(), updated(), jsonList("safetyConfirmedFor"),
         ),
         fks = listOf(Fk("foodItemId", "food_items")),
+    )
+
+    /** Something tried for a few days (ADR 0025); [Fk]s and title say what, by its kind. */
+    val trials = TableSpec(
+        name = "trials",
+        cols = listOf(
+            id(), text("kind", inApp = false), text("foodItemId", nullable = true, inApp = false), text("medicationDefId", nullable = true, inApp = false),
+            text("title", nullable = true, inApp = false), real("dose", nullable = true, inApp = false), json("times"), int("everyDays", default = 1L),
+            text("startDate", inApp = false), text("endDate", inApp = false), int("beginsAt", nullable = true, inApp = false), int("endsAt", nullable = true, inApp = false),
+            text("amount", nullable = true, inApp = false), text("time", nullable = true, inApp = false), jsonList("skippedDates"),
+            text("verdict", nullable = true, inApp = false), int("safetyConfirmedAt", nullable = true, inApp = false), jsonList("safetyConfirmedFor"), bool("held", false, inApp = false),
+            text("comment", nullable = true, inApp = false), created(), updated(),
+        ),
+        fks = listOf(Fk("foodItemId", "food_items"), Fk("medicationDefId", "medication_defs")),
     )
 
     val labTests = TableSpec(
@@ -316,7 +330,7 @@ object Tables {
     val all: List<TableSpec> = listOf(
         containers, foodItems, symptomDefs, tags, medicationDefs, usualMeals,
         drinkEntries, dailyLogs, mealEntries, dayTags, medicationEntries, nightEntries,
-        episodes, symptomEntries, medicationSchedules, intakeExceptions, foodChallenges,
+        episodes, symptomEntries, medicationSchedules, intakeExceptions, foodChallenges, trials,
         labTests, attachments, labResults,
         vitalEntries, standTests, profile,
     )

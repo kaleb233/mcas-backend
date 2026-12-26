@@ -42,7 +42,22 @@ data class SyncPageDto(
     /** The calling device as `updatedBy` names it, so it recognises its own changes. */
     val source: String,
     val rows: List<SyncRowDto>,
+    /** All food challenges there are, in every answer that covers a change to one of them; otherwise left out. */
+    val challenges: List<SyncChallengeDto>? = null,
+    /** The server's time zone. Both sides have to draw the same conclusions from the same entries, wherever the phone is. */
+    val timeZone: String? = null,
 )
+
+/**
+ * A food challenge as far as a phone has to know of it, although only the web app shows and changes it: something severe that
+ * came of a step speaks against a trial with that food (ADR 0025).
+ */
+@Serializable
+data class SyncChallengeDto(val id: String, val foodItemId: String, val startDate: String, val status: String, val steps: List<SyncChallengeStepDto>)
+
+/** What was eaten [dayOffset] days after the first one, at [time] or with the meal [mealEntryId], and how that went ([ChallengeStepDto.outcome]). */
+@Serializable
+data class SyncChallengeStepDto(val dayOffset: Int = 0, val time: Long? = null, val mealEntryId: String? = null, val outcome: String? = null)
 
 /** Changes made on a phone, at most 200; entries a change points to come before it. */
 @Serializable

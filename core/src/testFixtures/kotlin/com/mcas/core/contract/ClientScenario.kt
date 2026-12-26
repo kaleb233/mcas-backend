@@ -2,6 +2,7 @@ package com.mcas.core.contract
 
 import com.mcas.core.Ids
 import com.mcas.core.api.ApiException
+import com.mcas.core.api.ApplyVerdictInput
 import com.mcas.core.api.Body
 import com.mcas.core.api.ContainerInput
 import com.mcas.core.api.DayTagInput
@@ -33,6 +34,11 @@ import com.mcas.core.api.SeenUsualMealInput
 import com.mcas.core.api.SymptomDefInput
 import com.mcas.core.api.SymptomEntryInput
 import com.mcas.core.api.TagInput
+import com.mcas.core.api.TrialDayInput
+import com.mcas.core.api.TrialEndInput
+import com.mcas.core.api.TrialInput
+import com.mcas.core.api.TrialStartInput
+import com.mcas.core.api.TrialVerdictInput
 import com.mcas.core.api.UsualMealEntryInput
 import com.mcas.core.api.UsualMealInput
 import com.mcas.core.api.VitalInput
@@ -44,6 +50,7 @@ import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
 import com.mcas.core.service.ProfileService
 import com.mcas.core.service.ScheduleService
+import com.mcas.core.service.TrialService
 import com.mcas.core.service.VitalService
 import com.mcas.core.service.WriteContext
 import com.mcas.core.store.RowStore
@@ -94,13 +101,15 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private var now = at(TODAY, 12, 0)
     private val store = RowStore({ now })
     private val entries = EntryService(db, store)
+    private val schedules = ScheduleService(db, store, entries, zone)
     private val operations = Operations(
         entries = entries,
         days = DayService(db, store, zone) { false },
         profile = ProfileService(db, store, zone),
         vitals = VitalService(db, store, entries, zone),
-        schedules = ScheduleService(db, store, entries, zone),
+        schedules = schedules,
         evenings = EveningService(db, store, entries, zone),
+        trials = TrialService(db, store, entries, schedules, zone),
         clock = { now },
         zone = zone,
     )
@@ -145,6 +154,10 @@ internal class ClientScenario(private val db: SqlDatabase) {
     private val usualDinner = id(33)
     private val usualTea = id(34)
     private val secondTea = id(35)
+    private val riceTrial = id(36)
+    private val walkTrial = id(37)
+    private val cheeseTrial = id(38)
+    private val doseTrial = id(39)
 
     fun play(): String {
         val rows = db.read { sql -> sql.queryOne("SELECT COUNT(*) FROM change_log") { it.getInt(1) } }
@@ -376,6 +389,35 @@ internal class ClientScenario(private val db: SqlDatabase) {
 
         delete(Endpoints.usualMeals.delete, usualTea, rev("usual_meals", usualTea))
 
+        // Trials. Rice for some days: there was a reaction soon after it today, so the person has to confirm. Left out today,
+        // it is ended the next moment. One that was before is only noted, judged, and its verdict taken over.
+        val riceDays = TrialInput("FOOD", foodItemId = rice, startDate = TODAY, endDate = "2026-11-24", amount = "1 Portion", time = "18:00", id = riceTrial, createdAt = now)
+        get(Endpoints.trialCheck, query = mapOf("kind" to "FOOD", "foodItemId" to rice, "startDate" to TODAY, "endDate" to "2026-11-24"))
+        expectError(create(Endpoints.trials.create, riceDays.copy(start = TrialStartInput())), 409, ErrorCodes.SAFETY_CONFIRMATION_REQUIRED)
+        val trying = create(Endpoints.trials.create, riceDays.copy(start = TrialStartInput(safetyConfirmed = true)))
+        assertEquals(trying.json, create(Endpoints.trials.create, riceDays.copy(start = TrialStartInput(safetyConfirmed = true))).json, "started once")
+        val walks = TrialInput("HABIT", title = "Spazieren", startDate = "2026-11-10", endDate = "2026-11-12", id = walkTrial, createdAt = now)
+        expectError(create(Endpoints.trials.create, walks.copy(endDate = TODAY, start = TrialStartInput())), 409, ErrorCodes.TRIAL_OVERLAP)
+        expectError(create(Endpoints.trials.create, walks.copy(kind = "FOOD")), 400, ErrorCodes.VALIDATION)
+        create(Endpoints.trials.create, walks)
+        call(Who.DEVICE, Endpoints.setTrialDay, TrialDayInput(done = false, baseRev = rev("trials", riceTrial)), path = mapOf("id" to riceTrial, "date" to TODAY))
+        update(Who.WEB, Endpoints.trials.update, riceTrial, riceDays.copy(comment = "mit Butter", id = null, createdAt = null, baseRev = rev("trials", riceTrial)))
+        expectError(update(Who.DEVICE, Endpoints.setTrialVerdict, riceTrial, TrialVerdictInput("TOLERATED", rev("trials", riceTrial))), 400, ErrorCodes.VALIDATION)
+        call(Who.DEVICE, Endpoints.endTrial, TrialEndInput(TODAY, rev("trials", riceTrial)), path = mapOf("id" to riceTrial))
+        update(Who.DEVICE, Endpoints.setTrialVerdict, walkTrial, TrialVerdictInput("BETTER", rev("trials", walkTrial)))
+        create(Endpoints.trials.create, TrialInput("FOOD", foodItemId = parmesan, startDate = "2026-11-01", endDate = "2026-11-03", id = cheeseTrial, createdAt = now))
+        expectError(call(Who.DEVICE, Endpoints.applyTrialVerdict, ApplyVerdictInput(rev("food_items", parmesan)), path = mapOf("id" to cheeseTrial)), 409, ErrorCodes.NO_VERDICT)
+        update(Who.DEVICE, Endpoints.setTrialVerdict, cheeseTrial, TrialVerdictInput("NOT_TOLERATED", rev("trials", cheeseTrial)))
+        call(Who.DEVICE, Endpoints.applyTrialVerdict, ApplyVerdictInput(rev("food_items", parmesan)), path = mapOf("id" to cheeseTrial))
+        // Another dose for some days, beside the plan: what is taken regularly cannot be new, and what is not cannot have another one.
+        val dose = TrialInput("DOSE", medicationDefId = cetirizine, dose = 20.0, startDate = "2026-11-21", endDate = "2026-11-22", id = doseTrial, createdAt = now, start = TrialStartInput())
+        expectError(create(Endpoints.trials.create, dose.copy(kind = "MEDICATION", times = listOf("08:00"), everyDays = 2)), 409, ErrorCodes.TRIAL_PLAN)
+        create(Endpoints.trials.create, dose.copy(times = listOf("21:00")))
+        get(Endpoints.day, path = mapOf("date" to "2026-11-22"))
+        get(Endpoints.trialList)
+        get(Endpoints.trialReport, path = mapOf("id" to walkTrial))
+        delete(Endpoints.trials.delete, doseTrial, rev("trials", doseTrial))
+
         get(Endpoints.days)
         get(Endpoints.episodeList)
         get(Endpoints.day, path = mapOf("date" to TODAY))
@@ -497,6 +539,7 @@ internal class ClientScenario(private val db: SqlDatabase) {
     /** Which table an answer object belongs to, told apart by its fields. */
     private fun tableOf(json: JsonObject): String? = when {
         "bloodType" in json -> "profile"
+        "skippedDates" in json -> "trials"
         "volumeMl" in json && "date" in json -> "drink_entries"
         "volumeMl" in json -> "containers"
         "foodIds" in json && "time" in json -> "usual_meals"

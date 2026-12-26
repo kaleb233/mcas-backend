@@ -14,6 +14,13 @@ describe('live updates', () => {
     expect(queryKeysFor(['usual_meals'])).toEqual([['catalog'], ['day']]);
   });
 
+  it('refreshes the days of a trial, what counts as eaten, and trials when a day is judged', () => {
+    const keys = queryKeysFor(['trials']);
+    for (const key of [['trials'], ['day'], ['timeline'], ['analysis']]) expect(keys).toContainEqual(key);
+    expect(queryKeysFor(['daily_logs'])).toContainEqual(['trials']);
+    expect(queryKeysFor(['medication_schedules'])).toContainEqual(['trials']);
+  });
+
   it('refreshes everything for a table it does not know', () => {
     expect(queryKeysFor(['something_new'])).toBeNull();
   });

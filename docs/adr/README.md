@@ -29,6 +29,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0022 | [Abgleich: Handy mit eigener Datenbank und Server](0022-sync.md) | 24.12.2026 |
 | 0023 | [Dauermedikation: der Plan zählt, nicht die einzelne Einnahme](0023-standing-medication.md) | 25.12.2026 |
 | 0024 | [Alles wie immer: die Abendantwort und übliche Mahlzeiten](0024-evening-answer-usual-meals.md) | 25.12.2026 |
+| 0025 | [Versuche: ein paar Tage anders, verglichen mit den Tagen davor und danach](0025-trials.md) | 25.12.2026 |
 
 Vorlage:
 

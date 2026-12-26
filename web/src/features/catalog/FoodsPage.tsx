@@ -1,4 +1,5 @@
 import {
+  Anchor,
   Badge,
   Button,
   Group,
@@ -19,8 +20,8 @@ import { IconApple, IconFlask2, IconPlus, IconSearch, IconToolsKitchen2 } from '
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalog, useChallenges, useFoodStats, useSaveCatalogItem } from '../../api/hooks';
-import type { ChallengeDto, FoodDto, FoodStatDto } from '../../api/types.gen';
+import { useCatalog, useChallenges, useFoodStats, useSaveCatalogItem, useTrials } from '../../api/hooks';
+import type { ChallengeDto, FoodDto, FoodStatDto, TrialGroupDto } from '../../api/types.gen';
 import { PageHeader } from '../../components/PageHeader';
 import { currentLocale } from '../../i18n';
 import { formatPercent } from '../../lib/analysis';
@@ -29,6 +30,7 @@ import { formatDateShort } from '../../lib/dates';
 import { useModalItem } from '../../lib/useModalItem';
 import { EvidenceBadge, SevereBadge } from '../analysis/parts';
 import { InChallengeBadge, VerdictBadge } from '../challenges/parts';
+import { StateBadge } from '../trials/parts';
 import type { FoodsSearch, FoodsTab } from '../../router';
 import { CatalogActions, runSave } from './CatalogShared';
 import { UsualMealsPanel } from './UsualMeals';
@@ -41,6 +43,7 @@ export function FoodsPage() {
   const catalog = useCatalog();
   const stats = useFoodStats();
   const challenges = useChallenges();
+  const trials = useTrials();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as FoodsSearch;
   const tab: FoodsTab = search.tab ?? 'catalog';
@@ -58,6 +61,7 @@ export function FoodsPage() {
     }
     return latest;
   }, [challenges.data]);
+  const tried = useMemo(() => new Map((trials.data ?? []).map((group) => [group.trials[0].foodItemId, group])), [trials.data]);
   const statsByFood = useMemo(() => new Map((stats.data?.foods ?? []).map((stat) => [stat.foodId, stat])), [stats.data]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -173,6 +177,11 @@ export function FoodsPage() {
                           {t(`tolerance.${food.tolerance}`, { defaultValue: food.tolerance })}
                         </Badge>
                         {activeFoods.has(food.id) && <InChallengeBadge />}
+                        {tried.get(food.id)?.state === 'RUNNING' && (
+                          <Badge variant="light" color="teal">
+                            {t('trials.badge')}
+                          </Badge>
+                        )}
                       </Group>
                     </Table.Td>
                     <FoodStatCells stat={statsByFood.get(food.id)} locale={locale} />
@@ -188,6 +197,11 @@ export function FoodsPage() {
           <FoodForm
             food={editing.item === 'new' ? undefined : editing.item}
             lastChallenge={editing.item === 'new' ? undefined : lastChallenge.get(editing.item.id)}
+            trials={editing.item === 'new' ? undefined : tried.get(editing.item.id)}
+            onStartTrial={(food) => {
+              editing.close();
+              void navigate({ to: '/trials', search: { food: food.id } });
+            }}
             onStartChallenge={(food) => {
               editing.close();
               void navigate({ to: '/challenges', search: { new: food.id } });
@@ -245,16 +259,21 @@ function FoodStatCells({ stat, locale }: { stat?: FoodStatDto; locale: string })
 function FoodForm({
   food,
   lastChallenge,
+  trials,
+  onStartTrial,
   onStartChallenge,
   onClose,
 }: {
   food?: FoodDto;
   lastChallenge?: ChallengeDto;
+  trials?: TrialGroupDto;
+  onStartTrial: (food: FoodDto) => void;
   onStartChallenge: (food: FoodDto) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const locale = currentLocale();
+  const navigate = useNavigate();
   const save = useSaveCatalogItem('foods');
   const [name, setName] = useState(food?.name ?? '');
   const [category, setCategory] = useState<string>(food?.category ?? 'OTHER');
@@ -328,10 +347,18 @@ function FoodForm({
           allowDeselect={false}
         />
         {food && (
-          <Group justify="space-between" wrap="nowrap">
-            <Group gap={6}>
-              {lastChallenge ? (
-                <>
+          <Group justify="space-between" gap="xs">
+            <Stack gap={4}>
+              {trials && (
+                <Group gap={6}>
+                  <Anchor size="sm" onClick={() => void navigate({ to: '/trials/$trialId', params: { trialId: trials.trialId } })}>
+                    {t('trials.count', { count: trials.trials.length })}
+                  </Anchor>
+                  <StateBadge group={trials} />
+                </Group>
+              )}
+              {lastChallenge && (
+                <Group gap={6}>
                   <Text size="sm">
                     {t('challenges.lastVerdict', {
                       verdict: lastChallenge.verdict ? t(`challenges.verdicts.${lastChallenge.verdict}`) : t(`challenges.statuses.${lastChallenge.status}`),
@@ -339,12 +366,17 @@ function FoodForm({
                     })}
                   </Text>
                   <VerdictBadge verdict={lastChallenge.verdict} size="xs" />
-                </>
-              ) : null}
+                </Group>
+              )}
+            </Stack>
+            <Group gap="xs">
+              <Button size="xs" variant="light" leftSection={<IconFlask2 size={14} />} onClick={() => onStartTrial(food)}>
+                {t('trials.startFor')}
+              </Button>
+              <Button size="xs" variant="subtle" onClick={() => onStartChallenge(food)}>
+                {t('challenges.startFor')}
+              </Button>
             </Group>
-            <Button size="xs" variant="light" leftSection={<IconFlask2 size={14} />} onClick={() => onStartChallenge(food)}>
-              {t('challenges.startFor')}
-            </Button>
           </Group>
         )}
         <Textarea label={t('foods.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} autosize minRows={2} />

@@ -10,6 +10,7 @@ import com.mcas.core.api.Endpoints
 import com.mcas.core.api.ErrorCodes
 import com.mcas.core.api.McasJson
 import com.mcas.core.api.Protocol
+import com.mcas.core.api.SyncChallengeDto
 import com.mcas.core.api.SyncPageDto
 import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
@@ -18,6 +19,7 @@ import com.mcas.core.api.SyncRowDto
 import com.mcas.core.api.SyncWriteDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.api.conflict
+import com.mcas.core.service.Challenges
 import com.mcas.core.service.EntryService
 import com.mcas.core.service.Operations
 import com.mcas.core.service.Params
@@ -33,6 +35,7 @@ import com.mcas.core.store.Values
 import com.mcas.core.store.longOrNull
 import com.mcas.core.store.query
 import com.mcas.core.store.queryOne
+import java.time.ZoneId
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -48,13 +51,15 @@ class SyncService(
     private val store: RowStore,
     private val entries: EntryService,
     private val operations: Operations,
+    private val zone: ZoneId,
     /** The server's epoch: a restored backup gets a new one. */
     private val epoch: (Sql) -> String,
 ) {
     /**
      * Up to [limit] rows of [tables] written after [since], in the order of their revs, and the rows they point to as
      * far as those were written after [since] too: a phone can store every page on its own. [mark] is the one of the
-     * phone's last answer, null before the first. The caller is the source of the current [WriteContext].
+     * phone's last answer, null before the first. The caller is the source of the current [WriteContext]. If any food
+     * challenge was written in that time, the phone hears how all of them stand now ([Challenges]).
      */
     fun changes(since: Long, mark: String?, tables: Collection<String>, limit: Int = PAGE): SyncPageDto {
         val wanted = tables.distinct().associateWith { SyncTables.byName(it) ?: badRequest(ErrorCodes.VALIDATION, "unknown table $it") }
@@ -79,8 +84,16 @@ class SyncService(
             val remaining = if (!more) 0 else wanted.values.sumOf { table ->
                 sql.queryOne("SELECT COUNT(*) FROM ${table.name} WHERE rev > ? AND rev <= ?", cursor, newest) { it.getInt(1) } ?: 0
             }
-            SyncPageDto(mark(sql, newest), cursor, more, remaining, WriteContext.current.source, rows.values.sortedBy { it.rev })
+            SyncPageDto(
+                mark(sql, newest), cursor, more, remaining, WriteContext.current.source, rows.values.sortedBy { it.rev }, challenges(sql, wanted, since, cursor), zone.id,
+            )
         }
+    }
+
+    /** The first answer always has them: what the phone heard before may be from another server. */
+    private fun challenges(sql: Sql, wanted: Map<String, SyncTable>, since: Long, cursor: Long): List<SyncChallengeDto>? {
+        val news = since == 0L || sql.queryOne("SELECT 1 FROM food_challenges WHERE rev > ? AND rev <= ? LIMIT 1", since, cursor) { true } == true
+        return if (news && Tables.trials.name in wanted) Challenges.all(sql) else null
     }
 
     private fun addLinked(sql: Sql, wanted: Map<String, SyncTable>, since: Long, rows: MutableMap<Pair<String, String>, SyncRowDto>) {
@@ -111,6 +124,7 @@ class SyncService(
         return db.steady {
             check(input.mark)
             val results = input.items.map(::take)
+            if (results.any { it.status == SyncResultDto.OK }) db.write(entries::settle)
             SyncPushResultDto(db.read { mark(it, newest(it)) }, results)
         }
     }
@@ -141,7 +155,7 @@ class SyncService(
         return try {
             // Strict: the row must still be at baseRev when it is written. That rev may be its deletion, which the
             // phone knows then and undoes on purpose.
-            WriteContext.within(WriteContext(WriteContext.current.source, revive = current?.deleted == true)) { save(table, item, current) }
+            WriteContext.within(WriteContext(WriteContext.current.source, revive = current?.deleted == true, pushed = true)) { save(table, item, current) }
             result(SyncResultDto.OK, row = written(table, item))
         } catch (e: ApiException) {
             if (e.code == ErrorCodes.STALE) result(SyncResultDto.STALE) else result(SyncResultDto.REJECTED, e.code, e.message)

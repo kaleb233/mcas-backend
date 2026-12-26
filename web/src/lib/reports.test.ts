@@ -49,18 +49,18 @@ describe('report job', () => {
   });
 });
 
-/** Report, profile and card never judge with these words (ADR 0008). */
+/** Report, profile, card and trials never judge with these words (ADR 0008, 0025). */
 describe('wording', () => {
   const texts = (value: unknown): string[] =>
     typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(texts) : [];
 
   it('has no verdict words in German', () => {
     const forbidden = /\b(positiv|negativ|normal|unauffällig|durch)\b/i;
-    for (const text of [...texts(de.reports), ...texts(de.profile), ...texts(de.card)]) expect(text).not.toMatch(forbidden);
+    for (const text of [...texts(de.reports), ...texts(de.profile), ...texts(de.card), ...texts(de.trials)]) expect(text).not.toMatch(forbidden);
   });
 
   it('has no verdict words in English', () => {
     const forbidden = /\b(positive|negative|normal|unremarkable|caused by)\b/i;
-    for (const text of [...texts(en.reports), ...texts(en.profile), ...texts(en.card)]) expect(text).not.toMatch(forbidden);
+    for (const text of [...texts(en.reports), ...texts(en.profile), ...texts(en.card), ...texts(en.trials)]) expect(text).not.toMatch(forbidden);
   });
 });

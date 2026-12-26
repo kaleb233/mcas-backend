@@ -12,6 +12,7 @@ object References {
         Tables.foodItems to listOf(
             "${Tables.MEAL_FOODS} x JOIN meal_entries m ON m.id = x.mealEntryId WHERE m.deleted = 0 AND x.foodItemId = #",
             "food_challenges WHERE deleted = 0 AND foodItemId = #",
+            "trials WHERE deleted = 0 AND foodItemId = #",
             "episodes e WHERE e.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(e.suspectedFoodIds) WHERE value = #)",
             "usual_meals u WHERE u.deleted = 0 AND EXISTS (SELECT 1 FROM json_each(u.foodIds) WHERE value = #)",
         ),
@@ -26,6 +27,7 @@ object References {
         Tables.medicationDefs to listOf(
             "medication_entries WHERE deleted = 0 AND medicationDefId = #",
             "medication_schedules WHERE deleted = 0 AND medicationDefId = #",
+            "trials WHERE deleted = 0 AND medicationDefId = #",
         ),
         Tables.labTests to listOf("lab_results WHERE deleted = 0 AND labTestId = #"),
     )

@@ -107,13 +107,12 @@ export function CheckList({ checks, catalog }: { checks: ChallengeCheckDto[]; ca
   );
 }
 
-function reasonText(reason: SafetyReasonDto, t: TFunction, locale: string) {
-  return t(`challenges.safety.kinds.${reason.kind}`, {
-    grade: reason.grade ?? '?',
-    date: formatDateShort(reason.date, locale),
-    delay: formatMinutes(reason.delayMin),
-    defaultValue: reason.kind,
-  });
+/** A severe reaction in words; how long after the food it was is only said if the time of eating is known. */
+export function reasonText(reason: SafetyReasonDto, t: TFunction, locale: string) {
+  const values = { grade: reason.grade ?? '?', date: formatDateShort(reason.date, locale), delay: formatMinutes(reason.delayMin) };
+  if (reason.kind === 'TRIAL_REACTION') return t(`trials.safety.kinds.${reason.grade !== null && reason.grade >= 3 ? 'grade' : 'organ'}`, values);
+  const untimed = reason.delayMin === null && (reason.kind === 'SEVERE_REACTION' || reason.kind === 'CRITICAL_SYMPTOM');
+  return t(`challenges.safety.kinds.${reason.kind}${untimed ? '_THAT_DAY' : ''}`, { ...values, defaultValue: reason.kind });
 }
 
 /**

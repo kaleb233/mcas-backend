@@ -24,6 +24,7 @@ import { formatDateShort, shiftDate, timeOf, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { byPlan, isDifferent } from '../../lib/standing';
 import { ORGAN_COLORS, symptomName } from '../../lib/symptoms';
+import { trialName } from '../../lib/trials';
 import { formatVitals } from '../../lib/vitals';
 import { EntryModal, type EditTarget } from '../journal/EntryModal';
 import { GradeBadge, LabChecklist } from '../journal/SymptomForms';
@@ -261,6 +262,9 @@ function History({
   const symptoms = new Map(catalog.symptoms.map((s) => [s.id, s]));
   const shifted = new Set(timeline.shiftedNightIds);
   const standing = timeline.standing ?? [];
+  const trials = timeline.trials ?? [];
+  // Of the days in this time the last one tells how long it had been going on.
+  const tried = [...new Map(trials.filter((item) => item.done).map((item) => [item.trial.id, item])).values()];
   const doseOf = (dose: number | null, medicationId: string) => (dose === null ? '' : `${dose.toLocaleString(currentLocale())} ${meds.get(medicationId)?.unit ?? ''}`.trim());
 
   const relative = (time: number) => {
@@ -307,6 +311,24 @@ function History({
         </Group>
       ),
     })),
+    // A food that is tried counts as eaten without an entry.
+    ...trials
+      .filter((item) => item.timestamp !== null)
+      .map((item) => {
+        const id = item.trial.foodItemId ?? '';
+        const suspected = episode.suspectedFoodIds.includes(id);
+        return {
+          key: `f-${item.trial.id}-${item.date}`,
+          time: item.timestamp ?? 0,
+          icon: <IconToolsKitchen2 size={16} />,
+          color: 'orange',
+          content: (
+            <Badge size="md" variant={suspected ? 'filled' : 'light'} color={suspected ? 'red' : 'teal'} style={{ cursor: 'pointer' }} onClick={() => onToggle('suspectedFoodIds', id)}>
+              {foods.get(id)?.name ?? '?'} · {t('trials.badge')}
+            </Badge>
+          ),
+        };
+      }),
     ...timeline.dayTags
       .filter((dayTag) => dayTag.timestamp !== null)
       .map((dayTag) => {
@@ -411,6 +433,12 @@ function History({
   let lastDate = '';
   return (
     <Stack gap={4}>
+      {tried.length > 0 && (
+        <Text size="xs" c="dimmed">
+          {t('trials.trial')}:{' '}
+          {tried.map((item) => `${trialName(item.trial, catalog, t, currentLocale())} (${t('trials.dayOf', { day: item.day, days: item.days })})`).join(', ')}
+        </Text>
+      )}
       {standing.length > 0 && (
         <Text size="xs" c="dimmed">
           {t('standing.title')}:{' '}

@@ -1,20 +1,23 @@
 import { ActionIcon, Badge, Button, Group, Menu, Modal, Paper, SegmentedControl, SimpleGrid, Stack, Switch, Text, Title } from '@mantine/core';
 import { IconArrowRight, IconCalendarPause, IconDots, IconPencil, IconPlayerPlay, IconPlayerStop, IconRefresh } from '@tabler/icons-react';
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useResumeMedication, useStopMedication } from '../../api/hooks';
-import type { AdherenceDto, CatalogDto, ScheduleDto } from '../../api/types.gen';
+import { useResumeMedication, useStopMedication, useTrials } from '../../api/hooks';
+import type { AdherenceDto, CatalogDto, ScheduleDto, TrialDto } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
 import { formatDateShort, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { latestResume, planText, samePlan, type RegularMedication } from '../../lib/standing';
+import { triedMedications } from '../../lib/trials';
 import { useModalItem } from '../../lib/useModalItem';
+import { Unknown } from '../trials/parts';
 import { DayInput, type PhaseTarget } from './PhaseForm';
 
 /** What the person is about to do with a medication; what it means is said before they do it. [open]: until further notice. */
 type Ask = { item: RegularMedication; what: 'pause' | 'end'; open?: boolean };
 
-/** One card per medication that is taken, switched off or about to start; what is over is in the table below. */
+/** One card per medication that is taken, switched off, tried or about to start; what is over is in the table below. */
 export function StandingCards({
   items,
   catalog,
@@ -27,12 +30,40 @@ export function StandingCards({
   onOpen: (target: PhaseTarget) => void;
 }) {
   const asking = useModalItem<Ask>();
+  const { t } = useTranslation();
+  const trials = useTrials();
+  const tried = triedMedications(trials.data ?? [], items.filter((item) => item.state === 'RUNNING').map((item) => item.phase));
+  if (items.length === 0 && tried.length === 0 && !trials.isError) return null;
+  const known = new Set(items.map((item) => item.medicationId));
   return (
     <>
+      {trials.isError && <Unknown>{t('trials.triedUnknown')}</Unknown>}
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         {items.map((item) => (
-          <StandingCard key={item.medicationId} item={item} catalog={catalog} adherence={adherence.get(item.phase.id)} onOpen={onOpen} onAsk={asking.open} />
+          <StandingCard
+            key={item.medicationId}
+            item={item}
+            catalog={catalog}
+            trial={tried.find((trial) => trial.medicationDefId === item.medicationId)}
+            adherence={adherence.get(item.phase.id)}
+            onOpen={onOpen}
+            onAsk={asking.open}
+          />
         ))}
+        {/* Something new that is only tried has no plan of its own. */}
+        {tried
+          .filter((trial) => !known.has(trial.medicationDefId ?? ''))
+          .map((trial) => (
+            <Paper key={trial.id} className="mcas-card" p="md">
+              <Stack gap={2} align="flex-start">
+                <Group gap="xs">
+                  <Title order={5}>{catalog.medications.find((med) => med.id === trial.medicationDefId)?.name ?? '?'}</Title>
+                  <TrialBadge trial={trial} />
+                </Group>
+                <TrialLine trial={trial} catalog={catalog} />
+              </Stack>
+            </Paper>
+          ))}
       </SimpleGrid>
       <Modal opened={asking.opened} onClose={asking.close} onExitTransitionEnd={asking.onExitTransitionEnd} title={asking.item && <AskTitle ask={asking.item} catalog={catalog} />}>
         {asking.item && <AskForm ask={asking.item} catalog={catalog} onClose={asking.close} />}
@@ -41,15 +72,50 @@ export function StandingCards({
   );
 }
 
+/** Leads to the trial that a medication is part of. */
+function TrialBadge({ trial }: { trial: TrialDto }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <Badge
+      size="sm"
+      variant="light"
+      color="teal"
+      tt="none"
+      component="button"
+      style={{ cursor: 'pointer' }}
+      onClick={() => void navigate({ to: '/trials/$trialId', params: { trialId: trial.id } })}
+    >
+      {t('trials.badge')}
+    </Badge>
+  );
+}
+
+/** What is taken as long as the [trial] lasts, as far as it is different from the plan it stands beside. */
+function TrialLine({ trial, catalog }: { trial: TrialDto; catalog: CatalogDto }) {
+  const { t } = useTranslation();
+  const locale = currentLocale();
+  const until = formatDateShort(trial.endDate, locale);
+  const unit = catalog.medications.find((med) => med.id === trial.medicationDefId)?.unit ?? '';
+  const plan = planText({ dose: trial.dose, timesPerDay: null, times: trial.times, everyDays: trial.everyDays }, unit, t, locale);
+  return (
+    <Text size="sm" fw={600} c="teal">
+      {trial.kind === 'OMIT' ? t('trials.nowWithout', { until }) : t('trials.now', { until, plan })}
+    </Text>
+  );
+}
+
 function StandingCard({
   item,
   catalog,
+  trial,
   adherence,
   onOpen,
   onAsk,
 }: {
   item: RegularMedication;
   catalog: CatalogDto;
+  trial: TrialDto | undefined;
   adherence: AdherenceDto | undefined;
   onOpen: (target: PhaseTarget) => void;
   onAsk: (ask: Ask) => void;
@@ -98,8 +164,10 @@ function StandingCard({
                 {t('therapy.planned')}
               </Badge>
             )}
+            {trial && <TrialBadge trial={trial} />}
           </Group>
           <Text size="sm">{planText(phase, unit, t, locale)}</Text>
+          {trial && <TrialLine trial={trial} catalog={catalog} />}
           <Text size="xs" c="dimmed">
             {status}
           </Text>

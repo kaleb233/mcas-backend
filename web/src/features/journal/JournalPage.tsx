@@ -27,6 +27,7 @@ import type { JournalSearch } from '../../router';
 import { CheckInPanel } from './CheckInPanel';
 import { DayLabsCard } from '../labs/LinkedCards';
 import { EntryModal, type EditTarget } from './EntryModal';
+import { TrialDay, TrialResults } from '../trials/TrialDay';
 import { MonthHeatmap } from './MonthHeatmap';
 import { Timeline } from './Timeline';
 
@@ -141,6 +142,10 @@ export function JournalPage() {
             </Stack>
           ) : (
             <Stack gap="lg">
+              {(day.data?.trials ?? []).map((item) => (
+                <TrialDay key={item.trial.id} item={item} catalog={catalog.data} />
+              ))}
+              {date === todayIso && <TrialResults catalog={catalog.data} />}
               <CheckInPanel
                 key={date}
                 date={date}

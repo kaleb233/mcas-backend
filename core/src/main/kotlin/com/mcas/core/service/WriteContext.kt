@@ -36,6 +36,8 @@ class WriteContext(
     private val clientTime: Long? = null,
     /** Only for changes sent by the sync: a deleted row may come back if the client names the rev of its deletion. */
     val revive: Boolean = false,
+    /** A row that a phone sends as it keeps it: what the person had to be asked or told was settled there. */
+    val pushed: Boolean = false,
     /** Set on a phone that syncs: it asks where [merge] alone would let the newer edit win. */
     val clash: Clash? = null,
 ) {

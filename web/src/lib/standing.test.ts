@@ -9,6 +9,7 @@ import {
   cleanTimes,
   countsAlready,
   isDifferent,
+  isTaken,
   latestResume,
   nextTime,
   planText,
@@ -69,6 +70,12 @@ describe('where a regular medication stands', () => {
 });
 
 describe('plan and intakes', () => {
+  it('is not taken regularly any more on the day it was switched off', () => {
+    const off = [phase({ endDate: '2026-11-10', countsUntil: new Date('2026-11-10T12:00').getTime() }), phase({ id: 'p2', startDate: '2026-11-15' })];
+    expect(['2026-10-31', '2026-11-01', '2026-11-09', '2026-11-10', '2026-11-12', '2026-11-15'].map((day) => isTaken(off, 'm1', day))).toEqual([false, true, true, false, false, true]);
+    expect(isTaken(off, 'm2', '2026-11-05')).toBe(false);
+  });
+
   it('compares two phases by what is taken', () => {
     expect(samePlan(phase(), phase({ id: 'p2', startDate: '2026-12-01', rampUpDays: 7 }))).toBe(true);
     for (const other of [{ dose: 5 }, { times: ['08:00'] }, { everyDays: 2 }, { timesPerDay: 3 }]) expect(samePlan(phase(), phase(other))).toBe(false);

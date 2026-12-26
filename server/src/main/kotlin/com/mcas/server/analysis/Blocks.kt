@@ -13,16 +13,17 @@ data class Block(val start: Int, val end: Int, val reason: String, val refId: St
  * estimated from the intakes), a ramp-up ends, symptoms start being logged as entries instead of
  * tags (the outcome is measured differently from then on), or the share of observed days changes
  * ([Stretches]). Only that can have to do with reactions, as bad days are seldom missing; the calibration
- * in the tests covers it.
+ * in the tests covers it. A trial with a medication (ADR 0025) that is too short for a block of its own is
+ * none: a few bad days without it do not make triggers of what was eaten then, simulations say.
  */
 object Blocks {
     const val TARGET_DAYS = 28
     const val MIN_DISTANCE = 7
 
     fun compute(data: AnalysisData): List<Block> {
-        val inRange = TherapyChanges.compute(data).filter { it.day in MIN_DISTANCE..data.days - MIN_DISTANCE }
+        val inRange = TherapyChanges.compute(data).filter { it.day in MIN_DISTANCE..data.days - MIN_DISTANCE && (it.trial == null || it.trial.days >= MIN_DISTANCE) }
         val changes = inRange.filter { it.kind != ChangeKind.RAMPED }
-            .map { Block(it.day, it.day, reason(it.kind), it.medicationId) }
+            .map { Block(it.day, it.day, reason(it), it.medicationId) }
             .toMutableList()
         data.firstSymptomEntryDay?.let { day ->
             if (day >= MIN_DISTANCE && day <= data.days - MIN_DISTANCE) changes += Block(day, day, "SYMPTOM_ENTRIES")
@@ -59,7 +60,7 @@ object Blocks {
         return blocks
     }
 
-    private fun reason(kind: ChangeKind) = when (kind) {
+    private fun reason(change: TherapyChange) = if (change.trial != null) if (change.trial.end) "TRIAL_END" else "TRIAL_START" else when (change.kind) {
         ChangeKind.START -> "MEDICATION_START"
         ChangeKind.STOP -> "MEDICATION_STOP"
         ChangeKind.DOSE_CHANGE -> "MEDICATION_CHANGE"

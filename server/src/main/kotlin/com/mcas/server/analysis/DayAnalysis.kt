@@ -112,6 +112,7 @@ class DayEngine(
             for (food in meal.foods) earliest(foods.getOrPut(food) { absent() }, meal.day, offset)
             meal.preparation?.takeIf { it in TriggerEngine.PREPARATIONS }?.let { earliest(preparations.getOrPut(it) { absent() }, meal.day, offset) }
         }
+        for ((day, food) in data.untimedFoods) foods.getOrPut(food) { absent() }.let { if (it[day] == DayFeature.ABSENT) it[day] = DayFeature.UNTIMED }
         foods.forEach { (id, exposure) -> both("food:$id", DayFeatureKind.FOOD, id, exposure) }
         preparations.forEach { (id, exposure) -> both("prep:$id", DayFeatureKind.PREPARATION, id, exposure) }
 

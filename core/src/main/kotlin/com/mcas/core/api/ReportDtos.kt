@@ -25,6 +25,10 @@ data class DoctorReportDto(
     val triggers: ReportTriggersDto,
     /** Every challenge that was started; only the verdict the person set, never a suggestion. */
     val challenges: List<ChallengeDto>,
+    /** What the person has tried and judged at least once, the latest first; each trial has its own verdict. */
+    val trials: List<TrialGroupDto>,
+    /** Those with a medication that took place in the period, judged or not: on their days it was not taken as its phase says. */
+    val medicationTrials: List<TrialDto>,
     val foods: ReportFoodsDto,
     val standTests: List<ReportStandTestDto>,
     /** Photos of the period that can be printed (JPEG/PNG, file present); the browser shows thumbnails. */

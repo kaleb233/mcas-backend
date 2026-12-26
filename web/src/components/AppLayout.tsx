@@ -55,6 +55,8 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   to: string;
+  /** Another page that belongs to it. */
+  also?: string;
 }
 
 export function AppLayout() {
@@ -99,7 +101,7 @@ export function AppLayout() {
         { label: t('nav.overview'), icon: <IconLayoutDashboard size={18} />, to: '/overview' },
         { label: t('nav.trends'), icon: <IconChartLine size={18} />, to: '/trends' },
         { label: t('nav.analysis'), icon: <IconMicroscope size={18} />, to: '/analysis' },
-        { label: t('nav.challenges'), icon: <IconFlask2 size={18} />, to: '/challenges' },
+        { label: t('nav.trials'), icon: <IconFlask2 size={18} />, to: '/trials', also: '/challenges' },
         { label: t('nav.reports'), icon: <IconFileText size={18} />, to: '/reports' },
       ],
     },
@@ -141,6 +143,13 @@ export function AppLayout() {
       description: t('nav.data'),
       leftSection: <IconToolsKitchen2 size={18} />,
       onClick: () => void navigate({ to: '/foods', search: { tab: 'usual' } }),
+    },
+    {
+      id: 'nav-challenges',
+      label: t('trials.tabs.challenges'),
+      description: t('nav.trials'),
+      leftSection: <IconFlask2 size={18} />,
+      onClick: () => go('/challenges'),
     },
     { id: 'nav-settings', label: t('nav.settings'), leftSection: <IconSettings size={18} />, onClick: () => go('/settings') },
   ];
@@ -231,7 +240,7 @@ export function AppLayout() {
                     href={item.to}
                     label={item.label}
                     leftSection={item.icon}
-                    active={isActive(item.to)}
+                    active={isActive(item.to) || (item.also !== undefined && isActive(item.also))}
                     style={{ borderRadius: 'var(--mantine-radius-md)' }}
                     onClick={(event) => {
                       event.preventDefault();

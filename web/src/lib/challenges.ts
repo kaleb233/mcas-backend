@@ -69,8 +69,8 @@ export function canApply(challenge: ChallengeDto, foodTolerance: string | undefi
   return (challenge.status === 'DONE' || challenge.status === 'ABORTED') && tolerance !== null && tolerance !== foodTolerance;
 }
 
-/** The full PUT body for [challenge] with [changes]; the safety confirmation must be passed explicitly. */
-export function challengeInput(challenge: ChallengeDto, safetyConfirmed: boolean, changes: Partial<ChallengeInput> = {}): ChallengeInput {
+/** The full PUT body for [challenge] with [changes]. That a doctor knows is among them only if the person says it now; what they said before stays. */
+export function challengeInput(challenge: ChallengeDto, changes: Partial<ChallengeInput> = {}): ChallengeInput {
   return {
     foodItemId: challenge.foodItemId,
     startDate: challenge.startDate,
@@ -78,7 +78,6 @@ export function challengeInput(challenge: ChallengeDto, safetyConfirmed: boolean
     observationHours: challenge.observationHours,
     steps: challenge.steps,
     verdict: challenge.verdict,
-    safetyConfirmed,
     comment: challenge.comment,
     baseRev: challenge.rev,
     ...changes,

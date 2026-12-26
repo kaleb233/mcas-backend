@@ -67,8 +67,8 @@ describe('challenges', () => {
     expect(canApply(challenge({ status: 'ABORTED', verdict: 'UNCLEAR' }), 'UNKNOWN')).toBe(false);
   });
 
-  it('builds the full update with the current rev and an explicit safety confirmation', () => {
-    const input = challengeInput(challenge(), true, { status: 'DONE', verdict: 'TOLERATED' });
+  it('builds the full update with the current rev; that a doctor knows only if it is said now', () => {
+    const input = challengeInput(challenge(), { status: 'DONE', verdict: 'TOLERATED', safetyConfirmed: true });
     expect(input.baseRev).toBe(7);
     expect(input.safetyConfirmed).toBe(true);
     expect(input.status).toBe('DONE');

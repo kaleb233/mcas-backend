@@ -266,8 +266,8 @@ data class TherapyEffectDto(
 @Serializable
 data class TherapyConfounderDto(
     /**
-     * OTHER_CHANGE, CHALLENGE, MEASUREMENT_CHANGE, EVENING_COVERAGE, BURDEN_GUESSED, LOW_COVERAGE, COVERAGE_GAP,
-     * ENERGY_COVERAGE, RESCUE_CHANGE, TAKEN_BEFORE or LOW_ADHERENCE.
+     * OTHER_CHANGE, CHALLENGE, TRIAL (detail: its kind, or the title of a habit), MEASUREMENT_CHANGE, EVENING_COVERAGE,
+     * BURDEN_GUESSED, LOW_COVERAGE, COVERAGE_GAP, ENERGY_COVERAGE, RESCUE_CHANGE, TAKEN_BEFORE or LOW_ADHERENCE.
      */
     val kind: String,
     val date: String?,
@@ -342,7 +342,7 @@ data class ChallengeCheckDto(
 data class ChallengeConfounderDto(
     /**
      * NEW_FOOD, SUSPECT_FOOD, TRIGGER_TAG, ACTIVITY, RESCUE_MEDICATION, RECENT_REACTION, MEDICATION_CHANGE,
-     * EXTRA_EXPOSURE, OTHER_CHALLENGE or MISSING_DATA.
+     * EXTRA_EXPOSURE, OTHER_CHALLENGE, TRIAL (refId: the food or medication, null for a habit) or MISSING_DATA.
      */
     val kind: String,
     val time: Long?,
@@ -400,7 +400,7 @@ data class ChallengeStepEvalDto(
 
 @Serializable
 data class SafetyReasonDto(
-    /** SEVERE_REACTION, CRITICAL_SYMPTOM, CRITICAL_UNTIMED, LINKED_EPISODE or CHALLENGE_SEVERE. */
+    /** SEVERE_REACTION, CRITICAL_SYMPTOM, CRITICAL_UNTIMED, LINKED_EPISODE, CHALLENGE_SEVERE or TRIAL_REACTION (while it was tried). */
     val kind: String,
     val time: Long,
     val date: String,
@@ -409,15 +409,18 @@ data class SafetyReasonDto(
     val delayMin: Int?,
     val episodeId: String?,
     val challengeId: String?,
+    val trialId: String? = null,
 )
 
 @Serializable
 data class ChallengeSafetyDto(
     /** Only after medical consultation: starting needs an explicit confirmation. */
     val required: Boolean,
-    /** A confirmation exists and is newer than every reason. */
+    /** The person has confirmed that a doctor knows, and that covers every reason. */
     val confirmed: Boolean,
     val reasons: List<SafetyReasonDto>,
+    /** The entries behind the reasons, as `<entry>:<severity>`. Whoever confirms sends back what they have seen (`safetyConfirmedFor`). */
+    val known: List<String> = emptyList(),
 )
 
 @Serializable
