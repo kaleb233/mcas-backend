@@ -86,7 +86,7 @@ object Endpoints {
     private val ANALYSIS = listOf(
         FROM,
         TO,
-        QueryParam("window", description = "Hours after the exposure", allowed = listOf("0-2", "2-8", "0-8", "8-24", "0-24", "24-72")),
+        QueryParam("window", description = "Hours after the exposure", allowed = listOf("0-8", "0-2", "2-8", "0-24", "24-72")),
         QueryParam("sources", description = "Comma-separated reaction sources: symptoms, episodes, tags"),
         QueryParam("minSeverity", ParamType.INT, description = "Lowest symptom severity that counts (1-3, default 2)"),
         QueryParam("days", ParamType.INT, description = "Days back from the end when from is not given"),

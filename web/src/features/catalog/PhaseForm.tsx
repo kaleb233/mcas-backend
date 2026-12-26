@@ -1,11 +1,11 @@
-import { ActionIcon, Alert, Box, Button, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
 import { IconAlertTriangle, IconCalendar, IconPlus, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useChangeSchedule, useDeleteSchedule, useSaveSchedule } from '../../api/hooks';
+import { useChangeSchedule, useDeleteSchedule, useReadDay, useSaveSchedule } from '../../api/hooks';
 import type { AdherenceDto, CatalogDto, ScheduleDto, ScheduleSuggestionDto } from '../../api/types.gen';
 import { EChart, type ChartOption } from '../../components/EChart';
 import { currentLocale } from '../../i18n';
@@ -13,7 +13,8 @@ import { formatPercent } from '../../lib/analysis';
 import { defaultRampUp } from '../../lib/challenges';
 import { formatDateShort, ISO, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
-import { broughtAlong, canCount, cleanTimes, nextTime } from '../../lib/standing';
+import { broughtAlong, canCount, cleanTimes, countsSince, nextTime } from '../../lib/standing';
+import type { useModalItem } from '../../lib/useModalItem';
 
 /**
  * What the form is about: a new medication, a correction of a phase (from its first day on), or a change from a day on,
@@ -24,9 +25,42 @@ export type PhaseTarget =
   | { mode: 'edit'; phase: ScheduleDto; count?: boolean }
   | { mode: 'change'; phase: ScheduleDto };
 
+const FORM_TITLES = { new: 'therapy.newPhase', edit: 'therapy.editPhase', change: 'therapy.changeTitle' };
+
+/** The form of a phase in its dialog, from the medication's page or from the day. */
+export function PhaseModal({
+  editing,
+  catalog,
+  adherence,
+}: {
+  editing: ReturnType<typeof useModalItem<PhaseTarget>>;
+  catalog: CatalogDto;
+  adherence?: Map<string, AdherenceDto>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      opened={editing.opened}
+      onClose={editing.close}
+      onExitTransitionEnd={editing.onExitTransitionEnd}
+      title={<Text fw={700}>{t(editing.item ? FORM_TITLES[editing.item.mode] : 'therapy.tabs.phases')}</Text>}
+      size="lg"
+    >
+      {editing.item !== null && (
+        <PhaseForm
+          target={editing.item}
+          catalog={catalog}
+          adherence={editing.item.mode === 'edit' ? adherence?.get(editing.item.phase.id) : undefined}
+          onClose={editing.close}
+        />
+      )}
+    </Modal>
+  );
+}
+
 const numberOrNull = (value: number | string) => (value === '' ? null : Number(value));
 
-export function PhaseForm({
+function PhaseForm({
   target,
   catalog,
   adherence,
@@ -41,6 +75,7 @@ export function PhaseForm({
   const save = useSaveSchedule();
   const change = useChangeSchedule();
   const remove = useDeleteSchedule();
+  const readDay = useReadDay();
   const phase = target.mode === 'new' ? undefined : target.phase;
   const suggestion = target.mode === 'new' ? target.suggestion : undefined;
   const from = phase ?? suggestion;
@@ -82,6 +117,10 @@ export function PhaseForm({
       } else {
         // Another last day replaces the moment at which it was switched off.
         const reopened = phase !== undefined && end !== phase.endDate;
+        const since = async () => {
+          const entered = (await readDay(today())).medications.filter((entry) => entry.medicationDefId === medicationId);
+          return countsSince(entered.map((entry) => entry.timestamp), Date.now());
+        };
         await save.mutateAsync({
           id: phase?.id,
           input: {
@@ -89,7 +128,7 @@ export function PhaseForm({
             medicationDefId: medicationId,
             startDate: start,
             endDate: end,
-            countsFrom: standing ? phase?.countsFrom || Date.now() : 0,
+            countsFrom: standing ? phase?.countsFrom || (await since()) : 0,
             countsUntil: reopened ? 0 : (phase?.countsUntil ?? 0),
             paused: reopened ? false : (phase?.paused ?? false),
             baseRev: phase?.rev ?? null,

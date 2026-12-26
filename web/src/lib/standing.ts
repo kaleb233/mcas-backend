@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import type { TFunction } from 'i18next';
 import type { ScheduleDto, StandingIntakeDto } from '../api/types.gen';
 import { dateOf } from './dates';
@@ -56,6 +57,20 @@ export function regularMedications(schedules: ScheduleDto[], today: string, name
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || name(a.medicationId).localeCompare(name(b.medicationId)));
 }
 
+/**
+ * What is taken on [date] but counts with entries only and is not [known] to that day: without a word about it, it would look as if it had
+ * never been set up.
+ */
+export function withoutEntry(items: RegularMedication[], date: string, known: Set<string | null>): RegularMedication[] {
+  const due = (phase: ScheduleDto) => dayjs(date).diff(phase.startDate, 'day') % (phase.everyDays ?? 1) === 0;
+  return items.filter((item) => item.state === 'RUNNING' && !item.phase.countsFrom && !known.has(item.medicationId) && due(item.phase));
+}
+
+/** What was switched off on [date]: from then on its intakes are missing, and nothing else in the day would say why. */
+export function switchedOff(items: RegularMedication[], date: string): RegularMedication[] {
+  return items.filter((item) => item.state === 'PAUSED' && Boolean(item.phase.countsUntil) && dateOf(item.phase.countsUntil!) === date);
+}
+
 type Plan = Pick<ScheduleDto, 'dose' | 'timesPerDay'> & { times?: string[]; everyDays?: number };
 
 /** Whether two phases mean the same for the person taking it. */
@@ -89,6 +104,13 @@ export function byMedication(intakes: StandingIntakeDto[]): { medicationId: stri
     lines.set(intake.medicationDefId, [...(lines.get(intake.medicationDefId) ?? []), intake]);
   }
   return [...lines.entries()].map(([medicationId, list]) => ({ medicationId, intakes: list }));
+}
+
+/** The planned intakes of a day by the time at which they are due, the earliest first. */
+export function byTime(intakes: StandingIntakeDto[]): { time: string; timestamp: number; intakes: StandingIntakeDto[] }[] {
+  const rows = new Map<string, StandingIntakeDto[]>();
+  for (const intake of [...intakes].sort((a, b) => a.timestamp - b.timestamp)) rows.set(intake.time, [...(rows.get(intake.time) ?? []), intake]);
+  return [...rows.entries()].map(([time, list]) => ({ time, timestamp: list[0].timestamp, intakes: list }));
 }
 
 /**
@@ -130,6 +152,14 @@ export function canCount(phase: ScheduleDto | undefined, end: string | null, tod
 export function latestResume(item: RegularMedication): string | null {
   const last = item.planned.at(-1) ?? (item.state === 'RUNNING' ? item.phase : undefined);
   return last?.endDate ?? null;
+}
+
+/**
+ * From when on a medication counts without entries that is set up [now]: from the beginning of today, so that the day shows it at once.
+ * What was [entered] today must not count twice: an entry may stand for an intake that is planned up to two hours later.
+ */
+export function countsSince(entered: number[], now: number): number {
+  return Math.max(dayjs(now).startOf('day').valueOf(), ...entered.map((timestamp) => timestamp + SAME_INTAKE_MS + 1));
 }
 
 /** What the form shows after another medication was picked: a value that came along with the one before goes with it, a typed one stays. */

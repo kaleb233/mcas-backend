@@ -1,7 +1,5 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
-import com.mcas.core.analysis.ReactionSource
-import com.mcas.core.analysis.Reactions
 import kotlin.math.max
 
 enum class DayOutcome { REACTION, ENERGY }
@@ -21,10 +19,12 @@ class DayFeature(val key: String, val kind: DayFeatureKind, val refId: String, v
 }
 
 class DayResult(val feature: DayFeature, val tally: Tally, val category: Category) {
-    val ratio: Double? get() = if (tally.expected > 0) tally.observed / tally.expected else null
-    val ratioInterval: Pair<Double, Double>? get() =
+    val ratio: Double? = if (tally.expected > 0) tally.observed / tally.expected else null
+
+    /** Worked out once: the results are sorted by it. */
+    val ratioInterval: Pair<Double, Double>? =
         if (tally.expected > 0) Stats.poissonInterval(tally.observed).let { (lo, hi) -> lo / tally.expected to hi / tally.expected } else null
-    val excessRiskUpper: Double? get() =
+    val excessRiskUpper: Double? =
         if (tally.n == 0) null else (Stats.poissonUpper(tally.observed) - tally.expected).div(tally.n).coerceIn(0.0, 1.0)
 }
 

@@ -6,7 +6,7 @@ Was wo getestet wird, mit welchen Daten, und welche Tests man bei welcher Änder
 
 ```bash
 ./gradlew :core:check :server:test                       # Kern (Tests, Android-10-APIs) und Server (inkl. Drift von TS-Typen und OpenAPI)
-UPDATE_GOLDEN=1 ./gradlew :server:test --tests '*GoldenTest*' --tests '*CoreContractTest*'   # beide Golden-Dateien nach gewollter Änderung
+UPDATE_GOLDEN=1 ./gradlew :server:test --tests '*GoldenTest*' --tests '*CoreContractTest*'   # die drei Golden-Dateien nach gewollter Änderung
 UPDATE_TS_TYPES=1 ./gradlew :server:test --tests '*TsTypesTest*'   # TS-Typen nach DTO-Änderung neu erzeugen
 UPDATE_OPENAPI=1 ./gradlew :server:test --tests '*OpenApiTest*'    # docs/openapi.json nach API-Änderung neu erzeugen
 SYNC_RUNS=2000 SYNC_SEED=50000 ./gradlew :server:test --tests '*SyncContractTest*' -i   # viele Zufallsverläufe des Abgleichs
@@ -46,6 +46,8 @@ einmal, ein Snack nur für einen Snack.
 | `BackupTest` | Backup ist eine lesbare SQLite-Kopie, Wiederherstellung bringt den alten Stand zurück, Aufbewahrung täglich/wöchentlich/monatlich, nur Server-Backups sind wiederherstellbar; vor einer Migration entsteht `pre-update` mit dem alten Schema, ohne dieses Backup ändert sich nichts, scheitert der Start immer wieder, bleibt eines je Stand; eine abgebrochene Kopie sieht nie wie ein Backup aus |
 | `SymptomsTest` | Symptom-Seeds deterministisch und nicht wieder eingefügt, Symptomlast, Ersetzen-Import lässt Server-Tabellen unberührt, Reaktions-Cluster, Zeitfenster-Timeline mit Nacht-Korrektur |
 | `AnalysisTest` | siehe unten |
+| `PoissonLimitsTest` | die Grenzen eines Poisson-Mittels aus `core` gegen commons-math, bis 600 Reaktionen |
+| `FindingsCacheTest` | Ergebnisse gelten, bis sich etwas ändert oder zehn Minuten um sind, und Veraltetes geht sofort; nach einem wiederhergestellten Backup; die Uhr zurückgestellt; der erste Eintrag liegt „morgen“ |
 | `StandingMedicationTest` | Dauermedikation ([ADR 0023](adr/0023-standing-medication.md)): zählt ab dem Augenblick des Einrichtens, macht keinen Tag erfasst; Ausgelassenes und andere Dosis (`baseRev`, nie gemergt); aus, aus bis zu einem Tag, wieder an (geplantes Ende aus dem Verlauf, dazwischen Fälliges ausgelassen), beendet; wiederholte Aufrufe; ältere Clients lassen neue Felder stehen; Löschen nimmt Notizen mit; übliche Uhrzeiten in den Vorschlägen; Einnahmetreue; HTTP |
 | `EveningTest` | Abendantwort und übliche Mahlzeiten ([ADR 0024](adr/0024-evening-answer-usual-meals.md)): „alles wie immer“ trägt nur ein, was fehlt, und ändert beim zweiten Mal nichts; eine andere Mahlzeit um diese Zeit steht für die übliche; aus dem Tag Gelöschtes bleibt draußen, bis die Person es wieder will; alles oder nichts; veraltetes Tagesprotokoll im Web abgelehnt, vom Gerät gemergt; Import und Löschschutz; HTTP |
 | `TrialTest` | Versuche ([ADR 0025](adr/0025-trials.md)): alle fünf Arten starten, auslassen, berichtigen, früher beenden, löschen; der Plan der Dauermedikation bleibt unangetastet, auch heute begonnen, zwei hintereinander oder nachgetragen; nur einer zur Zeit; ab jetzt beginnen und beenden, auch am letzten Tag; Tage zwischen zwei Einnahmen; dieselben Tage auf zwei Geräten; ausgelassene Tage überstehen Kürzen und Verlängern; eine Dosis berichtigen, wenn der Plan längst ein anderer ist; Urteil erst nach dem Ende und je Versuch, in den Katalog nur auf Klick; wiederholte Aufrufe ändern nichts; HTTP |
@@ -63,7 +65,7 @@ einmal, ein Snack nur für einen Snack.
 | `OpenApiTest` | `docs/openapi.json` ist aktuell; jede registrierte `/api`-Route hat eine Endpunkt-Beschreibung und umgekehrt; jeder geschützte Endpunkt antwortet ohne Login mit 401; das ausgelieferte Dokument ist das erzeugte; jeder Fehlercode, den Server und `core` werfen, steht in `ErrorCodes` (Quelltext-Scan). Das Dokument besteht außerdem `openapi-spec-validator` (von Hand geprüft) |
 | `DevicesTest` | Kopplungscode: Format, QR-Link, 10 Minuten (TestClock), einmalig, neuer Code entwertet alte, Tippfehler O/0 und I/L/1, Rate-Limit; nur Hashes in der Datenbank; Geräte-Token auf Tagebuch-Endpunkten, 403 auf Admin-Endpunkten, CSRF weiter Pflicht, Session ist kein Gerät; Trennen sofort wirksam (`device_revoked`), selbst trennen; „zuletzt aktiv“ höchstens alle 5 Minuten; Wiederherstellen behält die aktuelle Geräteliste |
 | `ClientWritesTest` | Client-ID bleibt, Wiederholen ohne Duplikat und neue `rev`, `id_conflict`, `deleted`, ungültige ID; `createdAt` zurückdatiert ja, mehr als 5 Minuten voraus nein; Merge einseitig, beidseitig (neuere Änderung gewinnt, korrigierte Handy-Uhr, Header), Web weiter strikt; `foodIds` und Verdachtslisten als Menge, Stehtest-Werte als Ganzes; ungültiges Merge-Ergebnis abgelehnt; Phasen mergen nie; Löschen idempotent, gewinnt, endgültig; unveränderte Writes ohne `rev` (auch PATCH); Profil-Merge; Upload, Befund und Dosiswechsel wiederholbar; Quelle `device:<id>`; SYMPTOM-Tag mit Client-`createdAt` live; Nacht einen Tag später nicht verschoben |
-| `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; `/api/info` nennt `apiVersion` |
+| `EventsTest` | `ready`, `change` mit Tabelle, Quelle und höherer `rev` nach einem Commit, kein Ereignis nach einem abgelehnten Write (nur `ping`), `reset` nach Wiederherstellen; ein Client, der einfach verschwindet, ist kein Fehler im Log; `/api/info` nennt `apiVersion` |
 | `ReactionRulesTest` | Lebensmittel und Tags, die nur als Verdacht einer Reaktion vorkommen, sind nicht löschbar (409 `in_use`), nach dem Entfernen des Verdachts schon; schon verwaiste Verdachts-IDs blockieren das Speichern nicht, neu hinzugefügte gelöschte schon (400); der Import holt ein gelöschtes, verdächtigtes Lebensmittel archiviert zurück; `critical` je Reaktion nach dem Cluster (Grad 1 + Flush nein, Grad 1 + Atemnot ja, Grad 3 ja); `/api/info` nennt `apiRevision` |
 
 | `SyncTest` | der Abgleich über HTTP mit einem echten `PhoneSync`: nur für gekoppelte Geräte, falsche Parameter; laden, senden, zusammenführen, fragen; verlorene Antwort ohne Duplikat; Backup vor dem ersten Senden je Gerät, ohne Backup wird nichts angenommen; `epoch_changed` nach einer Wiederherstellung und Zusammenführen; Live-Ereignis nach dem Senden |
@@ -89,6 +91,9 @@ ohne Zeilen; geschrieben mit kotlin.test, damit JUnit 4 (App) und JUnit 5 (Serve
   Golden-Test auslässt – das Szenario scheitert, wenn `Operations` einen Endpunkt bekommt, den es nicht aufruft. Das
   Transkript liegt in `core/src/testFixtures/resources/contract/client-scenario.txt`; für die Schritte des Golden-Tests
   sind die Antworten byte-gleich mit denen über HTTP.
+- `FindingsContract`: ein nach fester Regel erfundenes Tagebuch über 160 Tage (Rötung oft nach Tomate, wenig Energie nach einem Tag mit Stress, sonst
+  Zufall). Was darin auffällt, muss bis auf die letzte Ziffer dem Protokoll `findings.txt` entsprechen
+  ([ADR 0026](adr/0026-analysis-in-core.md)).
 - Server: `CoreContractTest` (JDBC). App: `:local` mit dem gebündelten SQLite (`CoreContract.all`, Phase 3d-3).
 
 `contract/SyncContract` ([ADR 0022](adr/0022-sync.md)) prüft beide Hälften des Abgleichs zusammen: ein Server und bis zu
@@ -239,7 +244,8 @@ zusammen in etwa 13 Sekunden.
      „verträglich“ abschließen → Status übernehmen → Lebensmittel-Tabelle zeigt „verträglich“; Sicherheitshinweis
      bei Lachs (Grad-3-Reaktion aus dem ersten Test), Starten erst mit Häkchen; Therapiephase für Cromoglicinsäure
      aus den Vorschlägen übernehmen → Zeitleiste und Vorher/Nachher; Trends mit Phasen und Austest
-  6. Dritter Test (Dauermedikation): einrichten (ohne Uhrzeit geht es nicht), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
+  6. Dritter Test: Was nur mit Eintrag zählt, steht heute im Tagesverlauf und zählt nach einem Klick von selbst; an der Einnahme pausieren und
+     zurücknehmen. Dann die Dauermedikation im Ganzen: einrichten (ohne Uhrzeit geht es nicht; heute steht es sofort da), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
      Weile, Hinweis auf Geplantes vor dem Ausschalten; im Tagebuch „ausgelassen“ per Klick, Hinweis beim Eintragen von etwas, das
      schon zählt; beenden; eine längst beendete berichtigen, ohne dass sie ihre Einnahmen verliert
   7. Vierter und fünfter Test (Abendfrage): Eine offen gelassene Seite fragt ab 17 Uhr. Dann für gestern: übliche Mahlzeit anlegen (ohne

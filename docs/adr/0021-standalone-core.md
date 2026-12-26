@@ -1,6 +1,6 @@
 # 0021 – Standalone: eigene Datenbank auf dem Handy, gemeinsame Logik in `core`
 
-- **Status:** angenommen
+- **Status:** angenommen; die Auslöser-Analyse rechnet seit [ADR 0026](0026-analysis-in-core.md) auch das Handy
 - **Datum:** 03.12.2026
 
 ## Kontext

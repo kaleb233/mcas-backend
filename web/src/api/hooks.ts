@@ -223,6 +223,12 @@ export function useDay(date: string) {
   return useQuery({ queryKey: keys.day(date), queryFn: () => api.get<DayDetailDto>(`/days/${date}`) });
 }
 
+/** Reads a day at the moment it is asked for, for what is about to be saved. */
+export function useReadDay() {
+  const client = useQueryClient();
+  return (date: string) => client.fetchQuery({ queryKey: keys.day(date), queryFn: () => api.get<DayDetailDto>(`/days/${date}`), staleTime: 0 });
+}
+
 export function useDays(from: string, to: string) {
   return useQuery({
     queryKey: keys.days(from, to),

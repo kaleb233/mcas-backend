@@ -12,7 +12,7 @@ import {
   IconZzz,
 } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChallenges } from '../../api/hooks';
 import type { CatalogDto, DayDetailDto } from '../../api/types.gen';
@@ -23,7 +23,7 @@ import { GRADE_COLORS, ORGAN_COLORS, symptomName } from '../../lib/symptoms';
 import { trialName } from '../../lib/trials';
 import { formatVitals, OVERALL_COLORS } from '../../lib/vitals';
 import type { EditTarget } from './EntryModal';
-import { StandingDay } from './StandingDay';
+import { useStandingDay } from './StandingDay';
 import { UsualMealsDay } from './UsualMealsDay';
 
 interface Item {
@@ -36,6 +36,8 @@ interface Item {
   target: EditTarget | null;
   /** Opens a page instead of the edit dialog. */
   open?: () => void;
+  /** Still to come: in grey. */
+  later?: boolean;
 }
 
 export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog: CatalogDto; onEdit: (target: EditTarget) => void }) {
@@ -43,6 +45,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
   const navigate = useNavigate();
   const locale = currentLocale();
   const challenges = useChallenges();
+  const standing = useStandingDay(day, catalog);
   const challengeSteps = new Map<string, number>();
   for (const challenge of challenges.data ?? []) {
     challenge.steps.forEach((step, index) => step.mealEntryId && challengeSteps.set(step.mealEntryId, index + 1));
@@ -54,6 +57,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
   const symptomDefs = new Map(catalog.symptoms.map((s) => [s.id, s]));
 
   const items: Item[] = [
+    ...standing.rows.map((row) => ({ ...row, target: null })),
     ...day.drinks.map((drink) => ({
       key: `d-${drink.id}`,
       time: drink.timestamp,
@@ -211,7 +215,7 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
     <Paper className="mcas-card" p="lg">
       <Stack gap="sm">
         <Title order={4}>{t('journal.timeline')}</Title>
-        <StandingDay intakes={day.standing ?? []} catalog={catalog} />
+        {standing.notes}
         <UsualMealsDay date={day.date} usualMeals={day.usualMeals ?? []} meals={day.meals} onEdit={onEdit} />
         {untimed.length > 0 && (
           <Group gap="xs">
@@ -240,40 +244,33 @@ export function Timeline({ day, catalog, onEdit }: { day: DayDetailDto; catalog:
           </Text>
         )}
         <Stack gap={2}>
-          {items.map((item) => (
-            <Group
-              key={item.key}
-              className="mcas-timeline-item"
-              gap="sm"
-              p={8}
-              wrap="nowrap"
-              onClick={() => activate(item)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') activate(item);
-              }}
-            >
-              <Text size="sm" fw={600} w={44} style={{ fontVariantNumeric: 'tabular-nums' }}>
-                {timeOf(item.time)}
-              </Text>
-              <ThemeIcon variant="light" color={item.color} radius="xl" size={32}>
-                {item.icon}
-              </ThemeIcon>
-              <Stack gap={0} style={{ minWidth: 0 }}>
-                <Text size="sm" fw={600} component="div">
-                  {item.title}
+          {items.map((item) => {
+            // The medications of a row are its buttons, one each.
+            const act = item.open || item.target ? { className: 'mcas-timeline-item', role: 'button', tabIndex: 0, onClick: () => activate(item), onKeyDown: (event: KeyboardEvent) => event.key === 'Enter' && activate(item) } : {};
+            return (
+              <Group key={item.key} gap="sm" p={8} wrap="nowrap" {...act}>
+                <Text size="sm" fw={600} w={44} c={item.later ? 'dimmed' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {timeOf(item.time)}
                 </Text>
-                {item.details && (
-                  <Text size="xs" c="dimmed" truncate>
-                    {item.details}
+                <ThemeIcon variant="light" color={item.color} radius="xl" size={32}>
+                  {item.icon}
+                </ThemeIcon>
+                <Stack gap={0} style={{ minWidth: 0 }}>
+                  <Text size="sm" fw={600} component="div">
+                    {item.title}
                   </Text>
-                )}
-              </Stack>
-            </Group>
-          ))}
+                  {item.details && (
+                    <Text size="xs" c="dimmed" truncate>
+                      {item.details}
+                    </Text>
+                  )}
+                </Stack>
+              </Group>
+            );
+          })}
         </Stack>
       </Stack>
+      {standing.dialogs}
     </Paper>
   );
 }

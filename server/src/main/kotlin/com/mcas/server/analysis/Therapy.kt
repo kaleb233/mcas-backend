@@ -1,6 +1,12 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.AnalysisData
+import com.mcas.core.analysis.ChangeKind
 import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Stats
+import com.mcas.core.analysis.TherapyChange
+import com.mcas.core.analysis.TherapyChanges
+import com.mcas.core.analysis.TrialObs
 import com.mcas.core.store.query
 import com.mcas.core.store.string
 import kotlinx.serialization.json.Json

@@ -5,7 +5,6 @@ import {
   Button,
   Group,
   List,
-  Modal,
   Paper,
   SegmentedControl,
   SimpleGrid,
@@ -35,7 +34,7 @@ import { formatDateShort, ISO, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { planText, regularMedications, type RegularMedication } from '../../lib/standing';
 import { useModalItem } from '../../lib/useModalItem';
-import { adherenceText, PhaseForm, type PhaseTarget } from './PhaseForm';
+import { adherenceText, PhaseModal, type PhaseTarget } from './PhaseForm';
 import { StandingCards } from './StandingCards';
 
 /** The regular medication: what is taken now, how it was before, and what happened after each change. */
@@ -153,27 +152,11 @@ export function TherapyPanel() {
           </SimpleGrid>
         </Stack>
       )}
-      <Modal
-        opened={editing.opened}
-        onClose={editing.close}
-        onExitTransitionEnd={editing.onExitTransitionEnd}
-        title={<Text fw={700}>{t(editing.item ? FORM_TITLES[editing.item.mode] : 'therapy.tabs.phases')}</Text>}
-        size="lg"
-      >
-        {editing.item !== null && catalog.data && (
-          <PhaseForm
-            target={editing.item}
-            catalog={catalog.data}
-            adherence={editing.item.mode === 'edit' ? adherence.get(editing.item.phase.id) : undefined}
-            onClose={editing.close}
-          />
-        )}
-      </Modal>
+      {catalog.data && <PhaseModal editing={editing} catalog={catalog.data} adherence={adherence} />}
     </Stack>
   );
 }
 
-const FORM_TITLES = { new: 'therapy.newPhase', edit: 'therapy.editPhase', change: 'therapy.changeTitle' };
 
 function PhaseRow({
   phase,

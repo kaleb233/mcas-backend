@@ -1,6 +1,8 @@
 package com.mcas.server.analysis
 
+import com.mcas.core.analysis.AnalysisData
 import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Stats
 import org.apache.commons.math3.distribution.NormalDistribution
 
 class DailySeries(val key: String, val values: Array<Double?>, val outcome: Boolean)
@@ -85,12 +87,12 @@ object Correlations {
             emptyList()
         }
         // Counted after removing the trend: sparse series lose values there and would only add empty rows.
-        return list.filter { series -> Stats.detrend(series.values).count { it != null } >= MIN_PAIRS }
+        return list.filter { series -> CorrelationStats.detrend(series.values).count { it != null } >= MIN_PAIRS }
     }
 
     fun compute(series: List<DailySeries>): List<CorrelationResult> {
-        val residuals = series.associate { it.key to Stats.detrend(it.values) }
-        val autocorrelation = residuals.mapValues { (_, values) -> Stats.lag1(values) }
+        val residuals = series.associate { it.key to CorrelationStats.detrend(it.values) }
+        val autocorrelation = residuals.mapValues { (_, values) -> CorrelationStats.lag1(values) }
 
         data class Pair(val x: DailySeries, val y: DailySeries, val lag: Int)
         val pairs = mutableListOf<Pair>()
@@ -113,16 +115,16 @@ object Correlations {
                 b += y
             }
             if (a.size < MIN_PAIRS) return@mapNotNull null
-            val rho = Stats.spearman(a.toDoubleArray(), b.toDoubleArray()) ?: return@mapNotNull null
-            val nEff = Stats.effectiveN(a.size, autocorrelation.getValue(pair.x.key), autocorrelation.getValue(pair.y.key))
+            val rho = CorrelationStats.spearman(a.toDoubleArray(), b.toDoubleArray()) ?: return@mapNotNull null
+            val nEff = CorrelationStats.effectiveN(a.size, autocorrelation.getValue(pair.x.key), autocorrelation.getValue(pair.y.key))
             Triple(pair, a.size, rho to nEff)
         }
         val tested = raw.size
         val strict = if (tested > 0) NormalDistribution().inverseCumulativeProbability(1 - 0.025 / tested) else 1.96
         return raw.map { (pair, n, values) ->
             val (rho, nEff) = values
-            val (low, high) = Stats.correlationInterval(rho, nEff)
-            val (strictLow, strictHigh) = Stats.correlationInterval(rho, nEff, strict)
+            val (low, high) = CorrelationStats.correlationInterval(rho, nEff)
+            val (strictLow, strictHigh) = CorrelationStats.correlationInterval(rho, nEff, strict)
             CorrelationResult(
                 x = pair.x.key,
                 y = pair.y.key,

@@ -1,4 +1,4 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
 import com.mcas.core.api.StandingIntakeDto
 import com.mcas.core.service.Phase
@@ -29,7 +29,7 @@ data class AdherenceWeek(val start: LocalDate, val planned: Int, val taken: Int)
 
 /** The [days] of a phase and what they add up to; [extra] intakes are those beyond the plan of a day. */
 class AdherenceResult(val days: List<AdherenceDay>, val extra: Int) {
-    val weeks: List<AdherenceWeek> = days.chunked(BeforeAfter.WEEK).map { week -> AdherenceWeek(week.first().date, planned(week), taken(week)) }
+    val weeks: List<AdherenceWeek> = days.chunked(7).map { week -> AdherenceWeek(week.first().date, planned(week), taken(week)) }
     val planned: Int = planned(days)
 
     /** Taken intakes, capped at the plan per day. */

@@ -1,5 +1,6 @@
 package com.mcas.core.service
 
+import com.mcas.core.analysis.DayOutcome
 import com.mcas.core.api.Crud
 import com.mcas.core.api.Endpoint
 import com.mcas.core.api.Endpoints
@@ -21,8 +22,8 @@ interface Params {
 
 /**
  * The endpoints that server and phone answer with the same code (ADR 0021): journal, days and episodes, catalogues,
- * profile, vitals, the regular medication (ADR 0023), the evening answer (ADR 0024) and trials (ADR 0025), each mapped to
- * its service call with default ranges and parameter checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
+ * profile, vitals, the regular medication (ADR 0023), the evening answer (ADR 0024), trials (ADR 0025) and what stands out
+ * (ADR 0026), each mapped to its service call with default ranges and parameter checks. The server registers a route for each of [endpoints]; the phone's local API calls [handle]. Writes run in
  * the caller's [WriteContext].
  */
 class Operations(
@@ -33,6 +34,7 @@ class Operations(
     private val schedules: ScheduleService,
     private val evenings: EveningService,
     private val trials: TrialService,
+    private val findings: FindingsService,
     private val clock: () -> Long,
     private val zone: ZoneId,
 ) {
@@ -130,6 +132,17 @@ class Operations(
 
         crud(Endpoints.vitals, Tables.vitalEntries, vitals::create, vitals::update)
         on(Endpoints.vitalsReport) { _, p -> vitals.report(p.query("from"), p.query("to")) }
+
+        on(Endpoints.triggers) { _, p -> findings.triggers(findings.params(p)) }
+        on(Endpoints.trigger) { _, p -> findings.trigger(p.path("key"), findings.params(p)) }
+        on(Endpoints.dayAnalysis) { _, p ->
+            val outcome = when (p.query("outcome") ?: "reaction") {
+                "reaction" -> DayOutcome.REACTION
+                "energy" -> DayOutcome.ENERGY
+                else -> badRequest(ErrorCodes.VALIDATION, "outcome must be reaction or energy")
+            }
+            findings.days(findings.params(p), outcome)
+        }
 
         on(Endpoints.profile) { _, _ -> profile.get() }
         on(Endpoints.saveProfile) { input, _ -> profile.put(input) }

@@ -1,7 +1,5 @@
-package com.mcas.server.analysis
+package com.mcas.core.analysis
 
-import com.mcas.core.analysis.Reaction
-import com.mcas.core.analysis.Reactions
 
 /**
  * Reaction onsets of one arrangement (the real one or a day-shifted copy) and the reaction

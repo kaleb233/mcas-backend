@@ -1,5 +1,7 @@
 package com.mcas.server.api
 
+import com.mcas.core.analysis.AnalysisData
+import com.mcas.core.analysis.MealObs
 import com.mcas.core.analysis.Safety
 import com.mcas.core.api.ActiveChallengeDto
 import com.mcas.core.api.ApplyVerdictInput
@@ -25,11 +27,9 @@ import com.mcas.core.store.query
 import com.mcas.core.store.queryOne
 import com.mcas.core.store.string
 import com.mcas.server.AppJson
-import com.mcas.server.analysis.AnalysisData
 import com.mcas.server.analysis.AnalysisService
 import com.mcas.server.analysis.ChallengeContext
 import com.mcas.server.analysis.ChallengeEvaluator
-import com.mcas.server.analysis.MealObs
 import com.mcas.server.db.Database
 import java.time.Instant
 import java.time.LocalDate

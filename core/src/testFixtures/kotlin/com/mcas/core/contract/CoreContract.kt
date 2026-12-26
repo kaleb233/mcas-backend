@@ -53,13 +53,14 @@ object CoreContract {
         assertEquals(recorded(), transcript(db), "core answers or stores differently on this database")
     }
 
-    /** [cases] and [scenario]: everything a new implementation runs. */
-    val all: List<ContractCase> get() = cases + scenario
+    /** [cases], [scenario] and what stands out: everything a new implementation runs. */
+    val all: List<ContractCase> get() = cases + scenario + FindingsContract.case
 
     /** The transcript as recorded on the server. */
-    fun recorded(): String =
-        CoreContract::class.java.getResourceAsStream(TRANSCRIPT)?.use { it.readBytes().decodeToString() }
-            ?: error("$TRANSCRIPT is missing from the classpath")
+    fun recorded(): String = resource(TRANSCRIPT)
+
+    internal fun resource(path: String): String =
+        CoreContract::class.java.getResourceAsStream(path)?.use { it.readBytes().decodeToString() } ?: error("$path is missing from the classpath")
 
     /** Plays the client scenario on [db] (migrated, no rows) and returns what it answered and stored. */
     fun transcript(db: SqlDatabase): String = ClientScenario(db).play()

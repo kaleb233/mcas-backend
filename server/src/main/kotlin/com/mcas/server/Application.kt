@@ -16,6 +16,7 @@ import com.mcas.server.api.ScheduleSuggestions
 import com.mcas.core.service.ProfileService
 import com.mcas.server.api.ReportService
 import com.mcas.server.api.StandTestService
+import com.mcas.core.service.FindingsService
 import com.mcas.core.service.VitalService
 import com.mcas.server.auth.AuthService
 import com.mcas.server.auth.DeviceService
@@ -58,10 +59,12 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.routing
+import io.ktor.util.cio.ChannelWriteException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
+import java.nio.channels.ClosedChannelException
 import java.nio.file.Files
 import com.mcas.core.api.McasJson
 
@@ -91,7 +94,8 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val exports = ExportService(db, store, config.tmpDir, config.version, files)
     val days = DayService(db, store, config.zone, files::exists)
     val entries = EntryService(db, store)
-    val analysis = AnalysisService(db, config.zone, clock)
+    val findings = FindingsService(db, config.zone, clock)
+    val analysis = AnalysisService(db, config.zone, clock, findings)
     val schedules = ScheduleService(db, store, entries, config.zone)
     val evenings = EveningService(db, store, entries, config.zone)
     val trials = TrialService(db, store, entries, schedules, config.zone)
@@ -103,9 +107,9 @@ class Services(val config: AppConfig, val clock: () -> Long = System::currentTim
     val standTests = StandTestService(db, store, entries, config.zone)
     val attachments = AttachmentService(db, store, entries, files, thumbnails, backups, config.zone, config.maxFileBytes)
     val profile = ProfileService(db, store, config.zone)
-    val reports = ReportService(db, store, config.zone, analysis, labs, standTests, attachments, profile, trials)
+    val reports = ReportService(db, store, config.zone, findings, labs, standTests, attachments, profile, trials)
     /** The endpoints the phone answers with the same code (core); [com.mcas.server.web.apiRoutes] serves them. */
-    val operations = Operations(entries, days, profile, vitals, schedules, evenings, trials, clock, config.zone)
+    val operations = Operations(entries, days, profile, vitals, schedules, evenings, trials, findings, clock, config.zone)
     val sync = SyncService(db, store, entries, operations, config.zone) { conn -> SettingsStore.get(conn, SettingsStore.SERVER_EPOCH).orEmpty() }
 
     fun start(): Services {
@@ -172,6 +176,7 @@ fun Application.mcasModule(services: Services, startScheduler: Boolean = false) 
             call.respond(HttpStatusCode.BadRequest, ErrorDto("bad_request", cause?.message ?: e.message))
         }
         exception<Throwable> { call, e ->
+            if (isClientGone(e)) return@exception log.debug("The client of {} is gone", call.request.path())
             log.error("Unhandled error on {}", call.request.path(), e)
             call.respond(HttpStatusCode.InternalServerError, ErrorDto("internal", "internal server error"))
         }
@@ -189,3 +194,9 @@ fun Application.mcasModule(services: Services, startScheduler: Boolean = false) 
         BackupScheduler(services.backups, config.backupTime, config.zone).start(this)
     }
 }
+
+/**
+ * Whether writing failed because the client has closed the connection, as every event stream ends when a tab is closed or a phone loses
+ * its network. Nothing went wrong then, and nobody is left to answer.
+ */
+private fun isClientGone(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(10).any { it is ChannelWriteException || it is ClosedChannelException }

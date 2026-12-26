@@ -248,6 +248,42 @@ test('food challenge from start to tolerance, safety hint and therapy phases', a
   await shot(page, '17-trends-bands');
 });
 
+test('regular medication that counts with entries only is not missing in the day, and one click changes it', async ({ page }) => {
+  await login(page);
+  const med = (await api(page, 'post', '/medications', { name: 'Testmittel', kind: 'OTHER', unit: 'mg', defaultDose: 5 })) as { id: string; rev: number };
+  await api(page, 'post', '/medication-schedules', { medicationDefId: med.id, startDate: '2026-11-01', dose: 5, timesPerDay: 1 });
+  await page.goto('/journal');
+  const notes = page.getByTestId('standing-notes');
+  await expect(notes).toContainText('Testmittel 5 mg');
+  await expect(notes).toContainText('Zählt nur mit Eintrag.');
+  await shot(page, '17f-standing-entries-only');
+  await notes.getByRole('button', { name: 'Ohne Eintragen zählen …' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Uhrzeit', exact: true }).click();
+  await dialog.getByLabel('Uhrzeit 1').fill('00:10');
+  await dialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(dialog).toBeHidden();
+  const intake = page.getByRole('button', { name: /Testmittel 00:10: zählt als genommen/ });
+  await expect(intake).toHaveText('Testmittel 5 mg');
+  await expect(page.getByText('Dauermedikation · zählt als genommen').first()).toBeVisible();
+  await expect(notes).toHaveCount(0);
+
+  // Paused right there: the day says so, and one click takes it back.
+  await intake.click();
+  await page.getByRole('button', { name: 'Pausieren …' }).click();
+  await page.getByRole('dialog', { name: 'Testmittel pausieren' }).getByRole('button', { name: 'Pausieren', exact: true }).click();
+  await expect(notes).toContainText('von selbst weiter');
+  await shot(page, '17g-standing-paused');
+  await notes.getByRole('button', { name: 'Wieder nehmen' }).click();
+  await expect(notes).toHaveCount(0);
+
+  // Nothing of it stays for the tests after this one.
+  for (const phase of (await api(page, 'get', '/medication-schedules')) as { id: string; rev: number; medicationDefId: string }[]) {
+    if (phase.medicationDefId === med.id) await api(page, 'delete', `/medication-schedules/${phase.id}?baseRev=${phase.rev}`);
+  }
+  await api(page, 'delete', `/medications/${med.id}?baseRev=${med.rev}`);
+});
+
 test('regular medication counts by itself, and only what was different is noted', async ({ page }) => {
   await login(page);
   const catalog = (await (await page.request.get('/api/catalog')).json()) as { medications: { id: string; name: string }[] };
@@ -269,6 +305,10 @@ test('regular medication counts by itself, and only what was different is noted'
   await expect(dialog).toBeHidden();
   const card = page.locator('[data-medication="Ketotifen"]');
   await expect(card).toContainText('1 mg · 07:30');
+  // The day on which it is set up shows it at once, whatever the time is.
+  await page.goto('/journal');
+  await expect(page.getByRole('button', { name: /Ketotifen 07:30/ })).toHaveText('Ketotifen 1 mg');
+  await page.goto('/medications');
   const taken = card.getByRole('switch', { name: 'Ketotifen wird genommen' });
   // The track lies over the input itself.
   const toggle = () => card.locator('.mantine-Switch-track').click();
@@ -320,13 +360,11 @@ test('regular medication counts by itself, and only what was different is noted'
     countsFrom: Date.parse('2026-11-10T00:00:00+01:00'),
   })) as { id: string; rev: number };
   await page.goto('/journal?date=2026-11-19');
-  const day = page.getByTestId('standing-day');
-  await expect(day).toContainText('Cetirizin 10 mg');
-  await day.getByRole('button', { name: /22:00: zählt als genommen/ }).click();
+  await page.getByRole('button', { name: /Cetirizin 22:00: zählt als genommen/ }).click();
   await page.getByText('ausgelassen', { exact: true }).click();
   await page.getByRole('button', { name: 'Speichern' }).click();
-  await expect(day.getByText('22:00 · ausgelassen')).toBeVisible();
-  await expect(day.getByText('08:00', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Cetirizin 22:00/ })).toHaveText('Cetirizin 10 mg · ausgelassen');
+  await expect(page.getByRole('button', { name: /Cetirizin 08:00/ })).toHaveText('Cetirizin 10 mg');
   await shot(page, '17c-standing-journal');
   // An entry for an intake that counts already is noticed.
   await page.getByRole('button', { name: 'Medikament', exact: true }).click();
@@ -366,7 +404,7 @@ test('regular medication counts by itself, and only what was different is noted'
   await dialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(dialog).toBeHidden();
   await page.goto('/journal?date=2026-11-19');
-  await expect(day.getByText('22:00 · ausgelassen')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Cetirizin 22:00/ })).toHaveText('Cetirizin 10 mg · ausgelassen');
 
   // The phases go again, so the tests after this one start as before.
   for (const item of (await list()).filter(({ id, dose }) => id === phase.id || dose <= 2)) {

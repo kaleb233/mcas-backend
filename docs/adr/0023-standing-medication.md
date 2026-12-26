@@ -21,9 +21,10 @@ Augenblick, in dem die Person es einschaltet (`countsFrom`), zählt jede geplant
 Einträge anzulegen. Das ergäbe tausend Zeilen im Jahr, doppelte beim Abgleich zweier Geräte, falsche Vergangenheit nach jeder
 Berichtigung, und jeder Tag sähe erfasst aus, obwohl niemand etwas eingetragen hat.
 
-- **Ein Augenblick statt eines Tages:** `countsFrom` und `countsUntil` sind Zeitpunkte. Wer um 15 Uhr einrichtet oder
-  ausschaltet, bekommt genau die Einnahmen davor oder danach; was heute schon eingetragen war, zählt nicht doppelt. 0 heißt:
-  zählt nur mit Eintrag, wie bisher. Tage vor dem Einrichten bleiben, wie sie erfasst wurden, auch wenn die Phase früher begann.
+- **Ein Augenblick statt eines Tages:** `countsFrom` und `countsUntil` sind Zeitpunkte. Wer um 15 Uhr ausschaltet, bekommt genau
+  die Einnahmen davor. Wer einrichtet, bekommt den ganzen heutigen Tag (siehe Nachtrag); was heute schon eingetragen war, zählt
+  nicht doppelt. 0 heißt: zählt nur mit Eintrag, wie bisher. Tage vor dem Einrichten bleiben, wie sie erfasst wurden, auch wenn die
+  Phase früher begann.
 - **Ein Tag gilt dadurch nicht als erfasst.** Weder die Tagesübersicht noch „beobachtete Tage“ der Analyse sehen eine
   geplante Einnahme. Nur Ausgelassenes ist eine Angabe der Person und steht in der Übersicht.
 
@@ -89,3 +90,20 @@ Beenden steht „Änderungen mit Ärztin/Arzt besprechen“, ohne zu sperren.
   beim Speichern, behält der Server ihre Werte ([ADR 0020](0020-api-revisions.md)).
 - Handy und Server können in verschiedenen Zeitzonen stehen. Uhrzeiten gelten dort, wo gerechnet wird; an einem Reisetag kann eine
   Einnahme deshalb auf beiden Seiten zu verschiedenen Zeitpunkten stehen.
+
+## Nachtrag (26.12.2026): Der Tag zeigt, was von selbst zählt
+
+Wer etwas einrichtet, sucht es danach im heutigen Tagesverlauf und soll dort sehen, dass es von selbst zählt. Beides war nicht so:
+
+![Tagesverlauf mit Einnahmen: gezählt, ausgelassen, noch nicht so weit](../screenshots/standing-day.png)
+
+- **Jede Einnahme steht an ihrer Uhrzeit,** zwischen Getränken und Mahlzeiten, statt gesammelt darüber: eine Zeile je Uhrzeit mit den
+  Mitteln, die dann fällig sind. Was noch kommt, ist grau, und darunter steht, dass es dann von selbst als genommen zählt. Gespeichert wird
+  weiter keine einzige.
+- **Eingerichtet zählt ab heute, nicht ab jetzt.** Nachmittags für morgens eingerichtet, fehlte es sonst im heutigen Tag. Web und App setzen
+  `countsFrom` auf den Beginn des Tages. Steht das Mittel heute schon als Eintrag da, zählt es erst zwei Stunden nach dem letzten: So lange
+  kann ein Eintrag für eine geplante Einnahme stehen (dieselbe Grenze wie beim Hinweis „zählt schon als genommen“). Ausschalten und wieder
+  Einschalten gelten weiter ab jetzt.
+- **Was nur mit Eintrag zählt, steht heute mit da,** bis etwas eingetragen ist, mit „Ohne Eintragen zählen …“. Das sind vor allem Phasen von
+  vor der Dauermedikation. Von selbst umgestellt werden sie nicht: Ihnen fehlen die Uhrzeiten, und die kennt nur die Person.
+- **Pausieren geht an der Einnahme von heute.** Danach sagt der Tag, bis wann, und nimmt es auf Wunsch zurück.
