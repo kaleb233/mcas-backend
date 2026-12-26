@@ -17,6 +17,7 @@ object Migrations {
         "V8__sync.sql",
         "V9__standing_medication.sql",
         "V10__evening.sql",
+        "V11__trials.sql",
     )
 
     /** The schema version this code reads and writes. */

@@ -52,6 +52,12 @@ class ChallengeEvaluator(
     private val allReactions = data.reactions(sources, 1)
     private val mealsById: Map<String, MealObs> = data.meals.associateBy { it.id } + context.linkedMeals
     private val foodMeals = data.meals.filter { food in it.foods }.sortedBy { it.time }
+
+    /** Days on which the food was eaten in a trial (ADR 0025) without a clock time: known is the day, nothing more. */
+    private val triedDays = data.untimedFoods.filter { it.second == food }.map { it.first }.distinct().sorted()
+
+    /** Those of the journal: a step can only be one of them, never a portion that belongs to a trial. */
+    private val journalMeals = foodMeals.filter { it.entered && food !in it.tried }
     private val changes = TherapyChanges.compute(data)
 
     private class Exposure(val time: Long?, val source: String?, val mealId: String?, val problem: String?)
@@ -107,7 +113,7 @@ class ChallengeEvaluator(
             abortRecommended = abort,
             suggestedVerdict = verdict,
             suggestionReasons = reasons,
-            foodMeals = foodMeals.filter { it.time in mealsFrom..mealsTo }
+            foodMeals = journalMeals.filter { it.time in mealsFrom..mealsTo }
                 .map { ChallengeMealDto(it.id, it.time, dateOf(it.time).toString(), it.foods) },
         )
     }
@@ -126,7 +132,7 @@ class ChallengeEvaluator(
                     if (meal != null && food in meal.foods) {
                         Exposure(meal.time, "LINKED", meal.id, null)
                     } else {
-                        val replacement = step.time?.let { time -> foodMeals.firstOrNull { it.id !in used && abs(it.time - time) <= REPLACEMENT_MS } }
+                        val replacement = step.time?.let { time -> journalMeals.firstOrNull { it.id !in used && abs(it.time - time) <= REPLACEMENT_MS } }
                         when {
                             replacement != null -> {
                                 used += replacement.id
@@ -147,7 +153,7 @@ class ChallengeEvaluator(
 
     /** A live meal with the food on the planned day (else a day earlier or later) that no other step uses. */
     private fun suggest(planned: LocalDate, after: Long?, used: MutableSet<String>): Exposure {
-        fun on(date: LocalDate) = foodMeals.filter { it.id !in used && dateOf(it.time) == date && (after == null || it.time > after) }
+        fun on(date: LocalDate) = journalMeals.filter { it.id !in used && dateOf(it.time) == date && (after == null || it.time > after) }
         val sameDay = on(planned)
         val (meal, problem) = if (sameDay.isNotEmpty()) {
             sameDay.first() to if (sameDay.size > 1) "MULTIPLE" else null
@@ -404,18 +410,23 @@ class ChallengeEvaluator(
         val endDay = dayOfTime(end - 1)
         val out = mutableListOf<ChallengeConfounderDto>()
         for (change in changes) {
-            if (change.kind == ChangeKind.RAMPED || change.day !in startDay - 7..endDay) continue
+            if (change.kind == ChangeKind.RAMPED || change.trial != null || change.day !in startDay - 7..endDay) continue
             out += confounder("MEDICATION_CHANGE", null, change.medicationId, stepAt(dayStartOfIndex(change.day)), day = change.day)
         }
         val used = exposures.mapNotNull { it.mealId }.toSet()
         for (meal in foodMeals) {
             if (meal.id !in used && meal.time >= startTime && meal.time < end) out += confounder("EXTRA_EXPOSURE", meal.time, meal.id, stepAt(meal.time))
         }
+        for (day in triedDays) if (day in startDay..endDay) out += confounder("EXTRA_EXPOSURE", null, null, stepAt(dayStartOfIndex(day) + 12 * Reactions.HOUR), day = day)
         for (other in context.others) {
             if (other.id == challenge.id) continue
             val otherStart = LocalDate.parse(other.startDate)
             val otherEnd = otherStart.plusDays((other.steps.maxOfOrNull { it.dayOffset } ?: 0) + other.observationHours / 24L + 1)
             if (!otherStart.isAfter(dateOf(end)) && !otherEnd.isBefore(start)) out += confounder("OTHER_CHALLENGE", null, other.id, null, day = dayIndex(otherStart))
+        }
+        for (other in data.trials) {
+            if (other.startDay > endDay || other.endDay < startDay || other.trial.foodItemId == food) continue
+            out += confounder("TRIAL", null, other.trial.foodItemId ?: other.trial.medicationDefId, null, day = other.startDay)
         }
         for (day in startDay..minOf(endDay, dayOfTime(now) - 1)) {
             if (!data.isObserved(day)) out += confounder("MISSING_DATA", null, null, stepAt(dayStartOfIndex(day) + 12 * Reactions.HOUR), day = day)
@@ -498,8 +509,9 @@ class ChallengeEvaluator(
 
     private fun washout(): ChallengeCheckDto {
         val stepMeals = exposures.mapNotNull { it.mealId }.toSet()
-        val eaten = foodMeals.filter { it.id !in stepMeals && it.time >= startTime - STABLE_DAYS * DAY && it.time < firstExposure }
-        if (eaten.isNotEmpty()) return ChallengeCheckDto("WASHOUT", "WARN", listOf("EATEN"), eaten.map { dateOf(it.time).toString() }.distinct())
+        val eaten = foodMeals.filter { it.id !in stepMeals && it.time >= startTime - STABLE_DAYS * DAY && it.time < firstExposure }.map { dayOfTime(it.time) } +
+            triedDays.filter { it in startDay - STABLE_DAYS..dayOfTime(firstExposure) }
+        if (eaten.isNotEmpty()) return ChallengeCheckDto("WASHOUT", "WARN", listOf("EATEN"), eaten.distinct().sorted().map { data.date(it).toString() })
         return unverifiedDaysBefore("WASHOUT") ?: ChallengeCheckDto("WASHOUT", "OK")
     }
 
@@ -527,8 +539,9 @@ class ChallengeEvaluator(
 
     private fun otherChallenge(): ChallengeCheckDto {
         val active = context.others.filter { it.id != challenge.id && it.status == "ACTIVE" }
-        return if (active.isEmpty()) ChallengeCheckDto("OTHER_CHALLENGE", "OK")
-        else ChallengeCheckDto("OTHER_CHALLENGE", "WARN", listOf("ACTIVE"), refIds = active.map { it.id })
+        val trial = data.trials.any { startDay in it.startDay..it.endDay }
+        return if (active.isEmpty() && !trial) ChallengeCheckDto("OTHER_CHALLENGE", "OK")
+        else ChallengeCheckDto("OTHER_CHALLENGE", "WARN", listOfNotNull("ACTIVE".takeIf { active.isNotEmpty() }, "TRIAL".takeIf { trial }), refIds = active.map { it.id })
     }
 
     // ---- Helpers ---------------------------------------------------------------------------

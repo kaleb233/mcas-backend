@@ -3,6 +3,7 @@ package com.mcas.core.service
 import com.mcas.core.api.badRequest
 import com.mcas.core.Rules
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
 object Validation {
@@ -55,6 +56,20 @@ object Validation {
 
     fun range(value: Double?, field: String, limits: ClosedFloatingPointRange<Double>): Double? =
         range(value, field, limits.start, limits.endInclusive)
+
+    /** `HH:mm` and nothing else. */
+    fun clockTime(value: String, field: String): LocalTime = try {
+        if (value.length != 5) badRequest("validation", "$field must be HH:mm")
+        LocalTime.parse(value)
+    } catch (_: DateTimeParseException) {
+        badRequest("validation", "$field must be HH:mm")
+    }
+
+    /** The clock times of a day, sorted, each once. */
+    fun clockTimes(values: List<String>, field: String = "times"): List<LocalTime> {
+        if (values.size > Rules.INTAKES_PER_DAY.last) badRequest("validation", "too many $field")
+        return values.map { clockTime(it, field) }.distinct().sorted()
+    }
 
     fun timestamp(value: Long?, field: String): Long {
         if (value == null) badRequest("validation", "$field is required")

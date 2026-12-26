@@ -44,6 +44,8 @@ class ImportService(
     private val db: Database,
     private val store: RowStore,
     private val backups: BackupService?,
+    /** What follows from the imported rows, in the same transaction ([com.mcas.core.service.TrialService.holdBack]). */
+    private val then: (Sql) -> Unit = {},
 ) {
     companion object {
         const val SOURCE = "import"
@@ -66,6 +68,7 @@ class ImportService(
         return db.write { conn ->
             checkNotOlder(conn, source, mode, force)
             val report = if (mode == ImportMode.ADD) add(conn, source) else apply(conn, source, mode)
+            then(conn)
             report.copy(preImportBackup = safety)
         }
     }

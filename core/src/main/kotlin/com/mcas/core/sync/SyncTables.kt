@@ -2,6 +2,7 @@ package com.mcas.core.sync
 
 import com.mcas.core.Ids
 import com.mcas.core.SeedCatalog
+import com.mcas.core.analysis.Safety
 import com.mcas.core.api.Crud
 import com.mcas.core.api.Endpoints
 import com.mcas.core.api.SyncRowDto
@@ -13,12 +14,12 @@ import com.mcas.core.store.Stored
 import com.mcas.core.store.TableSpec
 import com.mcas.core.store.Tables
 import com.mcas.core.store.Values
+import java.util.Locale
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.util.Locale
 
 /**
  * A row as phone and server compare and send it: its [fields] by the names of the API, and whether it is deleted.
@@ -26,10 +27,22 @@ import java.util.Locale
  */
 class SyncContent(val fields: Row, val deleted: Boolean) {
     /** Whether both say the same. Deleted rows are all alike: what they contained no longer matters. */
-    fun sameAs(other: SyncContent): Boolean = deleted == other.deleted && (deleted || sameFields(other))
+    fun sameAs(other: SyncContent, except: Set<String> = emptySet()): Boolean = deleted == other.deleted && (deleted || sameFields(other, except))
 
-    fun sameFields(other: SyncContent): Boolean =
-        fields.all { (field, value) -> field !in other.fields || FieldValues.same(value, other.fields[field]) }
+    /** [except]: fields that do not matter here. */
+    fun sameFields(other: SyncContent, except: Set<String> = emptySet()): Boolean =
+        fields.all { (field, value) -> field !in other.fields || field in except || FieldValues.same(value, other.fields[field]) }
+}
+
+/**
+ * [fields] that say something [about] others and mean nothing without them: they come from the side whose word on those counts.
+ * Where phone and server say the same about those, [unite] tells what counts of the two, and nobody is asked. Where those were put
+ * together from both, the side counts whose [thing] it is.
+ */
+class Attached internal constructor(val fields: List<String>, val about: List<String>, val thing: List<String> = about, val unite: (phone: Row, server: Row) -> Row) {
+    /** Whether [a] and [b] are the same as far as these fields go, or just the [thing]: a name in other letters is the same name. */
+    fun isAbout(a: Row, b: Row, thing: Boolean = false): Boolean =
+        (if (thing) this.thing else about).all { FieldValues.same(a[it], b[it]) || a[it] is String && nameKey(a[it]) == nameKey(b[it]) }
 }
 
 /**
@@ -40,6 +53,7 @@ class SyncContent(val fields: Row, val deleted: Boolean) {
  *   them, the person chooses between the whole groups – never the name of one medication with the dose of another.
  * @property crud the endpoints whose input a change of the phone is; null for tables with rules of their own
  * @property readOnly fields only the server sets: it sends them but ignores changes to them
+ * @property attached fields that say something about others and are never asked about
  * @property tellsApart fields that make two entries of the same name different things if both have one: tablets of
  *   the same substance from two brands
  */
@@ -48,6 +62,7 @@ class SyncTable internal constructor(
     together: List<List<String>> = emptyList(),
     val crud: Crud<*, *>? = null,
     val readOnly: Set<String> = emptySet(),
+    val attached: List<Attached> = emptyList(),
     private val sameName: ((Row) -> String?)? = null,
     private val tellsApart: List<String> = emptyList(),
 ) {
@@ -64,14 +79,17 @@ class SyncTable internal constructor(
     /** The fields that are synced, by the names of the API. */
     val fields: List<String> = spec.colNames.filter { it !in BOOKKEEPING } + if (foodsApart) listOf(Tables.FOOD_IDS) else emptyList()
 
-    /** Lists of ids without order: additions and removals of both sides count. */
-    val sets: Set<String> = fields.filter { isFoodsApart(it) || spec.colByName[it]?.type == ColType.JSON_LIST }.toSet()
+    /** All fields of [attached]. */
+    val attachedFields: Set<String> = attached.flatMap { it.fields }.toSet()
 
-    /** Every field in exactly one group, named after its first field. */
+    /** Lists of ids without order: additions and removals of both sides count. */
+    val sets: Set<String> = fields.filter { it !in attachedFields && (isFoodsApart(it) || spec.colByName[it]?.type == ColType.JSON_LIST) }.toSet()
+
+    /** Every field that can be asked about in exactly one group, named after its first field. */
     val groups: Map<String, List<String>> = run {
         val grouped = together.flatten().toSet()
-        check(grouped.all { it in fields }) { "$name: unknown field in $together" }
-        together.associateBy { it.first() } + fields.filter { it !in grouped }.associateWith { listOf(it) }
+        check((grouped + attachedFields + attached.flatMap { it.about }).all { it in fields }) { "$name: unknown field in $together or $attached" }
+        together.associateBy { it.first() } + fields.filter { it !in grouped && it !in attachedFields }.associateWith { listOf(it) }
     }
 
     /** Of [fields] those with a column in the table. */
@@ -210,6 +228,9 @@ class SyncTable internal constructor(
 private fun nameKey(vararg parts: Any?): String? =
     if (parts.any { it == null }) null else parts.joinToString("|") { it.toString().trim().lowercase(Locale.ROOT) }
 
+/** What a trial is about; its dose is no other thing for a doctor. */
+private val THING = listOf("kind", "foodItemId", "medicationDefId", "title")
+
 /** What a phone keeps of the server's data (ADR 0022): what the app shows. Entries come before the rows that use them. */
 object SyncTables {
     val all: List<SyncTable> = listOf(
@@ -249,6 +270,21 @@ object SyncTables {
             together = listOf(listOf("startDate", "endDate", "countsFrom", "countsUntil", "paused"), listOf("dose", "times", "timesPerDay", "everyDays")),
         ),
         SyncTable(Tables.intakeExceptions, together = listOf(listOf("taken", "dose"))),
+        SyncTable(
+            Tables.trials, crud = Endpoints.trials,
+            together = listOf(
+                listOf("kind", "foodItemId", "medicationDefId", "title", "dose", "times", "everyDays"), listOf("startDate", "endDate", "beginsAt", "endsAt"), listOf("amount", "time"),
+            ),
+            attached = listOf(
+                // A doctor knows of this thing, whatever its dose.
+                Attached(listOf(Safety.Confirmation.AT, Safety.Confirmation.FOR), THING) { phone, server ->
+                    Safety.Confirmation.fields(listOfNotNull(Safety.Confirmation.of(phone), Safety.Confirmation.of(server)).reduceOrNull(Safety.Confirmation::plus))
+                },
+                // It does not begin at this moment: whoever gives it another one begins anew. If one side holds it back, it is. With the
+                // thing from one side and the beginning from the other, the reason goes with the thing.
+                Attached(listOf("held"), THING + listOf("startDate", "beginsAt"), THING) { phone, server -> mapOf("held" to (phone["held"] == true || server["held"] == true)) },
+            ),
+        ),
         SyncTable(
             Tables.vitalEntries, crud = Endpoints.vitals,
             together = listOf(listOf("timestamp", "date"), listOf("heartRate", "systolic", "diastolic", "spo2", "position")),

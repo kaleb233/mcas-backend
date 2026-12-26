@@ -291,6 +291,7 @@ data class ScheduleSuggestionDto(
 @Serializable
 data class StandingIntakeDto(
     val medicationDefId: String,
+    /** The phase it follows from; of a new medication that is only tried, the trial. */
     val scheduleId: String,
     val date: String,
     /** `HH:mm` */
@@ -304,6 +305,8 @@ data class StandingIntakeDto(
     val notedTime: String,
     /** `rev` of the note, the baseRev for changing it; 0: there is none. */
     val rev: Long,
+    /** The trial (ADR 0025) that says so: a new medication, or another dose than the usual one. */
+    val trialId: String? = null,
 )
 
 /** What the person noted about one planned intake (ADR 0023). */
@@ -376,6 +379,7 @@ data class ChallengeInput(
     val observationHours: Int = 72,
     val steps: List<ChallengeStepDto> = emptyList(),
     val verdict: String? = null,
+    /** The person confirms right now that a doctor knows of everything severe about this food. False: what they said before stays. */
     val safetyConfirmed: Boolean = false,
     val comment: String? = null,
     val baseRev: Long? = null,
@@ -383,6 +387,8 @@ data class ChallengeInput(
     val id: String? = null,
     /** When the client created the row (epoch ms), e.g. offline; default: when the server receives it. Only on create. */
     val createdAt: Long? = null,
+    /** With [safetyConfirmed], what they were shown ([ChallengeSafetyDto.known]): if there is more by now, they are asked once more. Left out: whatever there is. */
+    val safetyConfirmedFor: List<String>? = null,
 )
 
 @Serializable
@@ -711,6 +717,8 @@ data class DayDetailDto(
     val standing: List<StandingIntakeDto> = emptyList(),
     /** The person's usual meals by time, and which of them are in the journal of this day. */
     val usualMeals: List<DayUsualMealDto> = emptyList(),
+    /** What is tried on this day. */
+    val trials: List<TrialDayDto> = emptyList(),
 )
 
 @Serializable
@@ -773,6 +781,8 @@ data class TimelineDto(
     val vitals: List<VitalDto>,
     /** Standing medication whose time has come, by time. */
     val standing: List<StandingIntakeDto> = emptyList(),
+    /** Trials on the days in between, by day. */
+    val trials: List<TrialDayDto> = emptyList(),
 )
 
 // ---- History, info, auth -----------------------------------------------------------------

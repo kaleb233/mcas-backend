@@ -53,6 +53,23 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         private const val COMMENT_MAX = Rules.COMMENT_MAX
     }
 
+    private val followers = ArrayList<Pair<Set<TableSpec>, (Sql) -> Unit>>()
+
+    /**
+     * Calls [then] whenever a row of one of [tables] was written, inside the same transaction: for what follows from entries
+     * of several tables and is stored ([TrialService.holdBack]). For the rows that a phone sends at once see [settle].
+     */
+    fun follow(tables: Set<TableSpec>, then: (Sql) -> Unit) {
+        followers += tables to then
+    }
+
+    private fun written(conn: Sql, spec: TableSpec) {
+        if (!WriteContext.current.pushed) followers.forEach { (tables, then) -> if (spec in tables) then(conn) }
+    }
+
+    /** What follows from rows that belong together, once all of them are written: one alone may tell only half of it. */
+    fun settle(conn: Sql) = followers.forEach { (_, then) -> then(conn) }
+
     // ---- Entries -------------------------------------------------------------------------
 
     fun createDrink(input: DrinkInput) = create(Tables.drinkEntries, drinkValues(input), id = input.id, createdAt = input.createdAt) { it.toDrinkDto() }
@@ -98,6 +115,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
                 }
             }
             store.tombstone(conn, spec, id, WriteContext.current.source)
+            written(conn, spec)
         }
     }
 
@@ -403,6 +421,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         val rowId = id ?: Ids.newId()
         val data = Values.complete(spec, values + mapOf("id" to rowId, "createdAt" to created, "updatedAt" to maxOf(now, created)), null, now)
         store.put(conn, spec, data, WriteContext.current.source, foodIds = foodIds)
+        written(conn, spec)
         return store.get(conn, spec, rowId)!!
     }
 
@@ -439,7 +458,22 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
         foodIds: List<String>? = null,
         prepare: ((Sql, Stored?) -> Row)? = null,
         map: (Stored) -> T,
-    ): T = db.write { conn ->
+    ): T = db.write { conn -> map(change(conn, spec, id, baseRev, values, foodIds, prepare)) }
+
+    /**
+     * [update] inside the caller's write transaction. [follows] gets the row as it will be, merged if it has to be, and adds
+     * what follows from it; it can reject the write, too.
+     */
+    fun change(
+        conn: Sql,
+        spec: TableSpec,
+        id: String,
+        baseRev: Long?,
+        values: Row,
+        foodIds: List<String>? = null,
+        prepare: ((Sql, Stored?) -> Row)? = null,
+        follows: ((Row) -> Row)? = null,
+    ): Stored {
         val context = WriteContext.current
         val current = store.get(conn, spec, id)
         if (current == null || (current.deleted && !comesBack(conn, spec, current, baseRev))) {
@@ -458,14 +492,15 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
             target = merged
             targetFoods = mergedFoods
         }
-        val all = target + prepare?.invoke(conn, current).orEmpty()
-        if (context.merge && sameContent(spec, all, targetFoods, current)) return@write map(current)
+        val all = target + prepare?.invoke(conn, current).orEmpty() + follows?.invoke(current.data + target).orEmpty()
+        if (context.merge && sameContent(spec, all, targetFoods, current)) return current
         checkReferences(conn, spec, all, targetFoods, previous = current.data.takeUnless { current.deleted })
         val now = store.now()
         val updatedAt = maxOf(now, current.updatedAt + 1)
         val data = Values.complete(spec, all + mapOf("updatedAt" to updatedAt), current.data, now)
         store.put(conn, spec, data, context.source, foodIds = targetFoods)
-        map(store.get(conn, spec, id)!!)
+        written(conn, spec)
+        return store.get(conn, spec, id)!!
     }
 
     /**
@@ -527,6 +562,7 @@ class EntryService(private val db: SqlDatabase, private val store: RowStore) {
             Tables.standTests -> {
                 if (row["status"] == "ABORTED" && row["abortReason"] == null) badRequest(ErrorCodes.VALIDATION, "abortReason is required for an aborted test")
             }
+            Tables.trials -> TrialService.checkRow(row)
         }
     }
 

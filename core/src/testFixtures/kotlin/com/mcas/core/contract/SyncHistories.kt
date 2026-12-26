@@ -13,11 +13,16 @@ import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
 import com.mcas.core.api.SyncResultDto
 import com.mcas.core.api.SyncRowDto
+import com.mcas.core.api.TrialDayInput
+import com.mcas.core.api.TrialEndInput
+import com.mcas.core.api.TrialInput
+import com.mcas.core.api.TrialStartInput
 import com.mcas.core.store.Row
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.TableSpec
 import com.mcas.core.store.Tables
 import com.mcas.core.store.Values
+import com.mcas.core.sync.Attached
 import com.mcas.core.sync.SyncAnswer
 import com.mcas.core.sync.SyncContent
 import com.mcas.core.sync.SyncIssue
@@ -25,11 +30,14 @@ import com.mcas.core.sync.SyncQuestion
 import com.mcas.core.sync.SyncSide
 import com.mcas.core.sync.SyncTable
 import com.mcas.core.sync.SyncTables
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import java.util.Random
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** What a random history is made of. */
 class SyncHistory(
@@ -45,6 +53,8 @@ class SyncHistory(
     val ownData: Boolean = false,
     /** Everyone keeps editing the same few rows. */
     val fewRows: Boolean = false,
+    /** Where the phones are; the server is at home. */
+    val zone: ZoneId = SYNC_ZONE,
     val steps: Int = 60,
 ) {
     override fun toString(): String = name
@@ -71,7 +81,7 @@ private typealias Key = Pair<String, String>
  */
 internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history: SyncHistory, seed: Long) {
     private val random = Random(seed)
-    private val world = SyncWorld(databases, history.phones) { (random.nextInt(9) - 4) * 3_600_000L }
+    private val world = SyncWorld(databases, history.phones, history.zone) { (random.nextInt(9) - 4) * 3_600_000L }
     private val ledger = Ledger()
     private val watches = world.phones.map { Watch(it) }
     private val forms = arrayOfNulls<SyncWorld.Form>(history.phones)
@@ -79,8 +89,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
     private var version = 0
     var questions = 0
         private set
-    var unneeded = 0
-        private set
+
+    /** The rows that were asked about although nobody had to decide anything. */
+    private val needless = ArrayList<String>()
+    val unneeded: Int get() = needless.size
     val joined: Int get() = ledger.joined
 
     /** The kinds of rows people create here. */
@@ -116,6 +128,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         if (side is SyncWorld.Phone && chance(0.15)) return useForm(side, rows)
         if (side is SyncWorld.Server && chance(0.08)) return challenge(side, rows)
         if (chance(0.08) && plan(side)) return
+        if (chance(0.1) && tryOut(side, rows)) return
         if (chance(0.08) && enter(side)) return
         if (rows.size < 5 || chance(if (history.fewRows) 0.06 else 0.25)) return create(side, rows)
         // Mostly what was touched last, so the sides meet.
@@ -123,7 +136,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         finish(side, side.open(spec, id), rows)
     }
 
-    /** In the web app only: a food challenge, which keeps a food in use, begins or is deleted. */
+    /** In the web app only: a food challenge, which keeps a food in use, begins or is deleted. Phones only hear how it went. */
     private fun challenge(server: SyncWorld.Server, rows: List<Pair<TableSpec, String>>) {
         val spec = Tables.foodChallenges
         val existing = server.db.read { sql -> server.store.list(sql, spec, "deleted = 0") }
@@ -132,8 +145,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             return
         }
         val food = rows.filter { it.first === Tables.foodItems }.takeIf { it.isNotEmpty() }?.let { pick(it).second } ?: return
-        val id = server.put(spec, "foodItemId" to food, "startDate" to world.today)
-        log += "the server creates ${spec.name}/$id for $food"
+        val steps = JsonArray(if (chance(0.4)) listOf(buildJsonObject { put("time", world.now); put("amount", "1 TL"); put("outcome", "SEVERE") }) else emptyList())
+        val id = server.put(spec, "foodItemId" to food, "startDate" to world.today, "steps" to steps)
+        server.holdBack()
+        log += "the server creates ${spec.name}/$id for $food $steps"
     }
 
     /** Someone switches a regular medication off or on, or changes its dose: several phases change together. */
@@ -169,6 +184,58 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         return true
     }
 
+    /** Someone starts a trial, plans one anew, leaves out a day of it or ends it; or reacts badly to a food that is tried or planned. */
+    private fun tryOut(side: SyncWorld.Side, rows: List<Pair<TableSpec, String>>): Boolean {
+        val (medications, foods) = listOf(Tables.medicationDefs, Tables.foodItems).map { spec -> rows.filter { it.first === spec }.map { it.second } }
+        val kinds = listOf("DOSE", "OMIT", "MEDICATION").filter { medications.isNotEmpty() } + listOf("FOOD", "FOOD").filter { foods.isNotEmpty() }
+        if (kinds.isEmpty()) return false
+        val tried = side.all(TRIALS).filterValues { !it.deleted && (it.fields["medicationDefId"] ?: it.fields["foodItemId"]) != null }.toList()
+        val suspects = tried.mapNotNull { it.second.fields["foodItemId"] as String? }.filter { side.isLive(Tables.foodItems, it) }
+        if (suspects.isNotEmpty() && chance(0.3)) {
+            val table = SyncWorld.table(Tables.episodes)
+            val id = side.create(Tables.episodes, "startTime" to world.now - random.nextInt(3) * 86_400_000L, "grade" to 3 + random.nextInt(2), "suspectedFoodIds" to listOf(pick(suspects)))
+            val fields = side.content(Tables.episodes, id)!!.fields
+            ledger.wrote(table, id, null, fields, table.groups.keys)
+            log += "$side creates ${table.name}/$id $fields"
+            return true
+        }
+        val n = ++version
+        fun from(day: String?, days: Int) = LocalDate.parse(day ?: world.today).plusDays(days.toLong()).toString()
+        planned(side) {
+            try {
+                if (tried.isNotEmpty() && chance(0.6)) {
+                    val (id, trial) = pick(tried)
+                    val start = trial.fields["startDate"] as String
+                    val rev = side.stored(Tables.trials, id)!!.rev
+                    when (random.nextInt(5)) {
+                        0, 1 -> side.call(Endpoints.setTrialDay, TrialDayInput(done = chance(0.3), baseRev = rev), SyncWorld.Call(mapOf("id" to id, "date" to from(start, random.nextInt(2)))))
+                        2, 3 -> side.call(Endpoints.endTrial, TrialEndInput(from(start, random.nextInt(4)), rev), SyncWorld.Call(mapOf("id" to id)))
+                        // Planned anew, also one that was held back.
+                        else -> (1 + random.nextInt(3)).let { first ->
+                            side.edit(Tables.trials, id, "startDate" to from(null, first), "endDate" to from(null, first + random.nextInt(3)), "start" to doctorKnows(chance(0.7)))
+                        }
+                    }
+                } else {
+                    val kind = pick(kinds)
+                    val first = random.nextInt(4)
+                    val last = first + random.nextInt(5)
+                    side.call(
+                        Endpoints.trials.create,
+                        TrialInput(
+                            kind, foodItemId = if (kind == "FOOD") pick(foods) else null, medicationDefId = if (kind == "FOOD") null else pick(medications),
+                            dose = n.toDouble().takeIf { kind == "DOSE" || kind == "MEDICATION" }, times = listOf("22:00").takeIf { kind == "MEDICATION" },
+                            startDate = from(null, first), endDate = from(null, last), id = world.newId(), start = TrialStartInput(safetyConfirmed = chance(0.5)),
+                        ),
+                    )
+                }
+            } catch (e: ApiException) {
+                // It does not go with the plan, another trial has these days, this one does not last that long, or a doctor has to know first.
+                if (e.code !in setOf(ErrorCodes.TRIAL_PLAN, ErrorCodes.TRIAL_OVERLAP, ErrorCodes.VALIDATION, ErrorCodes.SAFETY_CONFIRMATION_REQUIRED)) throw e
+            }
+        }
+        return true
+    }
+
     /** Someone enters a usual meal: for the same day it is the same entry, whoever makes it. */
     private fun enter(side: SyncWorld.Side): Boolean {
         val usual = side.all(SyncWorld.table(Tables.usualMeals)).filterValues { !it.deleted }.keys.toList()
@@ -185,9 +252,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         return true
     }
 
-    /** Does something on [side] that may change several phases and notes about intakes, all of which the person sees there. */
+    /** Does something on [side] that may change several phases, notes about intakes and a trial, all of which the person sees there. */
     private fun planned(side: SyncWorld.Side, action: () -> Unit) {
-        val before = listOf(PHASES, INTAKES).associateWith { side.all(it) }
+        val before = listOf(PHASES, INTAKES, TRIALS).associateWith { side.all(it) }
         action()
         for ((table, rows) in before) for ((id, now) in side.all(table)) {
             val old = rows[id]
@@ -230,6 +297,8 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             if (required || chance(0.3)) fields += value(table, group, rows) ?: if (required) return else continue
         }
         if (fields.keys == setOf("date")) return
+        // How much and when is said of a food only.
+        if (spec === Tables.trials && fields["kind"] != "FOOD") fields -= setOf("amount", "time")
         // Something is noted about this intake already: the person sees that and would change it.
         if (table.idFor(fields)?.let { side.isLive(spec, it) } == true) return
         val created = try {
@@ -250,6 +319,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         val fixed = when (form.spec) {
             Tables.dailyLogs -> setOf("date")
             Tables.intakeExceptions -> setOf("medicationDefId", "date", "time")
+            Tables.trials -> setOf("kind")
             else -> setOf("seedKey")
         }
         val group = pick(table.groups.keys.filter { it !in fixed })
@@ -264,6 +334,8 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             if (e.code == ErrorCodes.DELETED || e.code == ErrorCodes.VALIDATION) return
             // Phases depend on each other, so an old form is never merged; and a note may be gone with its phase.
             if (e.code == ErrorCodes.SCHEDULE_OVERLAP || e.code == ErrorCodes.STALE && (form.spec === Tables.medicationSchedules || form.spec === Tables.intakeExceptions)) return
+            // Another trial has the days it would get, it does not go with the plan then, or a doctor has to know first.
+            if (e.code in setOf(ErrorCodes.TRIAL_OVERLAP, ErrorCodes.TRIAL_PLAN, ErrorCodes.SAFETY_CONFIRMATION_REQUIRED)) return
             throw e
         }
         val after = side.content(form.spec, form.id)!!
@@ -337,7 +409,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             "medicationDefId" -> mapOf("medicationDefId" to (link(Tables.medicationDefs) ?: return null)) +
                 if (table.spec === Tables.medicationEntries) mapOf("dose" to n.toDouble()) else emptyMap()
             "startDate" -> LocalDate.parse("2026-11-10").plusDays(random.nextInt(25).toLong()).let { start ->
-                mapOf(
+                if (table === TRIALS) mapOf("startDate" to start.toString(), "endDate" to start.plusDays(random.nextInt(6).toLong()).toString(), "beginsAt" to null, "endsAt" to null) else mapOf(
                     "startDate" to start.toString(), "endDate" to start.plusDays(random.nextInt(6).toLong()).toString().takeIf { chance(0.8) },
                     "countsFrom" to time, "countsUntil" to 0L, "paused" to false,
                 )
@@ -374,7 +446,19 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             "drinkVolumeMl" -> mapOf(group to pick(listOf(null, 100, 200)))
             "histamineLevel" -> mapOf(group to pick(listOf(null, 1, 2)))
             "tolerance" -> mapOf(group to pick(listOf("UNKNOWN", "SAFE", "AVOID")))
-            "kind" -> mapOf(group to pick(listOf(null, "H1", "H2")))
+            "kind" -> if (table === TRIALS) {
+                val nothing = mapOf("foodItemId" to null, "medicationDefId" to null, "title" to null, "dose" to null)
+                nothing + when (random.nextInt(3)) {
+                    0 -> mapOf("kind" to "FOOD", "foodItemId" to (link(Tables.foodItems) ?: return null))
+                    1 -> mapOf("kind" to "OMIT", "medicationDefId" to (link(Tables.medicationDefs) ?: return null))
+                    else -> mapOf("kind" to "HABIT", "title" to "Versuch $n")
+                }
+            } else {
+                mapOf(group to pick(listOf(null, "H1", "H2")))
+            }
+            "amount" -> mapOf("amount" to "Menge $n", "time" to pick(listOf(null, "08:00")))
+            "skippedDates" -> mapOf(group to listOf("2026-11-12", "2026-11-13", "2026-11-14").filter { chance(0.4) })
+            "verdict" -> mapOf(group to pick(listOf(null, "UNCLEAR")))
             "organSystem" -> mapOf(group to pick(listOf("SKIN", "GI")))
             "color" -> mapOf(group to pick(listOf(null, "#ff0000", "#00ff00")))
             "sortOrder" -> mapOf(group to random.nextInt(3))
@@ -574,6 +658,9 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             if (!open && round > 1 && world.phones.all { it.sync.pending().count == 0 && world.differences(it).isEmpty() }) break
         }
         world.assertInStep()
+        for (side in listOf(world.server) + world.phones) for ((id, trial) in side.all(TRIALS)) {
+            check(trial.deleted || trial.fields["held"] == true || !side.isAhead(id) || !side.mustWait(id)) { "$side: trials/$id would begin by itself although something severe happened" }
+        }
         val dangling = SyncTables.all.filter { it.spec !== Tables.profile }.flatMap { table ->
             world.server.all(table).filterValues { !it.deleted }.flatMap { (id, content) ->
                 table.links(content.fields).filter { (target, linked) -> !world.server.isLive(Tables.byName(target)!!, linked) }.map { "${table.name}/$id -> ${it.first}/${it.second}" }
@@ -581,7 +668,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         }
         check(dangling.isEmpty()) { "live rows link to deleted ones: $dangling" }
         ledger.check()
-        if (history.loss == 0.0) check(unneeded == 0) { "$unneeded questions that nobody needed, although no message was lost" }
+        if (history.loss == 0.0) check(needless.isEmpty()) { "questions that nobody needed, although no message was lost: $needless" }
     }
 
     // ---- What a phone may make of each message -------------------------------------------
@@ -677,6 +764,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                     "  asked  ${issue?.question} ${issue?.fields.orEmpty()}, before ${open[key]?.question} ${open[key]?.fields.orEmpty()}",
             )
 
+            private fun needless(what: String) {
+                needless += "${key.first}/${key.second} $what"
+            }
+
             fun text(content: SyncContent?): String? = content?.let { row ->
                 (if (row.deleted) "deleted " else "") + row.fields.filterValues { it != null && it != false && it.toString() != "[]" }
             }
@@ -687,6 +778,15 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             fun unlinked(fields: List<String>): Boolean = !after.deleted && table.spec.fks.any { fk ->
                 fk.column in fields && after.fields[fk.column] == null && listOfNotNull(before, server).any { row -> row.fields[fk.column]?.let { isGone(fk.refTable to it.toString()) } == true }
             }
+
+            /** A trial that the phone holds back by itself, because of something it has only just heard of. */
+            fun heldBack(fields: List<String>): Boolean = fields == listOf("held") && after.fields["held"] == true && phone.mustWait(key.second)
+
+            /** What says something about other fields and is never asked about. */
+            fun attached(from: SyncContent): Boolean = table.attached.all { same(it.fields, after, from) || heldBack(it.fields) }
+
+            /** Whether [now] says the same as [then], apart from what is never asked about. */
+            fun alike(now: SyncContent, then: SyncContent) = now.sameAs(then, table.attachedFields)
 
             /** Whether it is a note about an intake of a medication that is gone. */
             private val pointless = table === INTAKES && isGone("medication_defs" to after.fields["medicationDefId"].toString())
@@ -700,6 +800,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 for ((group, fields) in table.groups) {
                     if (!same(fields, before, after) && !unlinked(fields) && !(group == "isActive" && used)) fail("$group changed without a reason")
                 }
+                if (!attached(before)) fail("${table.attachedFields} changed without a reason")
                 val question = open[key]
                 // The reaction it was about is gone, or the entry is archived because it is used here.
                 val answered = question?.question == null && question?.fields.orEmpty().all { unlinked(table.groups.getValue(it)) } || used && after.fields["isActive"] == false
@@ -711,18 +812,18 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 if (pointless && after.deleted) return
                 val archived = used && !after.deleted && after.fields["isActive"] == false
                 if (before == null) {
-                    val wrong = table.groups.values.filter { !same(it, after, server) && !unlinked(it) }
-                    return if (wrong.isEmpty() && after.deleted == server.deleted || server.deleted && archived) Unit else fail("is not what the server sent")
+                    val right = table.groups.values.all { fields -> same(fields, after, server) || unlinked(fields) } && attached(server)
+                    return if (right && after.deleted == server.deleted || server.deleted && archived) Unit else fail("is not what the server sent")
                 }
                 val loading = phone.isLoading()
-                val changedHere = past == null || !before.sameAs(past)
-                val changedThere = past == null || !server.sameAs(past)
+                val changedHere = past == null || !alike(before, past)
+                val changedThere = past == null || !alike(server, past)
                 // Deleted on both sides before: somebody brought the row back, and the phone simply gets it – unless it does
                 // not know yet that its own deletion had arrived. Then it asks, also if the row is in use again.
                 if (before.deleted && past?.deleted == true && !server.deleted) {
-                    if (!after.deleted && table.groups.values.all { same(it, after, server) || unlinked(it) }) return
+                    if (!after.deleted && table.groups.values.all { fields -> same(fields, after, server) || unlinked(fields) } && attached(server)) return
                     if (issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE) fail("is not what the server sent")
-                    unneeded++
+                    needless("back after both had deleted it")
                     return
                 }
                 when {
@@ -730,9 +831,10 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                     server.deleted -> when {
                         archived -> Unit
                         used && !loading -> fail("is used here and should be archived")
-                        !changedHere || before.sameFields(server) -> when {
+                        // The same entry, made here without knowing of the one there, is news all the same.
+                        !changedHere || before.sameFields(server, table.attachedFields) && (past != null || key in strangers || key in sent) -> when {
                             after.deleted -> Unit
-                            issue?.question == SyncQuestion.DELETED_ON_SERVER -> unneeded++
+                            issue?.question == SyncQuestion.DELETED_ON_SERVER -> needless("deleted there, nothing new here")
                             else -> fail("was deleted on the server")
                         }
                         after.deleted || issue?.question != SyncQuestion.DELETED_ON_SERVER -> fail("was deleted there and changed here: that has to be asked")
@@ -744,15 +846,40 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                         // they changed and deleted it: they knew that much.
                         changedThere -> if (
                             issue?.question != SyncQuestion.DELETED_ON_PHONE && issue?.question != SyncQuestion.IN_USE &&
-                            !before.sameFields(server) && sent[key]?.sameFields(server) != true
+                            !before.sameFields(server, table.attachedFields) && sent[key]?.sameFields(server, table.attachedFields) != true
                         ) {
                             fail("was deleted here and changed there: that has to be asked")
                         }
-                        issue?.question == SyncQuestion.DELETED_ON_PHONE && open[key] == null -> unneeded++
+                        issue?.question == SyncQuestion.DELETED_ON_PHONE && open[key] == null -> needless("deleted here, nothing new there")
                     }
                     after.deleted -> fail("is gone")
                 }
-                if (!after.deleted) for ((group, fields) in table.groups) if (group != "seedKey") group(group, fields, before, server, archived)
+                if (after.deleted) return
+                for ((group, fields) in table.groups) if (group != "seedKey") group(group, fields, before, server, archived)
+                for (attached in table.attached) if (!heldBack(attached.fields)) attached(attached, before, server)
+            }
+
+            /** What says something about other fields comes from the side whose word on those the phone has now. */
+            private fun attached(attached: Attached, before: SyncContent, server: SyncContent) {
+                fun means(other: SyncContent?) = other != null && attached.isAbout(after.fields, other.fields)
+                fun says(other: SyncContent) = same(attached.fields, after, other)
+                val united = SyncContent(attached.unite(before.fields, server.fields), false)
+                val right = when (means(before) to means(server)) {
+                    true to false -> says(before)
+                    false to true -> says(server)
+                    // Put together from both: what was said of the thing is still right.
+                    false to false -> says(listOf(before, server).firstOrNull { attached.isAbout(after.fields, it.fields, thing = true) } ?: SyncContent(table.blank, false))
+                    // Whoever has changed it since both last meant the same knows more. If a message got lost, the phone cannot always tell.
+                    else -> when {
+                        same(attached.fields, before, server) -> says(before)
+                        past == null || !means(past) -> says(united)
+                        same(attached.fields, before, past) -> says(server)
+                        sent[key]?.let { same(attached.fields, before, it) } == true && says(server) -> true
+                        same(attached.fields, server, past) -> says(before) || key in sent && says(united)
+                        else -> says(united)
+                    }
+                }
+                if (!right) fail("${attached.fields} is not what was said about ${attached.about}")
             }
 
             private fun group(group: String, fields: List<String>, before: SyncContent, server: SyncContent, archived: Boolean) {
@@ -760,7 +887,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
                 if (group in issue?.fields.orEmpty()) {
                     if (!same(fields, after, before) && !unlinked(fields)) fail("$group is asked and has to keep the phone's value")
                     val needed = wasOpen || key in strangers || past == null || !same(fields, before, past) && !same(fields, server, past)
-                    if (!needed) unneeded++
+                    if (!needed) needless("$group\n  before ${text(before)}\n  server ${text(server)}\n  common ${text(past)}")
                     return
                 }
                 val right = when {
@@ -885,6 +1012,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
         val EDITED = SyncTables.all.map { it.spec }
         val PHASES = SyncWorld.table(Tables.medicationSchedules)
         val INTAKES = SyncWorld.table(Tables.intakeExceptions)
+        val TRIALS = SyncWorld.table(Tables.trials)
 
         /** Groups a new row cannot do without. */
         val REQUIRED = mapOf(
@@ -892,6 +1020,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             Tables.medicationDefs to setOf("name"), Tables.dayTags to setOf("tagId"), Tables.medicationEntries to setOf("medicationDefId"),
             Tables.symptomEntries to setOf("symptomDefId"), Tables.medicationSchedules to setOf("medicationDefId", "startDate"),
             Tables.intakeExceptions to setOf("medicationDefId", "date", "time", "taken"), Tables.usualMeals to setOf("name", "time"),
+            Tables.trials to setOf("kind", "startDate"),
         )
 
         /** By table and group the field whose values are never used twice. */
@@ -905,6 +1034,7 @@ internal class SyncHistoryRun(databases: List<SqlDatabase>, private val history:
             put("medication_schedules" to "startDate", "countsFrom")
             put("medication_schedules" to "dose", "dose")
             put("intake_exceptions" to "taken", "dose")
+            put("trials" to "amount", "amount")
             put("symptom_entries" to "symptomDefId", "durationMin")
             put("medication_defs" to "unit", "defaultDose")
             put("medication_defs" to "brand", "excipients")

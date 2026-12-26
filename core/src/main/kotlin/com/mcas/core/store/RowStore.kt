@@ -39,6 +39,11 @@ class RowStore(
 
     fun now(): Long = clock()
 
+    /** Something about [spec] has changed that is no row here: a phone was told how it stands on the server. */
+    fun announce(spec: TableSpec) {
+        changes?.record(spec.name, 0, "server")
+    }
+
     fun get(conn: Sql, spec: TableSpec, id: String): Stored? =
         conn.queryOne("SELECT * FROM ${spec.name} WHERE id = ?", id) { toStored(spec, it.toMap()) }
             ?.let { withFoods(conn, spec, listOf(it)).first() }

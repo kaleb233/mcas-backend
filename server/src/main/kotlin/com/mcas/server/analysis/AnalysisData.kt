@@ -1,26 +1,30 @@
 package com.mcas.server.analysis
 
-import com.mcas.core.analysis.ReactionSource
-import com.mcas.core.analysis.ReactionEvent
 import com.mcas.core.analysis.EpisodeSpan
-import com.mcas.core.analysis.Reaction
-import com.mcas.core.analysis.Reactions
 import com.mcas.core.analysis.NightNormalization
+import com.mcas.core.analysis.Reaction
+import com.mcas.core.analysis.ReactionEvent
+import com.mcas.core.analysis.ReactionSource
+import com.mcas.core.analysis.Reactions
 import com.mcas.core.analysis.RestingVitals
+import com.mcas.core.api.ScheduleDto
 import com.mcas.core.service.DayService
 import com.mcas.core.service.Phase
+import com.mcas.core.service.Trial
+import com.mcas.core.service.TrialFood
+import com.mcas.core.service.Trials
 import com.mcas.core.service.toPhase
 import com.mcas.core.service.toScheduleDto
-import com.mcas.core.api.ScheduleDto
 import com.mcas.core.store.RowStore
-import com.mcas.core.store.toMap
-import com.mcas.core.store.string
+import com.mcas.core.store.Sql
 import com.mcas.core.store.Tables
 import com.mcas.core.store.query
-import com.mcas.core.store.Sql
+import com.mcas.core.store.string
+import com.mcas.core.store.toMap
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 data class FoodInfo(
     val id: String,
@@ -35,12 +39,29 @@ data class TagInfo(val id: String, val name: String, val category: String)
 
 data class MedicationInfo(val id: String, val name: String, val asNeeded: Boolean, val kind: String? = null)
 
-data class MealObs(val id: String, val day: Int, val time: Long, val foods: List<String>, val preparation: String?)
+/**
+ * [entered]: false for a food that was eaten as part of a trial (ADR 0025) and is no meal of the journal. [tried]: the
+ * foods of a meal that the journal does not name, because they belong to a trial.
+ */
+data class MealObs(
+    val id: String,
+    val day: Int,
+    val time: Long,
+    val foods: List<String>,
+    val preparation: String?,
+    val entered: Boolean = true,
+    val tried: Set<String> = emptySet(),
+)
 
 /** A non-symptom tag on a day; [time] is null for untimed tags. */
 data class TagObs(val id: String, val tagId: String, val day: Int, val time: Long?)
 
 data class MedObs(val id: String, val medicationId: String, val day: Int, val time: Long)
+
+/** A trial (ADR 0025); days are indices into the range (may lie outside it), both ends included. */
+class TrialObs(val trial: Trial, val startDay: Int, val endDay: Int) {
+    val medicationId: String? get() = trial.medicationDefId
+}
 
 /** A recorded therapy phase; days are indices into the range (may lie outside it), [endDay] inclusive or open. */
 class ScheduleObs(val dto: ScheduleDto, val phase: Phase, val startDay: Int, val endDay: Int?) {
@@ -121,6 +142,10 @@ class AnalysisData(
     val restingHr: Array<Double?> = arrayOfNulls(dayStart.size - 1),
     val restingSystolic: Array<Double?> = arrayOfNulls(dayStart.size - 1),
     val evening: EveningObs = EveningObs.none(dayStart.size - 1),
+    /** All trials that have begun or will, not only those in the range. */
+    val trials: List<TrialObs> = emptyList(),
+    /** Foods eaten as part of a trial on a day of which the time is not known. */
+    val untimedFoods: List<Pair<Int, String>> = emptyList(),
 ) {
     val days: Int get() = dayStart.size - 1
 
@@ -149,7 +174,7 @@ class AnalysisData(
      */
     fun routineDays(): BooleanArray {
         val mealsPerDay = IntArray(days)
-        meals.forEach { if (it.day in 0 until days) mealsPerDay[it.day]++ }
+        meals.forEach { if (it.entered && it.day in 0 until days) mealsPerDay[it.day]++ }
         return BooleanArray(days) { logs[it] != null && mealsPerDay[it] >= MIN_MEALS_FOR_OBSERVED || evening.answered[it] }
     }
 
@@ -193,7 +218,7 @@ class AnalysisData(
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
         events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules, intakes,
-        vitalsPosition, restingHr, restingSystolic, evening,
+        vitalsPosition, restingHr, restingSystolic, evening, trials, untimedFoods,
     )
 
     companion object {
@@ -204,6 +229,9 @@ class AnalysisData(
 
         /** The burden of a day with more complaints than usual, if nothing says which: that of a symptom tag without a symptom. */
         const val GUESSED_BURDEN = 2
+
+        /** So near to a meal, a food that is tried was part of it. */
+        private const val SAME_MEAL_MS = 2 * Reactions.HOUR
 
         /** Until then the night before is not over. */
         private const val MORNING_MS = 6 * Reactions.HOUR
@@ -248,12 +276,14 @@ class AnalysisData(
                 fromS, toS,
             ) { rs -> if (rs.getString(2) in foods) mealFoods.getOrPut(rs.string(1)) { mutableListOf() } += rs.string(2) }
 
-            val meals = conn.query(
+            val entered = conn.query(
                 "SELECT id, date, timestamp, preparation FROM meal_entries WHERE deleted = 0 AND date BETWEEN ? AND ? ORDER BY timestamp",
                 fromS, toS,
             ) { rs ->
                 MealObs(rs.string(1), dayIndex(rs.string(2)), rs.getLong(3), mealFoods[rs.getString(1)].orEmpty().sorted(), rs.getString(4))
             }
+            val tried = Trials.foods(conn, from, to, zone).filter { it.foodItemId in foods && (it.timestamp ?: dayStart[dayIndex(it.date.toString())]) <= now }
+            val meals = withTried(entered, tried.filter { it.timestamp != null }) { dayIndex(it.toString()) }
 
             val symptomTagDays = BooleanArray(days)
             val tagObs = ArrayList<TagObs>()
@@ -331,7 +361,7 @@ class AnalysisData(
             ) { it.getString(1) }.firstOrNull()?.let(::dayIndex)
 
             val mealsPerDay = IntArray(days)
-            meals.forEach { mealsPerDay[it.day]++ }
+            entered.forEach { mealsPerDay[it.day]++ }
             val episodeDays = BooleanArray(days)
             inputs.episodes.forEach { dayIndex(it.date).takeIf { d -> d in 0 until days }?.let { d -> episodeDays[d] = true } }
             val observed = BooleanArray(days) { day ->
@@ -392,7 +422,23 @@ class AnalysisData(
                 restingHr = restingHr,
                 restingSystolic = restingSystolic,
                 evening = evening,
+                trials = Trials.all(conn).filterNot { it.isHeld }.map { TrialObs(it, dayIndex(it.start.toString()), dayIndex(it.end.toString())) },
+                untimedFoods = tried.filter { it.timestamp == null }.map { dayIndex(it.date.toString()) to it.foodItemId },
             )
+        }
+
+        /** [meals] with the foods that were [tried]: part of the meal around that time, otherwise eaten by themselves. */
+        private fun withTried(meals: List<MealObs>, tried: List<TrialFood>, dayIndex: (LocalDate) -> Int): List<MealObs> {
+            if (tried.isEmpty()) return meals
+            val out = meals.toMutableList()
+            for (food in tried) {
+                val day = dayIndex(food.date)
+                val time = food.timestamp!!
+                val near = out.indices.filter { out[it].entered && out[it].day == day && abs(out[it].time - time) <= SAME_MEAL_MS }.minByOrNull { abs(out[it].time - time) }
+                if (near != null) out[near] = out[near].let { it.copy(foods = (it.foods + food.foodItemId).distinct().sorted(), tried = it.tried + food.foodItemId) }
+                else out += MealObs("${food.trialId}/${food.date}", day, time, listOf(food.foodItemId), null, entered = false, tried = setOf(food.foodItemId))
+            }
+            return out.sortedBy { it.time }
         }
     }
 }

@@ -41,6 +41,38 @@ object Rules {
     /** A meal entered this close to the time of a usual one stands for it, so the evening answer enters nothing twice. */
     const val USUAL_MEAL_WINDOW_MS = 2 * 60 * 60_000L
 
+    /** Trials (ADR 0025): something for a few days, compared with the days around it. */
+    object Trials {
+        const val FOOD = "FOOD"
+
+        /** A medication that is not taken otherwise. */
+        const val MEDICATION = "MEDICATION"
+
+        /** Another dose of a regular medication. */
+        const val DOSE = "DOSE"
+
+        /** Without a regular medication. */
+        const val OMIT = "OMIT"
+
+        /** Something in daily life. */
+        const val HABIT = "HABIT"
+        val KINDS: Set<String> = setOf(FOOD, MEDICATION, DOSE, OMIT, HABIT)
+
+        /** Those that change the regular medication for a while. */
+        val OF_MEDICATION: Set<String> = setOf(MEDICATION, DOSE, OMIT)
+        const val UNCLEAR = "UNCLEAR"
+        private val OF_FOOD = setOf("TOLERATED", "NOT_TOLERATED", UNCLEAR)
+        private val OF_ANYTHING_ELSE = setOf("BETTER", "WORSE", "NO_DIFFERENCE", UNCLEAR)
+
+        /** What the person may say in the end. */
+        fun verdicts(kind: String): Set<String> = if (kind == FOOD) OF_FOOD else OF_ANYTHING_ELSE
+
+        /** What a verdict makes of the food in the catalogue, on request; an unclear one changes nothing. */
+        val TOLERANCES: Map<String, String> = mapOf("TOLERATED" to "SAFE", "NOT_TOLERATED" to "AVOID")
+        val DAYS = 1L..90L
+        const val AMOUNT_MAX = 100
+    }
+
     /** Every timestamp: 2000-01-01 until 2100-01-01 (epoch ms). */
     val TIMESTAMP = 946_684_800_000L..4_102_444_800_000L
     val DRINK_VOLUME_ML = 1L..5000L

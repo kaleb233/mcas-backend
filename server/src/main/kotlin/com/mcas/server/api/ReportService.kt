@@ -4,10 +4,13 @@ import com.mcas.core.service.DayService
 import com.mcas.core.service.ReactionInputs
 import com.mcas.core.service.ProfileService
 import com.mcas.core.service.StandingIntakes
+import com.mcas.core.service.TrialService
+import com.mcas.core.service.Trials
 import com.mcas.core.service.Validation
 import com.mcas.core.service.toChallengeDto
 import com.mcas.core.service.toEpisodeDto
 import com.mcas.core.service.toScheduleDto
+import com.mcas.core.service.toTrialDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.store.string
 import com.mcas.server.analysis.AnalysisData
@@ -59,6 +62,7 @@ class ReportService(
     private val standTests: StandTestService,
     private val attachments: AttachmentService,
     private val profiles: ProfileService,
+    private val trials: TrialService,
 ) {
     private class Intake(val medicationDefId: String, val date: String, val time: Long, val dose: Double?, val acute: Boolean, val assumed: Boolean = false)
 
@@ -83,6 +87,8 @@ class ReportService(
             ReportStandTestDto(item.test, result.overall, result.baseline, result.heartRate, result.bloodPressure, result.doctorReasons)
         }
 
+        // Only what the person has judged: the comparison alone is no finding.
+        val judged = trials.list().filter { group -> group.trials.any { it.verdict != null } }
         return db.read { conn ->
             val data = AnalysisData.load(conn, zone, from, to, now)
             val inputs = DayService.reactionInputs(conn, fromS, toS)
@@ -110,6 +116,8 @@ class ReportService(
                 triggers = triggers,
                 challenges = store.list(conn, Tables.foodChallenges, "deleted = 0 AND status <> 'PLANNED'", orderBy = "startDate DESC")
                     .map { it.toChallengeDto() },
+                trials = judged,
+                medicationTrials = Trials.withMedication(conn, from, to).map { it.stored.toTrialDto() },
                 foods = foods(conn),
                 standTests = stands,
                 photos = photos,

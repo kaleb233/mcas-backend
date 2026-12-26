@@ -619,8 +619,8 @@
   ],
   "standTests": [],
   "standing": [
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"08:00","rev":0},
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0}
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"08:00","rev":0,"trialId":null},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0,"trialId":null}
   ],
   "usualMeals": [
     {
@@ -638,7 +638,8 @@
       "mealEntryId": null,
       "removed": false
     }
-  ]
+  ],
+  "trials": []
 }
 
 ### 78 device GET /api/days/2026-11-19
@@ -662,8 +663,8 @@
   "vitals": [],
   "standTests": [],
   "standing": [
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"08:00","timestamp":1795071600000,"taken":false,"dose":null,"plannedDose":10.0,"notedTime":"08:00","rev":94},
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"22:00","timestamp":1795122000000,"taken":true,"dose":5.0,"plannedDose":10.0,"notedTime":"22:00","rev":96}
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"08:00","timestamp":1795071600000,"taken":false,"dose":null,"plannedDose":10.0,"notedTime":"08:00","rev":94,"trialId":null},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"22:00","timestamp":1795122000000,"taken":true,"dose":5.0,"plannedDose":10.0,"notedTime":"22:00","rev":96,"trialId":null}
   ],
   "usualMeals": [
     {
@@ -681,7 +682,8 @@
       "mealEntryId": "00000000-0000-4000-8000-000000000011",
       "removed": false
     }
-  ]
+  ],
+  "trials": []
 }
 
 ### 79 device GET /api/timeline?from=1795042800000&to=1795215540000
@@ -724,10 +726,11 @@
     {"id":"00000000-0000-4000-8000-000000000021","date":"2026-11-20","timestamp":1795168800000,"position":"SITTING","heartRate":96,"systolic":112,"diastolic":70,"spo2":97,"comment":null,"rev":68,"createdAt":1795168860000,"updatedAt":1795172424000}
   ],
   "standing": [
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"08:00","timestamp":1795071600000,"taken":false,"dose":null,"plannedDose":10.0,"notedTime":"08:00","rev":94},
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"22:00","timestamp":1795122000000,"taken":true,"dose":5.0,"plannedDose":10.0,"notedTime":"22:00","rev":96},
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"08:00","rev":0}
-  ]
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"08:00","timestamp":1795071600000,"taken":false,"dose":null,"plannedDose":10.0,"notedTime":"08:00","rev":94,"trialId":null},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000022","date":"2026-11-19","time":"22:00","timestamp":1795122000000,"taken":true,"dose":5.0,"plannedDose":10.0,"notedTime":"22:00","rev":96,"trialId":null},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"08:00","rev":0,"trialId":null}
+  ],
+  "trials": []
 }
 
 ### 80 device GET /api/episodes?from=2026-11-01&to=2026-11-20
@@ -996,7 +999,317 @@
 ### 114 device DELETE /api/usual-meals/00000000-0000-4000-8000-000000000034?baseRev=99
 < 204
 
-### 115 device GET /api/days
+### 115 device GET /api/trials/check?kind=FOOD&foodItemId=00000000-0000-4000-8000-000000000003&startDate=2026-11-20&endDate=2026-11-24
+< 200
+{
+  "safety": {
+    "required": true,
+    "confirmed": false,
+    "reasons": [
+      {"kind":"CRITICAL_SYMPTOM","time":1795167900000,"date":"2026-11-20","grade":2,"organSystems":["RESPIRATORY","SKIN"],"delayMin":165,"episodeId":"00000000-0000-4000-8000-000000000017","challengeId":null,"trialId":null}
+    ],
+    "known": ["00000000-0000-4000-8000-000000000016:3"]
+  },
+  "trials": 0,
+  "overlaps": null,
+  "freeDays": null,
+  "freeDaysAfter": null,
+  "challenge": false
+}
+
+### 116 device POST /api/trials
+> {"kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":null,"everyDays":null,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":null,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000036","createdAt":1795172514000,"start":{"safetyConfirmed":false,"safetyConfirmedFor":null}}
+< 409
+{
+  "error": "safety_confirmation_required",
+  "message": "discuss with a doctor and confirm before starting",
+  "details": {
+    "required": true,
+    "confirmed": false,
+    "reasons": [
+      {"kind":"CRITICAL_SYMPTOM","time":1795167900000,"date":"2026-11-20","grade":2,"organSystems":["RESPIRATORY","SKIN"],"delayMin":165,"episodeId":"00000000-0000-4000-8000-000000000017","challengeId":null,"trialId":null}
+    ],
+    "known": ["00000000-0000-4000-8000-000000000016:3"]
+  }
+}
+
+### 117 device POST /api/trials
+> {"kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":null,"everyDays":null,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":null,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000036","createdAt":1795172514000,"start":{"safetyConfirmed":true,"safetyConfirmedFor":null}}
+< 201
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":[],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":null,"rev":138,"createdAt":1795172514000,"updatedAt":1795172517000}
+
+### 118 device POST /api/trials
+> {"kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":null,"everyDays":null,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":null,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000036","createdAt":1795172514000,"start":{"safetyConfirmed":true,"safetyConfirmedFor":null}}
+< 201
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":[],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":null,"rev":138,"createdAt":1795172514000,"updatedAt":1795172517000}
+
+### 119 device POST /api/trials
+> {"kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":null,"everyDays":null,"startDate":"2026-11-10","endDate":"2026-11-20","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000037","createdAt":1795172518000,"start":{"safetyConfirmed":false,"safetyConfirmedFor":null}}
+< 409
+{"error":"trial_overlap","message":"another trial has some of these days","details":null}
+
+### 120 device POST /api/trials
+> {"kind":"FOOD","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":null,"everyDays":null,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000037","createdAt":1795172518000,"start":null}
+< 400
+{"error":"validation","message":"foodItemId is required for FOOD","details":null}
+
+### 121 device POST /api/trials
+> {"kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":null,"everyDays":null,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000037","createdAt":1795172518000,"start":null}
+< 201
+{"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"held":false,"comment":null,"rev":139,"createdAt":1795172518000,"updatedAt":1795172521000}
+
+### 122 device PUT /api/trials/00000000-0000-4000-8000-000000000036/days/2026-11-20
+> {"done":false,"baseRev":138}
+< 200
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":null,"rev":140,"createdAt":1795172514000,"updatedAt":1795172522000}
+
+### 123 web PUT /api/trials/00000000-0000-4000-8000-000000000036
+> {"kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":null,"everyDays":null,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":null,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":"mit Butter","baseRev":140,"id":null,"createdAt":null,"start":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":"mit Butter","rev":141,"createdAt":1795172514000,"updatedAt":1795172523000}
+
+### 124 device PUT /api/trials/00000000-0000-4000-8000-000000000036/verdict
+> {"verdict":"TOLERATED","baseRev":141}
+< 400
+{"error":"validation","message":"a verdict needs a trial that is over","details":null}
+
+### 125 device POST /api/trials/00000000-0000-4000-8000-000000000036/end
+> {"lastDate":"2026-11-20","baseRev":141,"at":null}
+< 200
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-20","beginsAt":1795172514000,"endsAt":1795172525000,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":"mit Butter","rev":142,"createdAt":1795172514000,"updatedAt":1795172525000}
+
+### 126 device PUT /api/trials/00000000-0000-4000-8000-000000000037/verdict
+> {"verdict":"BETTER","baseRev":139}
+< 200
+{"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"BETTER","safetyConfirmedAt":null,"held":false,"comment":null,"rev":143,"createdAt":1795172518000,"updatedAt":1795172526000}
+
+### 127 device POST /api/trials
+> {"kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":null,"everyDays":null,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000038","createdAt":1795172526000,"start":null}
+< 201
+{"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"held":false,"comment":null,"rev":144,"createdAt":1795172526000,"updatedAt":1795172527000}
+
+### 128 device POST /api/trials/00000000-0000-4000-8000-000000000038/apply-verdict
+> {"foodBaseRev":77}
+< 409
+{"error":"no_verdict","message":"no verdict that maps to a tolerance","details":null}
+
+### 129 device PUT /api/trials/00000000-0000-4000-8000-000000000038/verdict
+> {"verdict":"NOT_TOLERATED","baseRev":144}
+< 200
+{"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"NOT_TOLERATED","safetyConfirmedAt":null,"held":false,"comment":null,"rev":145,"createdAt":1795172526000,"updatedAt":1795172529000}
+
+### 130 device POST /api/trials/00000000-0000-4000-8000-000000000038/apply-verdict
+> {"foodBaseRev":77}
+< 200
+{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"AVOID","notes":null,"rev":146,"createdAt":1795172403000,"updatedAt":1795172530000}
+
+### 131 device POST /api/trials
+> {"kind":"MEDICATION","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["08:00"],"everyDays":2,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000039","createdAt":1795172530000,"start":{"safetyConfirmed":false,"safetyConfirmedFor":null}}
+< 409
+{"error":"trial_plan","message":"it does not go with the regular medication","details":null}
+
+### 132 device POST /api/trials
+> {"kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":null,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":null,"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":null,"held":null,"comment":null,"baseRev":null,"id":"00000000-0000-4000-8000-000000000039","createdAt":1795172530000,"start":{"safetyConfirmed":false,"safetyConfirmedFor":null}}
+< 201
+{"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"held":false,"comment":null,"rev":147,"createdAt":1795172530000,"updatedAt":1795172532000}
+
+### 133 device GET /api/days/2026-11-22
+< 200
+{
+  "date": "2026-11-22",
+  "dailyLog": null,
+  "drinks": [],
+  "meals": [],
+  "medications": [],
+  "dayTags": [],
+  "nightEntries": [],
+  "symptoms": [],
+  "episodes": [],
+  "labResults": [],
+  "attachments": [],
+  "vitals": [],
+  "standTests": [],
+  "standing": [
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-22","time":"21:00","timestamp":1795377600000,"taken":true,"dose":20.0,"plannedDose":20.0,"notedTime":"21:00","rev":0,"trialId":"00000000-0000-4000-8000-000000000039"}
+  ],
+  "usualMeals": [
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":["00000000-0000-4000-8000-000000000002","00000000-0000-4000-8000-000000000003"],"size":"SMALL","preparation":"FRESH","rev":97,"createdAt":1795172460000,"updatedAt":1795172461000},
+      "mealEntryId": null,
+      "removed": false
+    },
+    {
+      "meal": {"id":"00000000-0000-4000-8000-000000000033","name":"Abendessen","time":"18:30","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"LARGE","preparation":null,"rev":100,"createdAt":1795172461000,"updatedAt":1795172465000},
+      "mealEntryId": null,
+      "removed": false
+    }
+  ],
+  "trials": [
+    {
+      "trial": {"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"held":false,"comment":null,"rev":147,"createdAt":1795172530000,"updatedAt":1795172532000},
+      "date": "2026-11-22",
+      "number": 1,
+      "day": 2,
+      "days": 2,
+      "done": true,
+      "byHand": false,
+      "timestamp": null,
+      "logged": false
+    }
+  ]
+}
+
+### 134 device GET /api/trials
+< 200
+[
+  {
+    "trials": [
+      {"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"held":false,"comment":null,"rev":147,"createdAt":1795172530000,"updatedAt":1795172532000}
+    ],
+    "trialId": "00000000-0000-4000-8000-000000000039",
+    "state": "PLANNED",
+    "day": null,
+    "days": 2,
+    "resultOn": null,
+    "comparable": false,
+    "result": {"outcome":"RUNNING","signs":[],"leading":[],"clear":[],"trials":0},
+    "verdict": null,
+    "safety": {"required":false,"confirmed":false,"reasons":[],"known":[]}
+  },
+  {
+    "trials": [
+      {"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-20","beginsAt":1795172514000,"endsAt":1795172525000,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":"mit Butter","rev":142,"createdAt":1795172514000,"updatedAt":1795172525000}
+    ],
+    "trialId": "00000000-0000-4000-8000-000000000036",
+    "state": "WAITING",
+    "day": 0,
+    "days": 0,
+    "resultOn": null,
+    "comparable": false,
+    "result": {"outcome":"WAITING","signs":[],"leading":[],"clear":[],"trials":0},
+    "verdict": null,
+    "safety": {
+      "required": true,
+      "confirmed": true,
+      "reasons": [
+        {"kind":"CRITICAL_SYMPTOM","time":1795167900000,"date":"2026-11-20","grade":2,"organSystems":["RESPIRATORY","SKIN"],"delayMin":165,"episodeId":"00000000-0000-4000-8000-000000000017","challengeId":null,"trialId":null}
+      ],
+      "known": ["00000000-0000-4000-8000-000000000016:3"]
+    }
+  },
+  {
+    "trials": [
+      {"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"BETTER","safetyConfirmedAt":null,"held":false,"comment":null,"rev":143,"createdAt":1795172518000,"updatedAt":1795172526000}
+    ],
+    "trialId": "00000000-0000-4000-8000-000000000037",
+    "state": "OVER",
+    "day": null,
+    "days": null,
+    "resultOn": null,
+    "comparable": false,
+    "result": {"outcome":"TOO_FEW_DAYS","signs":[],"leading":[],"clear":[],"trials":0},
+    "verdict": "BETTER",
+    "safety": {"required":false,"confirmed":false,"reasons":[],"known":[]}
+  },
+  {
+    "trials": [
+      {"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"NOT_TOLERATED","safetyConfirmedAt":null,"held":false,"comment":null,"rev":145,"createdAt":1795172526000,"updatedAt":1795172529000}
+    ],
+    "trialId": "00000000-0000-4000-8000-000000000038",
+    "state": "OVER",
+    "day": null,
+    "days": null,
+    "resultOn": null,
+    "comparable": false,
+    "result": {"outcome":"TOO_FEW_DAYS","signs":[],"leading":[],"clear":[],"trials":0},
+    "verdict": "NOT_TOLERATED",
+    "safety": {"required":false,"confirmed":false,"reasons":[],"known":[]}
+  }
+]
+
+### 135 device GET /api/trials/00000000-0000-4000-8000-000000000037/report
+< 200
+{
+  "group": {
+    "trials": [
+      {"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"BETTER","safetyConfirmedAt":null,"held":false,"comment":null,"rev":143,"createdAt":1795172518000,"updatedAt":1795172526000}
+    ],
+    "trialId": "00000000-0000-4000-8000-000000000037",
+    "state": "OVER",
+    "day": null,
+    "days": null,
+    "resultOn": null,
+    "comparable": false,
+    "result": {"outcome":"TOO_FEW_DAYS","signs":[],"leading":[],"clear":[],"trials":0},
+    "verdict": "BETTER",
+    "safety": {"required":false,"confirmed":false,"reasons":[],"known":[]}
+  },
+  "parts": [
+    {
+      "trialId": "00000000-0000-4000-8000-000000000037",
+      "days": [
+        {"date":"2026-10-27","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-10-28","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-10-29","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-10-30","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-10-31","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-01","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-02","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-03","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-04","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-05","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-06","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-07","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-08","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-09","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-10","part":"TRIAL","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-11","part":"TRIAL","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-12","part":"TRIAL","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-13","part":"NEXT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-14","part":"LEFT_OUT","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-15","part":"AFTER","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-16","part":"AFTER","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-17","part":"AFTER","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-18","part":"AFTER","energy":null,"thirst":null,"night":null,"complaints":null},
+        {"date":"2026-11-19","part":"AFTER","energy":null,"thirst":0,"night":1,"complaints":0},
+        {"date":"2026-11-20","part":"LEFT_OUT","energy":3,"thirst":null,"night":null,"complaints":null}
+      ],
+      "numbers": [
+        {
+          "sign": "ENERGY",
+          "trial": {"days":0,"mean":null,"more":0,"less":0},
+          "around": {"days":0,"mean":null,"more":0,"less":0}
+        },
+        {
+          "sign": "THIRST",
+          "trial": {"days":0,"mean":null,"more":0,"less":0},
+          "around": {"days":1,"mean":0.0,"more":0,"less":0}
+        },
+        {
+          "sign": "NIGHT",
+          "trial": {"days":0,"mean":null,"more":0,"less":0},
+          "around": {"days":1,"mean":1.0,"more":1,"less":0}
+        },
+        {
+          "sign": "COMPLAINTS",
+          "trial": {"days":0,"mean":null,"more":0,"less":0},
+          "around": {"days":1,"mean":0.0,"more":0,"less":0}
+        }
+      ],
+      "critical": [],
+      "others": [
+        {"kind":"MEDICATION","date":"2026-11-01","refId":"00000000-0000-4000-8000-000000000008","trial":null},
+        {"kind":"MEDICATION","date":"2026-11-20","refId":"00000000-0000-4000-8000-000000000008","trial":null}
+      ],
+      "alike": 0
+    }
+  ]
+}
+
+### 136 device DELETE /api/trials/00000000-0000-4000-8000-000000000039?baseRev=147
+< 204
+
+### 137 device GET /api/days
 < 200
 [
   {
@@ -1037,7 +1350,7 @@
   }
 ]
 
-### 116 device GET /api/episodes
+### 138 device GET /api/episodes
 < 200
 [
   {
@@ -1049,7 +1362,7 @@
   }
 ]
 
-### 117 device GET /api/days/2026-11-20
+### 139 device GET /api/days/2026-11-20
 < 200
 {
   "date": "2026-11-20",
@@ -1081,8 +1394,8 @@
   ],
   "standTests": [],
   "standing": [
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":false,"dose":null,"plannedDose":5.0,"notedTime":"08:00","rev":133},
-    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0}
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"08:00","timestamp":1795158000000,"taken":false,"dose":null,"plannedDose":5.0,"notedTime":"08:00","rev":133,"trialId":null},
+    {"medicationDefId":"00000000-0000-4000-8000-000000000008","scheduleId":"00000000-0000-4000-8000-000000000029","date":"2026-11-20","time":"22:00","timestamp":1795208400000,"taken":true,"dose":5.0,"plannedDose":5.0,"notedTime":"22:00","rev":0,"trialId":null}
   ],
   "usualMeals": [
     {
@@ -1095,10 +1408,23 @@
       "mealEntryId": null,
       "removed": false
     }
+  ],
+  "trials": [
+    {
+      "trial": {"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-20","beginsAt":1795172514000,"endsAt":1795172525000,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"held":false,"comment":"mit Butter","rev":142,"createdAt":1795172514000,"updatedAt":1795172525000},
+      "date": "2026-11-20",
+      "number": 1,
+      "day": 1,
+      "days": 1,
+      "done": false,
+      "byHand": false,
+      "timestamp": null,
+      "logged": false
+    }
   ]
 }
 
-### 118 device GET /api/vitals/report?from=2026-11-19&to=2026-11-20
+### 140 device GET /api/vitals/report?from=2026-11-19&to=2026-11-20
 < 200
 {
   "from": "2026-11-19",
@@ -1118,14 +1444,14 @@
   ]
 }
 
-### 119 device GET /api/catalog
+### 141 device GET /api/catalog
 < 200
 {
   "containers": [
     {"id":"00000000-0000-4000-8000-000000000001","name":"Glas groß","volumeMl":300,"sortOrder":0,"isActive":true,"rev":106,"createdAt":1795172402000,"updatedAt":1795172483000}
   ],
   "foods": [
-    {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":77,"createdAt":1795172403000,"updatedAt":1795172435000},
+    {"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","category":"DAIRY","isProteinRich":false,"isHistamineRich":true,"isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"AVOID","notes":null,"rev":146,"createdAt":1795172403000,"updatedAt":1795172530000},
     {"id":"00000000-0000-4000-8000-000000000003","name":"Reis","category":"GRAIN","isProteinRich":false,"isHistamineRich":false,"isActive":true,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"UNKNOWN","notes":null,"rev":51,"createdAt":1795172404000,"updatedAt":1795172405000}
   ],
   "tags": [
@@ -1194,7 +1520,7 @@
   ]
 }
 
-### 120 device GET /api/history/drink_entries/00000000-0000-4000-8000-000000000012
+### 142 device GET /api/history/drink_entries/00000000-0000-4000-8000-000000000012
 < 200
 [
   {
@@ -1372,6 +1698,17 @@
 {"rev":135,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000029","op":"upsert","source":"web","at":1795172512000,"snapshot":{"id":"00000000-0000-4000-8000-000000000029","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-20","endDate":"2026-11-22","dose":5.0,"timesPerDay":2,"rampUpDays":null,"comment":null,"times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172512000,"deleted":false}}
 {"rev":136,"tbl":"medication_schedules","rowId":"00000000-0000-4000-8000-000000000030","op":"delete","source":"device:contract","at":1795172513000,"snapshot":{"id":"00000000-0000-4000-8000-000000000030","medicationDefId":"00000000-0000-4000-8000-000000000008","startDate":"2026-11-23","endDate":null,"dose":10.0,"timesPerDay":2,"rampUpDays":7,"comment":"abends mit Wasser","times":["08:00","22:00"],"everyDays":1,"countsFrom":1795068000000,"countsUntil":0,"paused":false,"createdAt":1795172454000,"updatedAt":1795172513000,"deleted":true}}
 {"rev":137,"tbl":"usual_meals","rowId":"00000000-0000-4000-8000-000000000034","op":"delete","source":"device:contract","at":1795172514000,"snapshot":{"id":"00000000-0000-4000-8000-000000000034","name":"Tee mit Keks","time":"16:00","foodIds":["00000000-0000-4000-8000-000000000003"],"size":"SNACK","preparation":null,"createdAt":1795172462000,"updatedAt":1795172514000,"deleted":true}}
+{"rev":138,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000036","op":"upsert","source":"device:contract","at":1795172517000,"snapshot":{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":[],"verdict":null,"safetyConfirmedAt":1795172517000,"safetyConfirmedFor":["00000000-0000-4000-8000-000000000016:3"],"held":false,"comment":null,"createdAt":1795172514000,"updatedAt":1795172517000,"deleted":false}}
+{"rev":139,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000037","op":"upsert","source":"device:contract","at":1795172521000,"snapshot":{"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172518000,"updatedAt":1795172521000,"deleted":false}}
+{"rev":140,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000036","op":"upsert","source":"device:contract","at":1795172522000,"snapshot":{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"safetyConfirmedFor":["00000000-0000-4000-8000-000000000016:3"],"held":false,"comment":null,"createdAt":1795172514000,"updatedAt":1795172522000,"deleted":false}}
+{"rev":141,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000036","op":"upsert","source":"web","at":1795172523000,"snapshot":{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-24","beginsAt":1795172514000,"endsAt":null,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"safetyConfirmedFor":["00000000-0000-4000-8000-000000000016:3"],"held":false,"comment":"mit Butter","createdAt":1795172514000,"updatedAt":1795172523000,"deleted":false}}
+{"rev":142,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000036","op":"upsert","source":"device:contract","at":1795172525000,"snapshot":{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-20","beginsAt":1795172514000,"endsAt":1795172525000,"amount":"1 Portion","time":"18:00","skippedDates":["2026-11-20"],"verdict":null,"safetyConfirmedAt":1795172517000,"safetyConfirmedFor":["00000000-0000-4000-8000-000000000016:3"],"held":false,"comment":"mit Butter","createdAt":1795172514000,"updatedAt":1795172525000,"deleted":false}}
+{"rev":143,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000037","op":"upsert","source":"device:contract","at":1795172526000,"snapshot":{"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":[],"everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"BETTER","safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172518000,"updatedAt":1795172526000,"deleted":false}}
+{"rev":144,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000038","op":"upsert","source":"device:contract","at":1795172527000,"snapshot":{"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172526000,"updatedAt":1795172527000,"deleted":false}}
+{"rev":145,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000038","op":"upsert","source":"device:contract","at":1795172529000,"snapshot":{"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":[],"everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":"NOT_TOLERATED","safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172526000,"updatedAt":1795172529000,"deleted":false}}
+{"rev":146,"tbl":"food_items","rowId":"00000000-0000-4000-8000-000000000002","op":"upsert","source":"device:contract","at":1795172530000,"snapshot":{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":false,"isHistamineRich":true,"category":"DAIRY","isActive":false,"histamineLevel":null,"isLiberator":false,"isDaoBlocker":false,"tolerance":"AVOID","notes":null,"createdAt":1795172403000,"updatedAt":1795172530000,"deleted":false}}
+{"rev":147,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000039","op":"upsert","source":"device:contract","at":1795172532000,"snapshot":{"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172530000,"updatedAt":1795172532000,"deleted":false}}
+{"rev":148,"tbl":"trials","rowId":"00000000-0000-4000-8000-000000000039","op":"delete","source":"device:contract","at":1795172536000,"snapshot":{"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":["21:00"],"everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":[],"verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":[],"held":false,"comment":null,"createdAt":1795172530000,"updatedAt":1795172536000,"deleted":true}}
 
 ### attachments
 
@@ -1397,7 +1734,7 @@
 ### food_challenges
 
 ### food_items
-{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":0,"isHistamineRich":1,"category":"DAIRY","isActive":0,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172403000,"updatedAt":1795172435000,"rev":77,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000002","name":"Parmesan","isProteinRich":0,"isHistamineRich":1,"category":"DAIRY","isActive":0,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"AVOID","notes":null,"createdAt":1795172403000,"updatedAt":1795172530000,"rev":146,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"00000000-0000-4000-8000-000000000003","name":"Reis","isProteinRich":0,"isHistamineRich":0,"category":"GRAIN","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172404000,"updatedAt":1795172405000,"rev":51,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
 {"id":"00000000-0000-4000-8000-000000000004","name":"Tomate","isProteinRich":0,"isHistamineRich":0,"category":"VEGETABLE","isActive":1,"histamineLevel":null,"isLiberator":0,"isDaoBlocker":0,"tolerance":"UNKNOWN","notes":null,"createdAt":1795172437000,"updatedAt":1795172439000,"rev":80,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
@@ -1500,6 +1837,12 @@
 {"id":"00000000-0000-4000-8000-000000000005","name":"Stress","category":"TRIGGER","color":"#d9480f","sortOrder":0,"isActive":1,"createdAt":1795172405000,"updatedAt":1795172485000,"rev":107,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
 {"id":"00000000-0000-4000-8000-000000000006","name":"Flush","category":"SYMPTOM","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172406000,"updatedAt":1795172407000,"rev":53,"deleted":0,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":"7c8ce3e1-7f5d-548b-b984-50c97af3f244"}
 {"id":"00000000-0000-4000-8000-000000000007","name":"Spaziergang","category":"ACTIVITY","color":null,"sortOrder":0,"isActive":1,"createdAt":1795172407000,"updatedAt":1795172436000,"rev":78,"deleted":1,"updatedBy":"device:contract","origin":"device:contract","symptomDefId":null}
+
+### trials
+{"id":"00000000-0000-4000-8000-000000000036","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000003","medicationDefId":null,"title":null,"dose":null,"times":"[]","everyDays":1,"startDate":"2026-11-20","endDate":"2026-11-20","beginsAt":1795172514000,"endsAt":1795172525000,"amount":"1 Portion","time":"18:00","skippedDates":"[\"2026-11-20\"]","verdict":null,"safetyConfirmedAt":1795172517000,"safetyConfirmedFor":"[\"00000000-0000-4000-8000-000000000016:3\"]","held":0,"comment":"mit Butter","createdAt":1795172514000,"updatedAt":1795172525000,"rev":142,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000037","kind":"HABIT","foodItemId":null,"medicationDefId":null,"title":"Spazieren","dose":null,"times":"[]","everyDays":1,"startDate":"2026-11-10","endDate":"2026-11-12","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":"[]","verdict":"BETTER","safetyConfirmedAt":null,"safetyConfirmedFor":"[]","held":0,"comment":null,"createdAt":1795172518000,"updatedAt":1795172526000,"rev":143,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000038","kind":"FOOD","foodItemId":"00000000-0000-4000-8000-000000000002","medicationDefId":null,"title":null,"dose":null,"times":"[]","everyDays":1,"startDate":"2026-11-01","endDate":"2026-11-03","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":"[]","verdict":"NOT_TOLERATED","safetyConfirmedAt":null,"safetyConfirmedFor":"[]","held":0,"comment":null,"createdAt":1795172526000,"updatedAt":1795172529000,"rev":145,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}
+{"id":"00000000-0000-4000-8000-000000000039","kind":"DOSE","foodItemId":null,"medicationDefId":"00000000-0000-4000-8000-000000000008","title":null,"dose":20.0,"times":"[\"21:00\"]","everyDays":1,"startDate":"2026-11-21","endDate":"2026-11-22","beginsAt":null,"endsAt":null,"amount":null,"time":null,"skippedDates":"[]","verdict":null,"safetyConfirmedAt":null,"safetyConfirmedFor":"[]","held":0,"comment":null,"createdAt":1795172530000,"updatedAt":1795172536000,"rev":148,"deleted":1,"updatedBy":"device:contract","origin":"device:contract"}
 
 ### usual_meals
 {"id":"00000000-0000-4000-8000-000000000032","name":"Frühstück","time":"08:00","foodIds":"[\"00000000-0000-4000-8000-000000000002\",\"00000000-0000-4000-8000-000000000003\"]","size":"SMALL","preparation":"FRESH","createdAt":1795172460000,"updatedAt":1795172461000,"rev":97,"deleted":0,"updatedBy":"device:contract","origin":"device:contract"}

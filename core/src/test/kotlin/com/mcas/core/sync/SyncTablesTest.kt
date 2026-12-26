@@ -27,7 +27,8 @@ class SyncTablesTest {
                     val crud = table.crud!!
                     val create = (crud.create.request as Body.Json).serializer.descriptor.elementNames.toSet()
                     assertEquals(create, (crud.update.request as Body.Json).serializer.descriptor.elementNames.toSet(), table.name)
-                    create + table.readOnly
+                    // Starting a trial is more than its row: what it changes is synced on its own.
+                    create + table.readOnly - if (table.spec === Tables.trials) setOf("start") else emptySet()
                 }
             }
             assertEquals((api - bookkeeping).sorted(), table.fields.sorted(), table.name)
@@ -35,9 +36,10 @@ class SyncTablesTest {
     }
 
     @Test
-    fun `every field is in one group and entries come before the rows that use them`() {
+    fun `every field is in one group or attached to others, and entries come before the rows that use them`() {
         for (table in SyncTables.all) {
-            assertEquals(table.fields.sorted(), table.groups.values.flatten().sorted(), table.name)
+            assertEquals(table.fields.sorted(), (table.groups.values.flatten() + table.attached.flatMap { it.fields }).sorted(), table.name)
+            for (attached in table.attached) for (field in attached.about) assertTrue(table.groupOf(field) != null, "${table.name}.$field")
             for ((group, fields) in table.groups) {
                 assertEquals(group, fields.first(), table.name)
                 for (field in fields) assertEquals(group, table.groupOf(field))

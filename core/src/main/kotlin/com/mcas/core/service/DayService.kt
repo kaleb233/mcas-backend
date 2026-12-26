@@ -68,6 +68,7 @@ class DayService(
                 .map { StandTestEvaluator.item(it.toStandTestDto()) },
             standing = LocalDate.parse(date).let { StandingIntakes.between(conn, it, it, zone) },
             usualMeals = UsualMeals.ofDay(conn, store, LocalDate.parse(date), zone),
+            trials = LocalDate.parse(date).let { Trials.days(conn, it, it, SchedulePlan.date(store.now(), zone), zone) },
         )
     }
 
@@ -257,6 +258,12 @@ class DayService(
                 vitals = store.list(conn, Tables.vitalEntries, timed("timestamp"), listOf(fromTs, toTs), "timestamp").map { it.toVitalDto() },
                 standing = StandingIntakes.between(conn, LocalDate.parse(fromDate), LocalDate.parse(toDate), zone)
                     .filter { it.timestamp in fromTs..minOf(toTs, store.now()) },
+                // A day on which it was only eaten later, or before, has nothing to do with this time, nor has one that began later.
+                trials = Trials.days(conn, SchedulePlan.date(fromTs, zone), SchedulePlan.date(minOf(toTs, store.now()), zone), SchedulePlan.date(store.now(), zone), zone).filter { day ->
+                    val until = minOf(toTs, store.now())
+                    day.timestamp?.let { it in fromTs..until }
+                        ?: ((day.trial.beginsAt?.takeIf { day.date == day.trial.startDate } ?: 0L) <= until && (day.trial.endsAt?.takeIf { day.date == day.trial.endDate } ?: Long.MAX_VALUE) >= fromTs)
+                },
             )
         }
     }

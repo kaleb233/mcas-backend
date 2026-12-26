@@ -125,11 +125,11 @@ class SchedulePlanTest {
         val off = stop(on, at(10, "12:00"))!!
         val again = resume(off, at(10, "15:00"), plannedEnd = 20)
         assertEquals(on, again)
-        assertEquals(emptyList(), SchedulePlan.missed(off, again, at(10, "15:00"), zone))
+        assertEquals(emptyList(), missed(off, again, at(10, "15:00")))
         // What was due meanwhile was not taken.
         val short = resume(stop(on, at(10, "07:00"))!!, at(10, "09:00"), plannedEnd = 20)
         assertEquals(on, short)
-        assertEquals(listOf(day(10) to LocalTime.of(8, 0)), SchedulePlan.missed(stop(on, at(10, "07:00"))!!, short, at(10, "09:00"), zone))
+        assertEquals(listOf(day(10) to LocalTime.of(8, 0)), missed(stop(on, at(10, "07:00"))!!, short, at(10, "09:00")))
         // Also when it would have come back by itself later, or something else is planned next.
         assertEquals(listOf(phase("a", 0)), resume(listOf(phase("a", 0, 10, countsUntil = at(10, "12:00")), phase("b", 14)), at(10, "15:00")))
         assertEquals(
@@ -138,6 +138,13 @@ class SchedulePlanTest {
         )
         // The day after it is a new phase.
         assertEquals(2, resume(off, at(11, "07:00")).size)
+    }
+
+    /** What was due while it was off, if switching it on again made one phase of it. */
+    private fun missed(before: List<Phase>, after: List<Phase>, at: Long): List<Pair<LocalDate, LocalTime>> {
+        val off = SchedulePlan.offSince(before, after) ?: return emptyList()
+        val day = SchedulePlan.date(off, zone)
+        return after.flatMap { it.counting(day, zone) }.filter { (_, time) -> time in off until at }.map { (time, _) -> day to time }
     }
 
     // ---- Changes -------------------------------------------------------------------------
@@ -236,7 +243,7 @@ class SchedulePlanTest {
                 again?.invoke(phases)?.let { phases = named(it) }
                 phases = named(phases)
                 fun message(text: String) = "seed $seed: $text\n  ${story.joinToString("\n  ")}\n  before ${old.joinToString("\n         ")}\n  after  ${phases.joinToString("\n         ")}"
-                leftOut += SchedulePlan.missed(old, phases, now, zone)
+                leftOut += missed(old, phases, now)
                 again?.let { act -> assertEquals(phases, act(phases) ?: phases, message("doing it again is something else")) }
                 for ((a, b) in phases.zipWithNext()) assertTrue(a.end != null && a.end < b.start, message("they overlap"))
                 assertTrue(phases.all { it.end == null || it.end >= it.start }, message("a phase without a day"))

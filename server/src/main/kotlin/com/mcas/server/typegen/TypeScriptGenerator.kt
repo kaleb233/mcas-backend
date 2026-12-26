@@ -57,6 +57,14 @@ import com.mcas.core.api.EveningInput
 import com.mcas.core.api.UsualMealEntryInput
 import com.mcas.core.api.UsualMealInput
 import com.mcas.core.api.TimelineDto
+import com.mcas.core.api.TrialCheckDto
+import com.mcas.core.api.TrialDayInput
+import com.mcas.core.api.TrialEndInput
+import com.mcas.core.api.TrialGroupDto
+import com.mcas.core.api.TrialInput
+import com.mcas.core.api.TrialReportDto
+import com.mcas.core.api.TrialStartInput
+import com.mcas.core.api.TrialVerdictInput
 import com.mcas.core.api.StandTestDto
 import com.mcas.core.api.StandTestEvaluationDto
 import com.mcas.core.api.StandTestInput
@@ -89,6 +97,8 @@ val apiTypeRoots: List<KSerializer<*>> = listOf(
     ContainerInput.serializer(), FoodInput.serializer(), TagInput.serializer(), MedicationDefInput.serializer(),
     DrinkInput.serializer(), MealInput.serializer(), MedicationEntryInput.serializer(), DayTagInput.serializer(),
     UsualMealInput.serializer(), UsualMealEntryInput.serializer(), EveningInput.serializer(), EveningDto.serializer(),
+    TrialInput.serializer(), TrialStartInput.serializer(), TrialEndInput.serializer(), TrialDayInput.serializer(), TrialVerdictInput.serializer(),
+    TrialGroupDto.serializer(), TrialReportDto.serializer(), TrialCheckDto.serializer(),
     NightEntryInput.serializer(), ChangeLogDto.serializer(), BackupDto.serializer(), ImportReportDto.serializer(),
     SymptomDefInput.serializer(), SymptomEntryInput.serializer(), EpisodeInput.serializer(), EpisodeSummaryDto.serializer(),
     TimelineDto.serializer(), TriggerReportDto.serializer(), TriggerDetailDto.serializer(), DayReportDto.serializer(),

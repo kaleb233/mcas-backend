@@ -3,7 +3,7 @@
   "info": {
     "title": "MCAS Tracker Server API",
     "version": "1",
-    "description": "REST API of the self-hosted MCAS Tracker Server – the contract for the web app and the mobile client.\n\n- Errors come as `ErrorDto` with a stable code in `error`: `validation`, `bad_request`, `base_rev_required`, `password_too_short`, `invalid_backup`, `invalid_import`, `invalid_code`, `unauthorized`, `invalid_credentials`, `device_revoked`, `csrf`, `device_forbidden`, `device_only`, `not_found`, `file_missing`, `no_thumbnail`, `stale`, `in_use`, `id_conflict`, `deleted`, `epoch_changed`, `schedule_overlap`, `challenge_active`, `safety_confirmation_required`, `no_verdict`, `setup_done`, `backup_older`, `too_large`, `file_too_large`, `unsupported_file_type`, `rate_limited`, `storage_full`, `internal`.\n- Writes need the header `X-Requested-With: mcas`. Updates and deletes send the `rev` the client last saw as `baseRev`.\n- Clients may create rows with their own UUID (`id`) and send `X-Mcas-Merge: fields`, so a repeated request or a\n  stale `baseRev` is merged field by field instead of failing.\n- Timestamps are epoch milliseconds, dates `YYYY-MM-DD`; responses always contain every field, including nulls.",
+    "description": "REST API of the self-hosted MCAS Tracker Server – the contract for the web app and the mobile client.\n\n- Errors come as `ErrorDto` with a stable code in `error`: `validation`, `bad_request`, `base_rev_required`, `password_too_short`, `invalid_backup`, `invalid_import`, `invalid_code`, `unauthorized`, `invalid_credentials`, `device_revoked`, `csrf`, `device_forbidden`, `device_only`, `not_found`, `file_missing`, `no_thumbnail`, `stale`, `in_use`, `id_conflict`, `deleted`, `epoch_changed`, `schedule_overlap`, `challenge_active`, `trial_overlap`, `trial_plan`, `safety_confirmation_required`, `no_verdict`, `setup_done`, `backup_older`, `too_large`, `file_too_large`, `unsupported_file_type`, `rate_limited`, `storage_full`, `internal`.\n- Writes need the header `X-Requested-With: mcas`. Updates and deletes send the `rev` the client last saw as `baseRev`.\n- Clients may create rows with their own UUID (`id`) and send `X-Mcas-Merge: fields`, so a repeated request or a\n  stale `baseRev` is merged field by field instead of failing.\n- Timestamps are epoch milliseconds, dates `YYYY-MM-DD`; responses always contain every field, including nulls.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -35,6 +35,9 @@
     },
     {
       "name": "Challenges"
+    },
+    {
+      "name": "Trials"
     },
     {
       "name": "Catalog"
@@ -2649,6 +2652,509 @@
         "summary": "Take the user's verdict over as the food's tolerance",
         "tags": [
           "Challenges"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyVerdictInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "no_verdict",
+          "stale"
+        ]
+      }
+    },
+    "/api/trials": {
+      "get": {
+        "operationId": "getTrials",
+        "summary": "All trials by what is tried, the latest first, and what they say together",
+        "tags": [
+          "Trials"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrialGroupDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postTrials",
+        "summary": "Create a trial",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "trial_overlap",
+          "trial_plan",
+          "safety_confirmation_required",
+          "id_conflict",
+          "deleted"
+        ]
+      }
+    },
+    "/api/trials/{id}": {
+      "put": {
+        "operationId": "putTrialsById",
+        "summary": "Update a trial (send baseRev)",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "trial_overlap",
+          "trial_plan",
+          "safety_confirmation_required",
+          "base_rev_required",
+          "stale"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteTrialsById",
+        "summary": "Delete a trial (tombstone)",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "baseRev",
+            "in": "query",
+            "required": true,
+            "description": "The rev the client last saw",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "base_rev_required",
+          "stale",
+          "in_use"
+        ]
+      }
+    },
+    "/api/trials/check": {
+      "get": {
+        "operationId": "getTrialsCheck",
+        "summary": "What is to be known before something is tried (never writes)",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FOOD",
+                "MEDICATION",
+                "DOSE",
+                "OMIT",
+                "HABIT"
+              ]
+            }
+          },
+          {
+            "name": "foodItemId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "medicationDefId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialCheckDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/trials/{id}/report": {
+      "get": {
+        "operationId": "getTrialsByIdReport",
+        "summary": "A trial and all others of the same thing, day by day and compared with the days around them",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/trials/{id}/end": {
+      "post": {
+        "operationId": "postTrialsByIdEnd",
+        "summary": "End a trial before the day planned",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialEndInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/trials/{id}/days/{date}": {
+      "put": {
+        "operationId": "putTrialsByIdDaysByDate",
+        "summary": "Say that the person did without on a day of the trial, or not",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialDayInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/trials/{id}/verdict": {
+      "put": {
+        "operationId": "putTrialsByIdVerdict",
+        "summary": "What the person says came of a trial that is over",
+        "tags": [
+          "Trials"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialVerdictInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-error-codes": [
+          "stale"
+        ]
+      }
+    },
+    "/api/trials/{id}/apply-verdict": {
+      "post": {
+        "operationId": "postTrialsByIdApplyVerdict",
+        "summary": "Take the person's verdict over as the food's tolerance",
+        "tags": [
+          "Trials"
         ],
         "parameters": [
           {
@@ -6597,6 +7103,15 @@
               "null"
             ],
             "format": "int64"
+          },
+          "safetyConfirmedFor": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -6732,6 +7247,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SafetyReasonDto"
+            }
+          },
+          "known": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         },
@@ -7424,6 +7945,12 @@
             "items": {
               "$ref": "#/components/schemas/DayUsualMealDto"
             }
+          },
+          "trials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialDayDto"
+            }
           }
         },
         "required": [
@@ -8007,6 +8534,18 @@
               "$ref": "#/components/schemas/ChallengeDto"
             }
           },
+          "trials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialGroupDto"
+            }
+          },
+          "medicationTrials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialDto"
+            }
+          },
           "foods": {
             "$ref": "#/components/schemas/ReportFoodsDto"
           },
@@ -8039,6 +8578,8 @@
           "tryptase",
           "triggers",
           "challenges",
+          "trials",
+          "medicationTrials",
           "foods",
           "standTests",
           "photos"
@@ -11342,6 +11883,12 @@
               "string",
               "null"
             ]
+          },
+          "trialId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12326,6 +12873,12 @@
           "rev": {
             "type": "integer",
             "format": "int64"
+          },
+          "trialId": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -12595,6 +13148,64 @@
           "symptomDefId"
         ]
       },
+      "SyncChallengeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "foodItemId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncChallengeStepDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "foodItemId",
+          "startDate",
+          "status",
+          "steps"
+        ]
+      },
+      "SyncChallengeStepDto": {
+        "type": "object",
+        "properties": {
+          "dayOffset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "time": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "mealEntryId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SyncPageDto": {
         "type": "object",
         "properties": {
@@ -12620,6 +13231,21 @@
             "items": {
               "$ref": "#/components/schemas/SyncRowDto"
             }
+          },
+          "challenges": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SyncChallengeDto"
+            }
+          },
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -13335,6 +13961,12 @@
             "items": {
               "$ref": "#/components/schemas/StandingIntakeDto"
             }
+          },
+          "trials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialDayDto"
+            }
           }
         },
         "required": [
@@ -13350,6 +13982,776 @@
           "dailyLogs",
           "shiftedNightIds",
           "vitals"
+        ]
+      },
+      "TrialCheckDto": {
+        "type": "object",
+        "properties": {
+          "safety": {
+            "$ref": "#/components/schemas/ChallengeSafetyDto"
+          },
+          "trials": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "overlaps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "freeDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "freeDaysAfter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "challenge": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "safety",
+          "trials",
+          "overlaps",
+          "freeDays",
+          "challenge"
+        ]
+      },
+      "TrialClearSignDto": {
+        "type": "object",
+        "properties": {
+          "sign": {
+            "type": "string"
+          },
+          "worse": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sign",
+          "worse"
+        ]
+      },
+      "TrialDayDto": {
+        "type": "object",
+        "properties": {
+          "trial": {
+            "$ref": "#/components/schemas/TrialDto"
+          },
+          "date": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "done": {
+            "type": "boolean"
+          },
+          "byHand": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "logged": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "trial",
+          "date",
+          "number",
+          "day",
+          "days",
+          "done",
+          "timestamp"
+        ]
+      },
+      "TrialDayInput": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "done"
+        ]
+      },
+      "TrialDayValuesDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          },
+          "energy": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "thirst": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "night": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "complaints": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "required": [
+          "date",
+          "part",
+          "energy",
+          "thirst",
+          "night",
+          "complaints"
+        ]
+      },
+      "TrialDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "foodItemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "medicationDefId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "times": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "beginsAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "endsAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skippedDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safetyConfirmedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rev": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "foodItemId",
+          "medicationDefId",
+          "title",
+          "dose",
+          "times",
+          "everyDays",
+          "startDate",
+          "endDate",
+          "beginsAt",
+          "endsAt",
+          "amount",
+          "time",
+          "skippedDates",
+          "verdict",
+          "safetyConfirmedAt",
+          "held",
+          "comment",
+          "rev",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TrialEndInput": {
+        "type": "object",
+        "properties": {
+          "lastDate": {
+            "type": "string"
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "lastDate"
+        ]
+      },
+      "TrialGroupDto": {
+        "type": "object",
+        "properties": {
+          "trials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialDto"
+            }
+          },
+          "trialId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "resultOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comparable": {
+            "type": "boolean"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TrialResultDto"
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safety": {
+            "$ref": "#/components/schemas/ChallengeSafetyDto"
+          }
+        },
+        "required": [
+          "trials",
+          "trialId",
+          "state",
+          "result",
+          "verdict",
+          "safety"
+        ]
+      },
+      "TrialInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "foodItemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "medicationDefId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dose": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "times": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "everyDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "beginsAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "endsAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skippedDates": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "safetyConfirmedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "safetyConfirmedFor": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "held": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialStartInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "startDate",
+          "endDate"
+        ]
+      },
+      "TrialNumbersDto": {
+        "type": "object",
+        "properties": {
+          "sign": {
+            "type": "string"
+          },
+          "trial": {
+            "$ref": "#/components/schemas/TrialSignDaysDto"
+          },
+          "around": {
+            "$ref": "#/components/schemas/TrialSignDaysDto"
+          }
+        },
+        "required": [
+          "sign",
+          "trial",
+          "around"
+        ]
+      },
+      "TrialOtherDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "refId": {
+            "type": "string"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "date",
+          "refId"
+        ]
+      },
+      "TrialPartDto": {
+        "type": "object",
+        "properties": {
+          "trialId": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialDayValuesDto"
+            }
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialNumbersDto"
+            }
+          },
+          "critical": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyReasonDto"
+            }
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialOtherDto"
+            }
+          },
+          "alike": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "trialId",
+          "days",
+          "numbers",
+          "critical",
+          "others"
+        ]
+      },
+      "TrialReportDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/TrialGroupDto"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialPartDto"
+            }
+          }
+        },
+        "required": [
+          "group",
+          "parts"
+        ]
+      },
+      "TrialResultDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "signs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "leading": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "clear": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialClearSignDto"
+            }
+          },
+          "trials": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "TrialSignDaysDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mean": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "more": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "less": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "days",
+          "mean",
+          "more",
+          "less"
+        ]
+      },
+      "TrialStartInput": {
+        "type": "object",
+        "properties": {
+          "safetyConfirmed": {
+            "type": "boolean"
+          },
+          "safetyConfirmedFor": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "TrialVerdictInput": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "baseRev": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "verdict"
         ]
       },
       "TriggerCandidateDto": {

@@ -10,6 +10,7 @@ import com.mcas.core.api.ScheduleDto
 import com.mcas.core.api.ScheduleInput
 import com.mcas.core.api.ScheduleResumeInput
 import com.mcas.core.api.ScheduleStopInput
+import com.mcas.core.api.StandingIntakeDto
 import com.mcas.core.api.badRequest
 import com.mcas.core.api.conflict
 import com.mcas.core.api.notFound
@@ -21,14 +22,12 @@ import com.mcas.core.store.Stored
 import com.mcas.core.store.Tables
 import com.mcas.core.store.Values
 import com.mcas.core.store.queryOne
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.longOrNull
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeParseException
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Regular medication: one row per phase, a stretch of days with a fixed dose and, for the standing medication
@@ -69,7 +68,7 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
             val old = store.get(conn, spec, id)?.toPhase()
             fun changed(phase: Phase) = phase.copy(
                 dose = Validation.range(input.dose, "dose", Rules.DOSE),
-                times = input.times?.let(::times) ?: phase.times,
+                times = input.times?.let(Validation::clockTimes) ?: phase.times,
                 everyDays = Validation.range(input.everyDays?.toLong(), "everyDays", Rules.EVERY_DAYS)?.toInt() ?: phase.everyDays,
                 rampUpDays = Validation.range(input.rampUpDays?.toLong(), "rampUpDays", Rules.RAMP_UP_DAYS)?.toInt(),
                 comment = Validation.text(input.comment, "comment", Rules.COMMENT_MAX),
@@ -105,14 +104,9 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
      */
     fun delete(id: String, baseRev: Long?) = db.write { conn ->
         if (!entries.startDelete(conn, spec, id, baseRev)) return@write
-        val source = WriteContext.current.source
         val medication = store.get(conn, spec, id)!!.data["medicationDefId"] as String
-        store.tombstone(conn, spec, id, source)
-        val left = phases(conn, medication).map { it.toPhase() }
-        for (row in store.list(conn, exceptions, "deleted = 0 AND medicationDefId = ?", listOf(medication))) {
-            val day = LocalDate.parse(row.data["date"] as String)
-            if (left.none { it.covers(day) }) store.tombstone(conn, exceptions, row.id, source)
-        }
+        store.tombstone(conn, spec, id, WriteContext.current.source)
+        forget(conn, medication) { true }
     }
 
     /** Switches [medication] off; answers with its phases. */
@@ -121,8 +115,9 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
         val resumeOn = input.resumeOn?.let { LocalDate.parse(Validation.date(it, "resumeOn")) }
         if (resumeOn != null && resumeOn <= SchedulePlan.date(at, zone)) badRequest(ErrorCodes.VALIDATION, "resumeOn must be a later day")
         if (resumeOn != null && input.ended) badRequest(ErrorCodes.VALIDATION, "what has ended does not come back")
-        return plan(medication, input.baseRev, input.newId) { _, phases, plannedEnd ->
-            SchedulePlan.stop(phases, at, resumeOn, input.ended, zone, plannedEnd) ?: badRequest(ErrorCodes.VALIDATION, "nothing is taken in that time")
+        return plan(medication, input.baseRev, input.newId) { conn, phases, plannedEnd ->
+            val due = intakes(conn, medication, phases, SchedulePlan.date(at, zone)).takeIf { day -> day.any { it.trialId != null } }?.map { it.timestamp }
+            SchedulePlan.stop(phases, at, resumeOn, input.ended, zone, plannedEnd, due) ?: badRequest(ErrorCodes.VALIDATION, "nothing is taken in that time")
         }
     }
 
@@ -131,7 +126,10 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
         val at = moment(input.at)
         return plan(medication, input.baseRev, input.newId) { conn, phases, plannedEnd ->
             val after = SchedulePlan.resume(phases, at, zone, plannedEnd)
-            for ((day, time) in SchedulePlan.missed(phases, after, at, zone)) leaveOut(conn, medication, day, time)
+            SchedulePlan.offSince(phases, after)?.let { off ->
+                val missed = intakes(conn, medication, after, SchedulePlan.date(off, zone)).filter { it.timestamp in off until at }
+                for (intake in missed) leaveOut(conn, medication, LocalDate.parse(intake.date), LocalTime.parse(intake.time))
+            }
             after
         }
     }
@@ -142,7 +140,7 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
      */
     fun note(input: IntakeExceptionInput): IntakeExceptionDto {
         val date = Validation.date(input.date)
-        val time = time(input.time)
+        val time = Validation.clockTime(input.time, "time")
         val dose = if (input.taken) Validation.range(input.dose, "dose", Rules.DOSE) else null
         var values: Row = mapOf("taken" to input.taken, "dose" to dose)
         return db.write { conn ->
@@ -175,6 +173,10 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
         return store.get(conn, exceptions, id)!!
     }
 
+    /** The intakes of [day] as [phases] and what is tried that day plan them. */
+    private fun intakes(conn: Sql, medication: String, phases: List<Phase>, day: LocalDate): List<StandingIntakeDto> =
+        StandingIntakes.of(medication, phases, emptyList(), day, day, zone, Trials.withMedication(conn, day, day).filter { it.medicationDefId == medication })
+
     /** What was due while the medication was off was not taken, unless the person has noted something about it. */
     private fun leaveOut(conn: Sql, medication: String, day: LocalDate, time: LocalTime) {
         val noted = store.get(conn, exceptions, Ids.intakeId(medication, day.toString(), time.toString()))?.takeUnless { it.deleted }
@@ -200,6 +202,20 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
                 save(conn, medication, before, after, listOf(id))
             }
             phases(conn, medication).map { it.toScheduleDto() }
+        }
+    }
+
+    /**
+     * Deletes what was noted about intakes of [medication] on [days] for which nothing is planned any more, neither by a phase
+     * nor by a trial: a note is about a planned intake.
+     */
+    internal fun forget(conn: Sql, medication: String, days: (LocalDate) -> Boolean) {
+        val source = WriteContext.current.source
+        val planned = phases(conn, medication).map { it.toPhase() }
+        val tried = Trials.all(conn).filter { it.kind == Rules.Trials.MEDICATION && it.medicationDefId == medication }
+        for (row in store.list(conn, exceptions, "deleted = 0 AND medicationDefId = ?", listOf(medication))) {
+            val day = LocalDate.parse(row.data["date"] as String)
+            if (days(day) && planned.none { it.covers(day) } && tried.none { it.covers(day) }) store.tombstone(conn, exceptions, row.id, source)
         }
     }
 
@@ -239,7 +255,7 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
         "timesPerDay" to phase.timesPerDay?.toLong(),
         "rampUpDays" to phase.rampUpDays?.toLong(),
         "comment" to phase.comment,
-        "times" to json(phase.times),
+        "times" to clockJson(phase.times),
         "everyDays" to phase.everyDays.toLong(),
         "countsFrom" to phase.countsFrom,
         "countsUntil" to phase.countsUntil,
@@ -252,7 +268,7 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
         val start = Validation.date(input.startDate, "startDate")
         val end = input.endDate?.let { Validation.date(it, "endDate") }
         if (end != null && end < start) badRequest(ErrorCodes.VALIDATION, "endDate must not be before startDate")
-        val times = input.times?.let(::times) ?: current?.toPhase()?.times.orEmpty()
+        val times = input.times?.let(Validation::clockTimes) ?: current?.toPhase()?.times.orEmpty()
         return mapOf(
             "medicationDefId" to input.medicationDefId,
             "startDate" to start,
@@ -261,7 +277,7 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
             "timesPerDay" to perDay(times, input.timesPerDay)?.toLong(),
             "rampUpDays" to Validation.range(input.rampUpDays?.toLong(), "rampUpDays", Rules.RAMP_UP_DAYS),
             "comment" to Validation.text(input.comment, "comment", Rules.COMMENT_MAX),
-            "times" to json(times),
+            "times" to clockJson(times),
             "everyDays" to (Validation.range(input.everyDays?.toLong(), "everyDays", Rules.EVERY_DAYS) ?: current?.data?.get("everyDays") ?: 1L),
             "countsFrom" to (input.countsFrom?.let { moment(it, "countsFrom") } ?: current?.data?.get("countsFrom") ?: 0L),
             "countsUntil" to (input.countsUntil?.let { moment(it, "countsUntil") } ?: current?.data?.get("countsUntil") ?: 0L),
@@ -272,20 +288,6 @@ class ScheduleService(private val db: SqlDatabase, private val store: RowStore, 
     /** With clock times their number counts, whatever a client says. */
     private fun perDay(times: List<LocalTime>, given: Int?): Int? =
         if (times.isNotEmpty()) times.size else Validation.range(given?.toLong(), "timesPerDay", Rules.INTAKES_PER_DAY)?.toInt()
-
-    private fun times(values: List<String>): List<LocalTime> {
-        if (values.size > Rules.INTAKES_PER_DAY.last) badRequest(ErrorCodes.VALIDATION, "too many times")
-        return values.map(::time).distinct().sorted()
-    }
-
-    private fun time(value: String): LocalTime = try {
-        if (value.length != 5) badRequest(ErrorCodes.VALIDATION, "times must be HH:mm")
-        LocalTime.parse(value)
-    } catch (_: DateTimeParseException) {
-        badRequest(ErrorCodes.VALIDATION, "times must be HH:mm")
-    }
-
-    private fun json(times: List<LocalTime>) = JsonArray(times.map { JsonPrimitive(it.toString()) })
 
     /** 0 is "never" or "not"; anything else a moment. */
     private fun moment(value: Long, field: String): Long = if (value == 0L) 0L else Validation.timestamp(value, field)

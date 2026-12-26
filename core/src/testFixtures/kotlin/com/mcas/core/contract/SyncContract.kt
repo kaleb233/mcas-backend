@@ -3,8 +3,10 @@ package com.mcas.core.contract
 import com.mcas.core.Ids
 import com.mcas.core.SeedCatalog
 import com.mcas.core.api.ApiException
+import com.mcas.core.api.ChallengeSafetyDto
 import com.mcas.core.api.Endpoints
 import com.mcas.core.api.ErrorCodes
+import com.mcas.core.api.McasJson
 import com.mcas.core.api.ScheduleChangeInput
 import com.mcas.core.api.ScheduleStopInput
 import com.mcas.core.api.SyncPageDto
@@ -12,6 +14,10 @@ import com.mcas.core.api.SyncPushInput
 import com.mcas.core.api.SyncPushResultDto
 import com.mcas.core.api.SyncResultDto
 import com.mcas.core.api.SyncWriteDto
+import com.mcas.core.api.TrialDayInput
+import com.mcas.core.api.TrialEndInput
+import com.mcas.core.api.TrialInput
+import com.mcas.core.api.TrialStartInput
 import com.mcas.core.store.Migrations
 import com.mcas.core.store.SqlDatabase
 import com.mcas.core.store.TableSpec
@@ -25,11 +31,9 @@ import com.mcas.core.sync.SyncSide
 import com.mcas.core.sync.SyncSide.PHONE
 import com.mcas.core.sync.SyncSide.SERVER
 import com.mcas.core.sync.run
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -37,6 +41,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /** One case of [SyncContract]. [check] gets [SyncContract.DATABASES] databases on the latest schema; it empties them. */
 class SyncCase internal constructor(val name: String, val check: (List<SqlDatabase>) -> Unit) {
@@ -52,8 +61,8 @@ object SyncContract {
     /** The server's database and those of up to three phones. */
     const val DATABASES = 4
 
-    private fun case(name: String, phones: Int = 1, skew: Long = 0, check: SyncWorld.() -> Unit) =
-        SyncCase(name) { databases -> SyncWorld(databases, phones) { skew }.check() }
+    private fun case(name: String, phones: Int = 1, skew: Long = 0, zone: ZoneId = SYNC_ZONE, check: SyncWorld.() -> Unit) =
+        SyncCase(name) { databases -> SyncWorld(databases, phones, zone) { skew }.check() }
 
     val cases: List<SyncCase> = listOf(
         case("what only one side changed reaches the other") { oneSided() },
@@ -100,6 +109,17 @@ object SyncContract {
         case("a planned intake that went differently is one row everywhere") { intakes() },
         case("what was noted about intakes moves along when medications become one") { movedNotes() },
         case("a usual meal entered on both sides is one entry") { usualMeals() },
+        case("a trial takes its plan along, whoever starts or ends it") { trials() },
+        case("what one side knows to be severe holds back what the other has planned") { severe() },
+        case("held back by one side, a trial stays so until the person plans it anew") { heldBack() },
+        case("a trial planned anew begins, whatever the other side made of the old plan") { plannedAnew() },
+        case("what the person says a doctor knows goes with the thing it is about") { doctorsWord() },
+        case("a phone hears how food challenges went, and a doctor's word is about what it showed") { toldOnThePhone() },
+        case("a doctor's word from a phone whose clock is behind", skew = -3 * 3_600_000L) { slowClock() },
+        case("a trial held back does not begin because the two sides changed different things about it") { changedOnBothSides() },
+        case("far from home, a phone comes to the same reasons as its server", zone = ZoneId.of("Asia/Tokyo")) { farFromHome() },
+        case("far from home the other way", zone = ZoneId.of("America/New_York")) { farFromHome() },
+        case("what is tried on both sides is asked, the days left out add up") { triedOnBothSides() },
         case("what was noted about intakes goes with the phase") { deletedPhase() },
         case("a phase that was set up again keeps its notes") { replacedPhase() },
         case("notes stay or go with their medication and are never asked alone") { notesOfAMedication() },
@@ -117,6 +137,7 @@ object SyncContract {
         SyncHistory("a server restored from a backup", phones = 2, restore = true),
         SyncHistory("a phone and a server that both have data", ownData = true, loss = 0.1),
         SyncHistory("a bad connection and always the same rows", phones = 2, loss = 0.5, fewRows = true),
+        SyncHistory("a phone that is far from home", zone = ZoneId.of("Asia/Tokyo")),
     )
 
     /** Plays [runs] random histories, the first with [seed]; the same seed gives the same history. */
@@ -233,6 +254,10 @@ object SyncContract {
                 "countsUntil" to 1_795_200_000_000L, "paused" to true,
             ),
             Tables.intakeExceptions to arrayOf("medicationDefId" to medication, "date" to "2026-11-05", "time" to "08:00", "taken" to true, "dose" to 5.0),
+            Tables.trials to arrayOf<Pair<String, Any?>>(
+                "kind" to "FOOD", "title" to null, "foodItemId" to food, "startDate" to "2026-11-02", "endDate" to "2026-11-06", "amount" to "1 Portion", "time" to "08:00",
+                "skippedDates" to listOf("2026-11-03", "2026-11-04"), "verdict" to "TOLERATED", "comment" to "mit Milch",
+            ),
             Tables.vitalEntries to arrayOf("position" to "SUPINE", "heartRate" to 66, "systolic" to 118, "diastolic" to 76, "spo2" to 98, "comment" to "liegend"),
             Tables.profile to arrayOf<Pair<String, Any?>>(
                 "name" to "Erika Muster", "birthDate" to "1990-05-01", "bloodType" to "0+", *documents("1"), "emergencyPlan" to "Plan",
@@ -278,6 +303,10 @@ object SyncContract {
                 "times" to clock(), "everyDays" to 1, "countsFrom" to 0L, "countsUntil" to 0L, "paused" to false,
             ),
             Tables.intakeExceptions to arrayOf("taken" to false, "dose" to null),
+            Tables.trials to arrayOf(
+                "foodItemId" to other, "startDate" to "2026-11-03", "endDate" to "2026-11-03", "amount" to null, "time" to null, "skippedDates" to emptyList<String>(),
+                "verdict" to null, "comment" to null,
+            ),
             Tables.vitalEntries to arrayOf(
                 "date" to "2026-11-21", "timestamp" to 1_795_300_000_000L, "position" to "STANDING", "heartRate" to 90, "systolic" to null,
                 "diastolic" to null, "spo2" to null, "comment" to null,
@@ -312,6 +341,19 @@ object SyncContract {
         phone.sync()
         for ((spec, fields) in first) assertFields(server, spec, ids.getValue(spec), fields)
         assertInStep()
+
+        // What nobody enters, because core knows it when a trial is started, ended or confirmed, and holds it back.
+        val trial = ids.getValue(Tables.trials)
+        val known = arrayOf<Pair<String, Any?>>(
+            "beginsAt" to 1_793_610_000_000L, "endsAt" to 1_793_960_000_000L, "safetyConfirmedAt" to 1_793_600_000_000L, "safetyConfirmedFor" to listOf("$episode:3"), "held" to true,
+        )
+        val unknown = arrayOf<Pair<String, Any?>>("beginsAt" to null, "endsAt" to null, "safetyConfirmedAt" to null, "safetyConfirmedFor" to emptyList<String>(), "held" to false)
+        for ((side, other) in listOf(phone to server, server to phone)) for (fields in listOf(known, unknown)) {
+            side.put(Tables.trials, *fields, id = trial)
+            phone.sync()
+            assertFields(other, Tables.trials, trial, fields)
+            assertInStep()
+        }
     }
 
     private fun SyncWorld.lists() {
@@ -541,7 +583,7 @@ object SyncContract {
     private fun SyncWorld.inUse() {
         val foods = List(3) { server.create(Tables.foodItems, "name" to "Speise $it") }
         phone.sync()
-        // Food challenges stay on the server; the phone cannot know that they use an entry.
+        // Food challenges stay on the server; what the phone hears of them is not that they use an entry.
         for (id in foods) server.put(Tables.foodChallenges, "foodItemId" to id, "startDate" to today, "status" to "PLANNED")
         for (id in foods) phone.delete(Tables.foodItems, id)
         phone.sync()
@@ -1141,9 +1183,11 @@ object SyncContract {
                 sql.exec("UPDATE sync_rows SET base = json_set(base, '$.data.$field', $noted) WHERE tbl = '$asked'")
             }
             sql.exec("DROP TABLE usual_meals")
+            sql.exec("DROP TABLE trials")
+            sql.exec("ALTER TABLE food_challenges DROP COLUMN safetyConfirmedFor")
             sql.exec("UPDATE sync_state SET value = '9:the version before' WHERE key = 'loaded'")
             sql.exec("UPDATE $asked SET energyLevel = 2, rev = rev + 100000 WHERE id = ?", changed)
-            Migrations.split(Migrations.script("V10__evening.sql")).forEach { sql.exec(it) }
+            for (script in listOf("V10__evening.sql", "V11__trials.sql")) Migrations.split(Migrations.script(script)).forEach { sql.exec(it) }
         }
         phone.sync()
         phone.assertNoQuestions()
@@ -1516,6 +1560,653 @@ object SyncContract {
         val theirs = server.create(Tables.foodItems, "name" to "Milch")
         phone.sync()
         assertEquals(listOf(theirs), server.value(Tables.usualMeals, shake, "foodIds"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.trials() {
+        val medication = server.create(Tables.medicationDefs)
+        val usual = server.create(
+            Tables.medicationSchedules, "medicationDefId" to medication, "startDate" to "2026-11-01", "dose" to 20.0, "times" to JsonArray(listOf(JsonPrimitive("22:00"))),
+            "countsFrom" to 1_793_600_000_000L,
+        )
+        phone.sync()
+        // Another dose from today on, started on the phone: one row beside the plan.
+        val id = newId()
+        val trial = TrialInput("DOSE", medicationDefId = medication, dose = 40.0, times = listOf("21:00"), startDate = "2026-12-01", endDate = "2026-12-05", id = id, start = TrialStartInput())
+        phone.call(Endpoints.trials.create, trial)
+        assertFalse(phone.sync(object : Net() { override fun answering(answer: SyncPushResultDto) = throw Lost() }))
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf(1, 1), listOf(server, phone).map { side -> side.all(SyncWorld.table(Tables.medicationSchedules)).size })
+        fun taken(side: SyncWorld.Side, day: String) = side.call(Endpoints.day, Unit, SyncWorld.Call(mapOf("date" to day))).standing.map { it.time to it.dose }
+        assertEquals(listOf("21:00" to 40.0), taken(server, "2026-12-02"))
+        assertInStep()
+
+        // Left out on one day here, and ended there.
+        phone.call(Endpoints.setTrialDay, TrialDayInput(done = false, baseRev = phone.stored(Tables.trials, id)!!.rev), SyncWorld.Call(mapOf("id" to id, "date" to "2026-12-02")))
+        phone.sync()
+        assertEquals(listOf("22:00" to 20.0), taken(server, "2026-12-02"))
+        server.call(Endpoints.endTrial, TrialEndInput("2026-12-03", server.stored(Tables.trials, id)!!.rev), SyncWorld.Call(mapOf("id" to id)))
+        phone.sync()
+        assertEquals("2026-12-03" to listOf("2026-12-02"), phone.value(Tables.trials, id, "endDate") to phone.value(Tables.trials, id, "skippedDates"))
+        assertEquals(listOf(listOf("21:00" to 40.0), listOf("22:00" to 20.0)), listOf("2026-12-03", "2026-12-04").map { taken(phone, it) })
+        assertInStep()
+        assertTrue(phone.isLive(Tables.medicationSchedules, usual))
+        // Two of them on the same days, each started without knowing of the other: both stay, and the person sees them.
+        val (here, there) = newId() to newId()
+        phone.call(Endpoints.trials.create, trial.copy(startDate = "2026-12-10", endDate = "2026-12-12", id = here))
+        server.call(Endpoints.trials.create, trial.copy(kind = "OMIT", dose = null, times = null, startDate = "2026-12-11", endDate = "2026-12-14", id = there))
+        phone.sync()
+        phone.assertNoQuestions()
+        assertInStep()
+        assertTrue(server.isLive(Tables.trials, here) && phone.isLive(Tables.trials, there))
+        // It is about the medication: that cannot go while the trial is there.
+        assertEquals(ErrorCodes.IN_USE, assertFailsWith<ApiException> { phone.delete(Tables.medicationDefs, medication) }.code)
+
+        // Started and ended today: the moments travel along, in both directions.
+        val now = newId()
+        phone.call(Endpoints.trials.create, TrialInput("HABIT", title = "Spazieren", startDate = today, endDate = today, id = now, start = TrialStartInput()))
+        phone.sync()
+        val began = assertNotNull(phone.value(Tables.trials, now, "beginsAt"))
+        assertEquals(began, server.value(Tables.trials, now, "beginsAt"))
+        server.call(Endpoints.endTrial, TrialEndInput(today, server.stored(Tables.trials, now)!!.rev), SyncWorld.Call(mapOf("id" to now)))
+        phone.sync()
+        val ended = assertNotNull(server.value(Tables.trials, now, "endsAt"))
+        assertEquals(listOf(today, ended), listOf("endDate", "endsAt").map { phone.value(Tables.trials, now, it) })
+        assertInStep()
+    }
+
+    private fun SyncWorld.severe() {
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        phone.sync()
+        // The web app knows of a severe reaction to it. The phone has no connection and plans the next trial, without a word.
+        server.create(Tables.mealEntries, "date" to "2026-11-28", "timestamp" to 1_795_860_000_000L, "foodIds" to listOf(oats))
+        val reaction = server.create(Tables.episodes, "date" to "2026-11-28", "startTime" to 1_795_863_600_000L, "grade" to 4)
+        val id = newId()
+        val trial = TrialInput("FOOD", foodItemId = oats, startDate = "2026-12-02", endDate = "2026-12-04", id = id, start = TrialStartInput())
+        assertEquals(ErrorCodes.SAFETY_CONFIRMATION_REQUIRED, assertFailsWith<ApiException> { server.call(Endpoints.trials.create, trial) }.code)
+        phone.call(Endpoints.trials.create, trial)
+        fun states() = listOf(server, phone).map { it.call(Endpoints.trialList, Unit).single().state }
+        assertEquals("PLANNED", phone.call(Endpoints.trialList, Unit).single().state)
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf("HELD", "HELD"), states())
+        assertInStep()
+
+        // Planned anew with the word of a doctor it begins, on both sides.
+        fun anew(side: SyncWorld.Side, id: String, start: String, vararg said: Pair<String, Any?>) = side.edit(Tables.trials, id, "startDate" to start, "endDate" to "2026-12-08", *said)
+        assertEquals(ErrorCodes.SAFETY_CONFIRMATION_REQUIRED, assertFailsWith<ApiException> { anew(phone, id, "2026-12-03") }.code)
+        anew(phone, id, "2026-12-03", "start" to doctorKnows())
+        phone.sync()
+        assertEquals(listOf("PLANNED", "PLANNED"), states())
+        assertInStep()
+
+        // The other way round: both know the plan, and the phone alone what happened. The web app writes it down, too.
+        server.delete(Tables.trials, id)
+        server.edit(Tables.episodes, reaction, "grade" to 2)
+        phone.sync()
+        val again = server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to oats, "startDate" to "2026-12-01", "endDate" to "2026-12-04")
+        phone.sync()
+        assertEquals(listOf("PLANNED", "PLANNED"), states())
+        for (side in listOf(phone, server)) side.create(Tables.episodes, "startTime" to now - 60_000, "grade" to 3, "suspectedFoodIds" to listOf(oats))
+        assertEquals(listOf("HELD", "HELD"), states())
+        phone.sync()
+        phone.assertNoQuestions()
+        assertInStep()
+        // Its first day is over: whatever is put right now, it did not begin.
+        pass(days = 3)
+        for (episode in server.all(SyncWorld.table(Tables.episodes)).keys) server.edit(Tables.episodes, episode, "grade" to 1)
+        phone.sync()
+        assertEquals(listOf("HELD", "HELD"), states())
+        assertEquals(true, phone.value(Tables.trials, again, "held"))
+        // And one that has begun without anybody knowing goes on, wherever something is entered since.
+        val later = phone.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to oats, "startDate" to "2026-12-05", "endDate" to "2026-12-08")
+        pass(days = 3)
+        server.create(Tables.episodes, "date" to "2026-11-28", "startTime" to 1_795_863_600_000L, "grade" to 4, "suspectedFoodIds" to listOf(oats))
+        phone.sync()
+        assertEquals(listOf(false, false), listOf(server, phone).map { it.value(Tables.trials, later, "held") })
+        assertInStep()
+    }
+
+    private fun SyncWorld.heldBack() {
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        fun plan(side: SyncWorld.Side, start: String, end: String = start) =
+            side.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to oats, "startDate" to start, "endDate" to end, "start" to doctorKnows(false))
+        fun held(id: String) = listOf(server, phone).map { it.value(Tables.trials, id, "held") }
+        val trial = plan(server, "2026-12-02", "2026-12-03")
+        phone.sync()
+
+        // Only the web app has food challenges: the phone does not know of this severe reaction before it hears of it there.
+        val step = buildJsonObject { put("dayOffset", 0); put("amount", "1 TL"); put("time", now); put("outcome", "SEVERE") }
+        val challenge = server.put(Tables.foodChallenges, "foodItemId" to oats, "startDate" to today, "steps" to JsonArray(listOf(step)))
+        server.create(Tables.mealEntries, "foodIds" to listOf(rice))
+        assertEquals(listOf<Any?>(true, false), held(trial))
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), held(trial))
+        assertInStep()
+        // Whatever is entered on the phone, that is no reason to let it begin; nor is its first day without a connection.
+        phone.create(Tables.mealEntries, "foodIds" to listOf(rice))
+        phone.sync()
+        pass(days = 2)
+        phone.create(Tables.mealEntries, "foodIds" to listOf(rice))
+        pass(days = 1)
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(true, true), held(trial))
+        assertInStep()
+        server.put(Tables.foodChallenges, id = challenge, deleted = true)
+        phone.sync()
+
+        // A plan that the server has not heard of yet, when the connection breaks after the phone has learned what happened.
+        server.create(Tables.mealEntries, "date" to "2026-12-01", "timestamp" to now - 3 * 86_400_000, "foodIds" to listOf(oats))
+        server.create(Tables.episodes, "date" to "2026-12-01", "startTime" to now - 3 * 86_400_000 + 3_600_000, "grade" to 4)
+        val second = plan(phone, "2026-12-05")
+        assertEquals(false, phone.value(Tables.trials, second, "held"))
+        assertFalse(phone.sync(object : Net() { override fun sending(input: SyncPushInput) = throw Lost() }))
+        assertEquals(true, phone.value(Tables.trials, second, "held"))
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), held(second))
+        assertInStep()
+
+        // Called off on one side, just when the other holds it back by itself: that is nothing to decide.
+        for ((holds, drops) in listOf(phone to server, server to phone)) {
+            val other = server.create(Tables.foodItems, "name" to "Birne")
+            val id = server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to other, "startDate" to "2026-12-08", "endDate" to "2026-12-08")
+            phone.sync()
+            holds.create(Tables.episodes, "startTime" to now - 60_000, "grade" to 3, "suspectedFoodIds" to listOf(other))
+            assertEquals(true, holds.value(Tables.trials, id, "held"))
+            drops.delete(Tables.trials, id)
+            phone.sync()
+            assertInStep()
+            assertFalse(server.isLive(Tables.trials, id))
+        }
+
+        // Without a common past, it is held back as soon as one side says so; nobody is asked about it.
+        val pear = server.create(Tables.foodItems, "name" to "Apfel")
+        val last = server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to pear, "startDate" to "2026-12-09", "endDate" to "2026-12-09")
+        phone.sync()
+        server.create(Tables.episodes, "startTime" to now - 60_000, "grade" to 3, "suspectedFoodIds" to listOf(pear))
+        phone.sync.startOver()
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), held(last))
+        assertInStep()
+
+        // Held back with what the phone has just sent, but the answer never came, and the person has changed it again since: they know what they
+        // had said before, so there is nothing to ask. That goes for a new one and for one that both sides had known as something else.
+        for ((known, date) in listOf(false to "2026-12-10", true to "2026-12-11")) {
+            val (plum, fig) = listOf("Pflaume $known", "Feige $known").map { server.create(Tables.foodItems, "name" to it) }
+            val changed = planned(plum, date..date).takeIf { known } ?: phone.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to fig, "startDate" to date, "endDate" to date)
+            if (known) phone.edit(Tables.trials, changed, "foodItemId" to fig, "amount" to "2 Portionen")
+            val busy = object : Net() {
+                // Entered in the web app at this very moment.
+                override fun sending(input: SyncPushInput) = reacts(server, fig).let { }
+
+                override fun answering(answer: SyncPushResultDto) = throw Lost()
+            }
+            assertFalse(phone.sync(busy))
+            assertEquals(listOf<Any?>(true, false), held(changed))
+            phone.edit(Tables.trials, changed, "amount" to "3 Portionen")
+            phone.sync()
+            phone.assertNoQuestions()
+            assertEquals("3 Portionen" to listOf<Any?>(true, true), server.value(Tables.trials, changed, "amount") to held(changed))
+            assertInStep()
+        }
+    }
+
+    /** A food that is planned to be eaten on [days], known on both sides. */
+    private fun SyncWorld.planned(food: String, days: ClosedRange<String>): String =
+        server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to food, "startDate" to days.start, "endDate" to days.endInclusive).also { phone.sync() }
+
+    private fun SyncWorld.day(n: Int): String = LocalDate.parse(today).plusDays(n.toLong()).toString()
+
+    /** Something severe came of eating [food]; it is entered right away and may still go [on]. */
+    private fun SyncWorld.reacts(side: SyncWorld.Side, food: String, on: Boolean = false): String =
+        side.create(Tables.episodes, "startTime" to now - 60_000, "endTime" to now.takeUnless { on }, "grade" to 3, "suspectedFoodIds" to listOf(food))
+
+    private fun SyncWorld.both(trial: String, field: String): List<Any?> = listOf(server, phone).map { it.value(Tables.trials, trial, field) }
+
+    private fun SyncWorld.plannedAnew() {
+        fun food(name: String) = server.create(Tables.foodItems, "name" to name)
+        fun SyncWorld.Side.planAnew(id: String, from: String, to: String) = edit(Tables.trials, id, "startDate" to from, "endDate" to to, "start" to doctorKnows())
+
+        // The phone has no connection. It holds back what was planned, and the person begins that very day. When the server hears of the
+        // reaction, it holds back the old plan, too.
+        val oats = food("Hafer")
+        val running = planned(oats, day(1)..day(3))
+        reacts(phone, oats)
+        assertEquals(true, phone.value(Tables.trials, running, "held"))
+        phone.planAnew(running, today, day(3))
+        val began = phone.value(Tables.trials, running, "beginsAt")
+        pass(days = 1)
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(running, "held"))
+        assertEquals(listOf(began, began), both(running, "beginsAt"))
+        assertInStep()
+        server.delete(Tables.trials, running)
+
+        // Planned anew for a later day.
+        val rice = food("Reis")
+        val later = planned(rice, day(1)..day(2))
+        reacts(phone, rice)
+        phone.planAnew(later, day(3), day(4))
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(later, "held"))
+        assertInStep()
+        server.delete(Tables.trials, later)
+
+        // The other way round: begun in the web app, while only the phone knows what happened.
+        val pear = food("Birne")
+        val byHand = planned(pear, day(2)..day(6))
+        reacts(phone, pear)
+        assertEquals(true, phone.value(Tables.trials, byHand, "held"))
+        server.edit(Tables.trials, byHand, "startDate" to today)
+        pass(days = 2)
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(byHand, "held"))
+        assertInStep()
+        server.delete(Tables.trials, byHand)
+
+        // While the person still has to say which days are right, it does not begin on those that it was held back on.
+        for (side in SyncSide.entries) {
+            val apple = food("Apfel $side")
+            val open = planned(apple, day(1)..day(2))
+            reacts(server, apple)
+            phone.sync()
+            assertEquals(listOf<Any?>(true, true), both(open, "held"))
+            server.planAnew(open, day(4), day(5))
+            phone.edit(Tables.trials, open, "endDate" to day(3))
+            phone.sync()
+            assertEquals(listOf<Any?>(false, true), both(open, "held"))
+            phone.sync.answer("trials", open, SyncAnswer.Fields(mapOf(phone.question().fields.single() to side)))
+            phone.sync()
+            assertEquals(List(2) { side == SyncSide.PHONE }, both(open, "held"))
+            assertInStep()
+            server.delete(Tables.trials, open)
+        }
+
+        // Something else is to be tried, just when the server holds back what it was, or lets that begin on another day and holds it back then.
+        for (moved in listOf(false, true)) {
+            val (nut, seed) = food("Nuss $moved") to food("Mohn $moved")
+            val other = planned(nut, day(1)..day(5))
+            if (moved) server.edit(Tables.trials, other, "startDate" to day(2))
+            reacts(server, nut)
+            assertEquals(true, server.value(Tables.trials, other, "held"))
+            phone.edit(Tables.trials, other, "foodItemId" to seed)
+            phone.sync()
+            phone.assertNoQuestions()
+            assertEquals(listOf<Any?>(false, false), both(other, "held"))
+            assertInStep()
+            server.delete(Tables.trials, other)
+        }
+
+        // Both plan it anew for the same day, and then only the server hears of something else. They meet after that day.
+        val plum = food("Pflaume")
+        val same = planned(plum, day(1)..day(1))
+        reacts(server, plum)
+        phone.sync()
+        for (side in listOf(phone, server)) side.planAnew(same, day(2), day(2))
+        reacts(server, plum, on = true)
+        assertEquals(listOf<Any?>(true, false), both(same, "held"))
+        pass(days = 3)
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(true, true), both(same, "held"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.doctorsWord() {
+        fun trial(food: String, days: ClosedRange<String>) =
+            TrialInput("FOOD", foodItemId = food, startDate = days.start, endDate = days.endInclusive, id = newId(), start = TrialStartInput(safetyConfirmed = true))
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        phone.sync()
+        val light = phone.create(Tables.episodes, "startTime" to now, "grade" to 2, "suspectedFoodIds" to listOf(oats))
+        val severe = reacts(phone, oats, on = true)
+        val ahead = phone.call(Endpoints.trials.create, trial(oats, day(5)..day(6))).id
+
+        // What was entered on the phone before counts as known, whenever the server hears of it; also if the entry is completed later.
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(ahead, "held"))
+        server.edit(Tables.episodes, severe, "comment" to "Text")
+        phone.edit(Tables.episodes, severe, "endTime" to now)
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(ahead, "held"))
+        assertInStep()
+        // Whatever else is changed about the trial, on whichever side, the word stands. What got worse since, it was not about.
+        phone.edit(Tables.trials, ahead, "amount" to "1 Portion", "endDate" to day(7))
+        server.edit(Tables.trials, ahead, "comment" to "Text")
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(ahead, "held"))
+        server.edit(Tables.episodes, light, "grade" to 4, "endTime" to now)
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), both(ahead, "held"))
+        assertInStep()
+
+        // The name of a habit in other letters is the same name: what was said about it stays.
+        val habit = server.create(Tables.trials, "title" to "spazieren", "startDate" to day(-3), "endDate" to day(-3))
+        val walk = server.create(Tables.trials, "title" to "spazieren", "startDate" to day(1), "endDate" to day(1))
+        server.create(Tables.episodes, "date" to day(-3), "startTime" to now - 3 * 86_400_000, "endTime" to now - 3 * 86_400_000 + 60_000, "grade" to 3)
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), both(walk, "held"))
+        server.edit(Tables.trials, walk, "startDate" to day(2), "endDate" to day(2), "start" to doctorKnows())
+        phone.edit(Tables.trials, walk, "title" to "Spazieren")
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(walk, "held"))
+        assertInStep()
+        for (trial in listOf(habit, walk)) server.delete(Tables.trials, trial)
+
+        // Both sides have the person say it while the trial goes on, each about what was entered there: that is no question, and all of it counts.
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        phone.sync()
+        val running = phone.call(Endpoints.trials.create, trial(rice, today..day(1))).id
+        phone.sync()
+        val reactions = listOf(phone, server).map { side ->
+            reacts(side, rice).also { side.edit(Tables.trials, running, "endDate" to day(2), "start" to doctorKnows()) }
+        }
+        // The web app has asked last; whatever one of the two covers is covered.
+        val said = server.value(Tables.trials, running, "safetyConfirmedAt")
+        assertTrue(said != phone.value(Tables.trials, running, "safetyConfirmedAt"))
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf(said, said), both(running, "safetyConfirmedAt"))
+        assertEquals(List(2) { reactions.map { "$it:3" }.sorted() }, both(running, "safetyConfirmedFor"))
+        for (side in listOf(server, phone)) assertTrue(side.call(Endpoints.trialReport, Unit, SyncWorld.Call(mapOf("id" to running))).group.safety.confirmed)
+        assertInStep()
+
+        // The answer never came, and the server has cut what a clock ahead of it said: no question either.
+        val pear = server.create(Tables.foodItems, "name" to "Birne")
+        val moved = planned(pear, day(8)..day(9))
+        reacts(phone, pear)
+        phone.edit(Tables.trials, moved, "startDate" to day(9), "start" to doctorKnows())
+        phone.put(Tables.trials, "safetyConfirmedAt" to now + 30_000, id = moved)
+        assertFalse(phone.sync(object : Net() { override fun answering(answer: SyncPushResultDto) = throw Lost() }))
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(moved, "held"))
+        assertTrue(phone.value(Tables.trials, moved, "safetyConfirmedAt") as Long <= now)
+        assertInStep()
+
+    }
+
+    /** What there is to confirm when [change] is refused. */
+    private fun asked(change: () -> Unit): ChallengeSafetyDto {
+        val refused = assertFailsWith<ApiException> { change() }
+        assertEquals(ErrorCodes.SAFETY_CONFIRMATION_REQUIRED, refused.code)
+        return McasJson.decodeFromJsonElement(ChallengeSafetyDto.serializer(), assertNotNull(refused.details))
+    }
+
+    /** The person has read the question and says that a doctor knows of that. */
+    private fun ChallengeSafetyDto.confirmed(): Pair<String, Any?> = "start" to McasJson.encodeToJsonElement(TrialStartInput.serializer(), TrialStartInput(safetyConfirmed = true, safetyConfirmedFor = known))
+
+    private fun SyncWorld.toldOnThePhone() {
+        fun severeStep(time: Long?) = buildJsonObject { put("dayOffset", 0); put("amount", "1 TL"); time?.let { put("time", it) }; put("outcome", "SEVERE") }
+        fun challenge(food: String, vararg steps: JsonObject) = server.put(Tables.foodChallenges, "foodItemId" to food, "startDate" to today, "steps" to JsonArray(steps.toList()))
+        fun entered(food: String, daysAgo: Int) = (now - daysAgo * 86_400_000L).let { at ->
+            server.create(Tables.episodes, "date" to day(-daysAgo), "startTime" to at - 60_000, "endTime" to at, "grade" to 3, "suspectedFoodIds" to listOf(food))
+        }
+        fun start(food: String, from: Int, known: List<String>?) =
+            phone.call(Endpoints.trials.create, TrialInput("FOOD", foodItemId = food, startDate = day(from), endDate = day(from), id = newId(), start = TrialStartInput(known != null, known))).id
+        fun checked(food: String) =
+            phone.call(Endpoints.trialCheck, Unit, SyncWorld.Call(emptyMap(), mapOf("kind" to "FOOD", "foodItemId" to food, "startDate" to day(2), "endDate" to day(2))))
+
+        // A reaction in the web app goes on, and the phone has not heard of it. It asks about an older one.
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        val old = entered(oats, daysAgo = 2)
+        phone.sync()
+        val new = server.create(Tables.episodes, "startTime" to now - 3_600_000, "grade" to 4, "suspectedFoodIds" to listOf(oats))
+        val shown = checked(oats).safety
+        assertEquals(listOf("$old:3"), shown.known)
+        val trial = start(oats, from = 2, known = shown.known)
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), both(trial, "held"))
+        assertEquals(List(2) { listOf("$old:3") }, both(trial, "safetyConfirmedFor"), "nobody has said anything about the other one")
+        for (side in listOf(server, phone)) {
+            assertEquals(setOf("$old:3", "$new:4"), asked { side.edit(Tables.trials, trial, "startDate" to day(3), "endDate" to day(3)) }.known.toSet())
+        }
+        assertInStep()
+
+        // Only the web app has food challenges, but the phone hears how their steps went. What the person says about an old reaction is not
+        // about that, as long as the phone has not heard of it.
+        pass(days = 1)
+        val nut = server.create(Tables.foodItems, "name" to "Nuss")
+        val known = entered(nut, daysAgo = 9)
+        phone.sync()
+        val challenge = challenge(nut, severeStep(now - 3_600_000))
+        val held = start(nut, from = 12, known = checked(nut).safety.known)
+        phone.sync()
+        assertEquals(listOf<Any?>(true, true), both(held, "held"))
+        val step = "$challenge#0@$today"
+        val (first, second) = day(13) to day(14)
+        fun move(to: String, vararg said: Pair<String, Any?>) = phone.edit(Tables.trials, held, "startDate" to to, "endDate" to to, *said)
+        val question = asked { move(first) }
+        assertEquals(setOf("$known:3", "$step:0"), question.known.toSet())
+        assertEquals(listOf(null, challenge), question.reasons.map { it.challengeId }.sortedBy { it != null })
+        assertEquals(question, asked { move(first, "start" to McasJson.encodeToJsonElement(TrialStartInput.serializer(), TrialStartInput(true, listOf("$known:3")))) })
+        move(first, question.confirmed())
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf<Any?>(false, false), both(held, "held"))
+        assertInStep()
+        // The next trial is asked about at once, on whichever side, and also one that begins right away.
+        assertEquals(setOf("$known:3", "$step:0"), checked(nut).safety.known.toSet())
+        assertEquals(question.known.toSet(), asked { start(nut, from = 0, known = null) }.known.toSet())
+
+        // It stays so when something else is noted about the challenge, or its time is put right. The same step on another day is something else.
+        fun noted(vararg said: Pair<String, Any?>) {
+            server.put(Tables.foodChallenges, *said, id = challenge)
+            server.holdBack()
+            phone.sync()
+        }
+        noted("comment" to "Text", "steps" to JsonArray(listOf(severeStep(now))))
+        assertEquals(listOf<Any?>(false, false), both(held, "held"))
+        pass(days = 1)
+        noted("steps" to JsonArray(listOf(severeStep(now))))
+        assertEquals(listOf<Any?>(true, true), both(held, "held"))
+        move(second, asked { move(second) }.confirmed())
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(held, "held"))
+        assertInStep()
+
+        // What was eaten in a step without being in the journal may be behind a reaction, too: both sides see it the same way.
+        pass(days = 4)
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        val eaten = challenge(rice, buildJsonObject { put("dayOffset", 0); put("amount", "1 TL"); put("time", now - 7_200_000) })
+        val reaction = phone.create(Tables.episodes, "startTime" to now - 3_600_000, "grade" to 3)
+        val late = planned(rice, day(5)..day(5))
+        assertEquals(listOf<Any?>(true, true), both(late, "held"))
+        assertEquals(listOf("$reaction:3"), checked(rice).safety.known)
+        phone.edit(Tables.trials, late, "startDate" to day(6), "endDate" to day(6), "start" to doctorKnows())
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(late, "held"))
+        // The end of the reaction is entered: that is nothing new.
+        phone.edit(Tables.episodes, reaction, "endTime" to now)
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(late, "held"))
+        assertInStep()
+
+        // The phone also knows that one goes on, and forgets the one that is deleted; it is told so without any other news.
+        server.put(Tables.foodChallenges, "status" to "ACTIVE", id = eaten)
+        phone.sync()
+        assertTrue(checked(rice).challenge)
+        server.put(Tables.foodChallenges, id = eaten, deleted = true)
+        phone.sync()
+        assertEquals(false to emptyList(), checked(rice).let { it.challenge to it.safety.known })
+        assertInStep()
+
+        // Another server has none of them, or others.
+        server.put(Tables.foodChallenges, id = challenge, deleted = true)
+        phone.sync.startOver()
+        phone.sync()
+        assertEquals(listOf("$known:3"), checked(nut).safety.known)
+        assertInStep()
+
+        // A step without a time gets one: it is the same step.
+        val pear = server.create(Tables.foodItems, "name" to "Birne")
+        val untimed = challenge(pear, severeStep(null))
+        val planned = planned(pear, day(7)..day(7))
+        server.edit(Tables.trials, planned, "startDate" to day(8), "endDate" to day(8), "start" to doctorKnows())
+        server.put(Tables.foodChallenges, "steps" to JsonArray(listOf(severeStep(now))), id = untimed)
+        server.holdBack()
+        assertEquals(false, server.value(Tables.trials, planned, "held"))
+    }
+
+    private fun SyncWorld.farFromHome() {
+        fun severeStep(time: Long) = buildJsonObject { put("dayOffset", 0); put("amount", "1 TL"); put("time", time); put("outcome", "SEVERE") }
+        fun at(daysAgo: Int, time: String, zone: ZoneId = SYNC_ZONE) = LocalDate.parse(day(-daysAgo)).atTime(LocalTime.parse(time)).atZone(zone).toInstant().toEpochMilli()
+        fun reasons(food: String) = listOf(server, phone).map { side ->
+            side.call(Endpoints.trialCheck, Unit, SyncWorld.Call(emptyMap(), mapOf("kind" to "FOOD", "foodItemId" to food, "startDate" to day(5), "endDate" to day(5)))).safety
+        }
+
+        // Steps on days that are others where the phone is.
+        for ((n, time) in listOf("05:30", "18:00").withIndex()) {
+            val food = server.create(Tables.foodItems, "name" to "Speise $n")
+            server.put(Tables.foodChallenges, "foodItemId" to food, "startDate" to day(-1), "steps" to JsonArray(listOf(severeStep(at(1, time)))))
+            val trial = planned(food, day(4)..day(5))
+            assertEquals(listOf<Any?>(true, true), both(trial, "held"), "at $time")
+            val (there, here) = reasons(food)
+            assertEquals(there, here)
+            phone.edit(Tables.trials, trial, "startDate" to day(5), asked { phone.edit(Tables.trials, trial, "startDate" to day(5)) }.confirmed())
+            phone.sync()
+            assertEquals(listOf<Any?>(false, false), both(trial, "held"), "at $time")
+            assertInStep()
+            server.delete(Tables.trials, trial)
+        }
+
+        // Without a time a food was eaten at any time of the day, and complaints late on the next day belong to it or not.
+        val nut = server.create(Tables.foodItems, "name" to "Nuss")
+        val breath = server.create(Tables.symptomDefs, "name" to "Atemnot", "organSystem" to "RESPIRATORY")
+        server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to nut, "startDate" to day(-3), "endDate" to day(-3))
+        server.create(Tables.symptomEntries, "symptomDefId" to breath, "date" to day(-2), "timestamp" to at(2, "23:00"), "severity" to 2)
+        val next = planned(nut, day(6)..day(6))
+        assertEquals(listOf<Any?>(true, true), both(next, "held"))
+        assertEquals(listOf(1, 1), reasons(nut).map { it.reasons.size })
+        phone.edit(Tables.trials, next, "startDate" to day(7), "endDate" to day(7), "start" to doctorKnows())
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(next, "held"))
+        assertInStep()
+
+        // "At eight" is eight where the person is. What came two hours later has to do with it there, whatever the server's clock says.
+        val pear = phone.create(Tables.foodItems, "name" to "Birne")
+        phone.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to pear, "startDate" to day(-9), "endDate" to day(-9), "time" to "08:00")
+        phone.create(Tables.episodes, "date" to day(-9), "startTime" to at(9, "10:00", phone.zone), "endTime" to at(9, "11:00", phone.zone), "grade" to 4)
+        assertEquals(listOf<Int?>(4), reasons(pear).last().reasons.map { it.grade })
+        fun again(known: List<String>?) = phone.call(Endpoints.trials.create, TrialInput("FOOD", foodItemId = pear, startDate = day(8), endDate = day(8), id = newId(), start = TrialStartInput(known != null, known))).id
+        val more = again(asked { again(null) }.known)
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(more, "held"))
+        assertInStep()
+
+        // Its first day is over where the server is, but not yet further west. What is entered late then undoes nothing that has begun, on
+        // neither side.
+        val kiwi = server.create(Tables.foodItems, "name" to "Kiwi")
+        val begun = planned(kiwi, day(1)..day(3))
+        pass(days = 2)
+        server.create(Tables.episodes, "date" to day(-4), "startTime" to at(4, "12:00"), "endTime" to at(4, "13:00"), "grade" to 3, "suspectedFoodIds" to listOf(kiwi))
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(begun, "held"))
+        assertInStep()
+
+        // On its own again, the phone goes by its own clock, and nobody tells it any more that a challenge goes on.
+        val rice = server.create(Tables.foodItems, "name" to "Reis")
+        server.put(Tables.foodChallenges, "foodItemId" to rice, "startDate" to today, "status" to "ACTIVE", "steps" to JsonArray(listOf(severeStep(now - 3_600_000))))
+        phone.sync()
+        fun challenged() = phone.call(Endpoints.trialCheck, Unit, SyncWorld.Call(emptyMap(), mapOf("kind" to "FOOD", "foodItemId" to rice, "startDate" to day(5), "endDate" to day(5)))).let { it.challenge to it.safety.required }
+        assertEquals(true to true, challenged())
+        phone.sync.setActive(false)
+        assertEquals(false to true, challenged())
+    }
+
+    private fun SyncWorld.changedOnBothSides() {
+        // The phone tries something else instead, the web app begins earlier, and they meet when that day is over. Nobody has seen it begin
+        // if something severe happened with what it is about now; what happened with the other thing has nothing to do with it.
+        for (holding in listOf(listOf(phone, server), listOf(phone), listOf(server), emptyList())) {
+            val names = holding.joinToString()
+            val (oats, seed) = listOf("Hafer $names", "Mohn $names").map { server.create(Tables.foodItems, "name" to it) }
+            val trial = planned(oats, day(4)..day(6))
+            phone.edit(Tables.trials, trial, "foodItemId" to seed)
+            server.edit(Tables.trials, trial, "startDate" to day(1))
+            if (phone in holding) reacts(phone, seed)
+            if (server in holding) reacts(server, oats)
+            assertEquals(listOf<Any?>(server in holding, phone in holding), both(trial, "held"))
+            pass(days = 2)
+            phone.sync()
+            phone.assertNoQuestions()
+            assertEquals(List(2) { phone in holding }, both(trial, "held"), "on $names")
+            assertEquals(List(2) { if (phone in holding) "HELD" else "RUNNING" }, listOf(server, phone).map { side -> side.call(Endpoints.trialReport, Unit, SyncWorld.Call(mapOf("id" to trial))).group.state })
+            assertInStep()
+            server.delete(Tables.trials, trial)
+            phone.sync()
+        }
+    }
+
+    private fun SyncWorld.slowClock() {
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        // Entered in the web app and over since then, which the clock of the phone has yet to reach.
+        server.create(Tables.episodes, "date" to today, "startTime" to now - 3_600_000, "endTime" to now, "grade" to 3, "suspectedFoodIds" to listOf(oats))
+        phone.sync()
+        val id = newId()
+        phone.call(Endpoints.trials.create, TrialInput("FOOD", foodItemId = oats, startDate = day(3), endDate = day(4), id = id, start = TrialStartInput(safetyConfirmed = true)))
+        phone.sync()
+        assertEquals(listOf<Any?>(false, false), both(id, "held"))
+        assertInStep()
+    }
+
+    private fun SyncWorld.triedOnBothSides() {
+        val oats = server.create(Tables.foodItems, "name" to "Hafer")
+        val fields = arrayOf<Pair<String, Any?>>("kind" to "FOOD", "title" to null, "foodItemId" to oats, "startDate" to "2026-11-10", "endDate" to "2026-11-20")
+        val trial = server.create(Tables.trials, *fields)
+        phone.sync()
+        phone.edit(Tables.trials, trial, "skippedDates" to listOf("2026-11-12"))
+        server.edit(Tables.trials, trial, "skippedDates" to listOf("2026-11-14"), "amount" to "2 Portionen")
+        phone.sync()
+        phone.assertNoQuestions()
+        assertEquals(listOf("2026-11-12", "2026-11-14"), server.value(Tables.trials, trial, "skippedDates"))
+        assertInStep()
+
+        // Left out here just when the trial gets shorter there: what was said about the day is not lost, and reading leaves it out.
+        phone.edit(Tables.trials, trial, "skippedDates" to listOf("2026-11-12", "2026-11-14", "2026-11-20"))
+        server.edit(Tables.trials, trial, "endDate" to "2026-11-19")
+        phone.sync()
+        phone.assertNoQuestions()
+        for (side in listOf(server, phone)) {
+            assertEquals(listOf("2026-11-12", "2026-11-14", "2026-11-20"), side.value(Tables.trials, trial, "skippedDates"))
+            assertEquals(listOf("2026-11-12", "2026-11-14"), side.call(Endpoints.trialList, Unit, SyncWorld.Call(emptyMap())).single().trials.single().skippedDates)
+        }
+        assertInStep()
+
+        // Two ends, two verdicts: the person decides.
+        phone.edit(Tables.trials, trial, "endDate" to "2026-11-15", "verdict" to "TOLERATED")
+        server.edit(Tables.trials, trial, "endDate" to "2026-11-16", "verdict" to "UNCLEAR")
+        phone.sync()
+        assertEquals(setOf("startDate", "verdict"), phone.question().fields)
+        phone.sync.answer(Tables.trials.name, trial, SyncAnswer.Fields(mapOf("startDate" to PHONE, "verdict" to SERVER)))
+        phone.sync()
+        assertEquals(listOf("2026-11-10", "2026-11-15", "UNCLEAR"), listOf("startDate", "endDate", "verdict").map { server.value(Tables.trials, trial, it) })
+        assertInStep()
+
+        // A food that was deleted there while it is tried here comes back archived.
+        val pear = server.create(Tables.foodItems, "name" to "Birne")
+        phone.sync()
+        val other = phone.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to pear)
+        server.delete(Tables.foodItems, pear)
+        phone.sync()
+        assertEquals(false, server.value(Tables.foodItems, pear, "isActive"))
+        assertEquals(pear, server.value(Tables.trials, other, "foodItemId"))
+        assertInStep()
+        // Tried on both sides under one name: the foods become one, the trials stay two.
+        val mine = phone.create(Tables.foodItems, "name" to "tomate")
+        val here = phone.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to mine)
+        val theirs = server.create(Tables.foodItems, "name" to "Tomate")
+        val there = server.create(Tables.trials, "kind" to "FOOD", "title" to null, "foodItemId" to theirs)
+        phone.sync()
+        assertEquals(listOf(theirs, theirs), listOf(here, there).map { server.value(Tables.trials, it, "foodItemId") })
+        phone.delete(Tables.trials, here)
+        phone.sync()
+        assertFalse(server.isLive(Tables.trials, here))
         assertInStep()
     }
 

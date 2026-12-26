@@ -9,7 +9,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import com.mcas.core.store.Sql
-import java.time.LocalDate
 import kotlin.math.abs
 
 /** Before/after result of one measure; flags explain why a difference may not be the therapy's doing. */
@@ -77,22 +76,27 @@ class TherapyEngine(
         intakesByMedication = intakes
     }
 
-    /** Comparisons for recorded phases (estimated regimens only appear as confounders). */
-    fun effects(): List<ChangeEffect> = changes.filter { !it.estimated && it.kind != ChangeKind.RAMPED }.map(::effect)
+    /** Comparisons for recorded phases (estimated regimens only appear as confounders); trials have their own. */
+    fun effects(): List<ChangeEffect> = changes.filter { !it.estimated && it.kind != ChangeKind.RAMPED && it.trial == null }.map(::effect)
 
     fun effect(change: TherapyChange): ChangeEffect {
         val c = change.day
+        val leading = leadingTo(change)
+        val usual = leading.minOfOrNull { it.startDay } ?: c
+        // As long as one of them goes on, the medication is still taken as it is tried, not as it is planned now.
+        val settled = maxOf(c, leading.maxOfOrNull { it.endDay + 1 } ?: c)
         val rampUp = change.rampUpDays.coerceAtLeast(0)
         val sameMedication = changes.filter { it.medicationId == change.medicationId && it.kind != ChangeKind.RAMPED && it !== change }
-        val previous = sameMedication.filter { it.day < c }.maxByOrNull { it.day }
-        val next = sameMedication.filter { it.day > c }.minByOrNull { it.day }
+        val previous = sameMedication.filter { it.day < usual }.maxByOrNull { it.day }
+        // Where such a trial ends after all, nothing changes any more: the person stayed with it.
+        val next = sameMedication.filter { it.day > c && leading.none { tried -> tried.trial.id == it.trial?.id } }.minByOrNull { it.day }
         val floor = maxOf(0, previous?.let { it.day + it.rampUpDays } ?: 0)
-        val afterEnd = minOf(c + rampUp + BeforeAfter.WEEK * weeks - 1, next?.let { it.day - 1 } ?: Int.MAX_VALUE)
+        val afterEnd = minOf(settled + rampUp + BeforeAfter.WEEK * weeks - 1, next?.let { it.day - 1 } ?: Int.MAX_VALUE)
         val running = afterEnd > lastDay
-        val before = BeforeAfter.weeksBefore(c, weeks, floor)
-        val after = BeforeAfter.weeksAfter(c + rampUp, weeks, minOf(afterEnd, lastDay))
+        val before = BeforeAfter.weeksBefore(usual, weeks, floor)
+        val after = BeforeAfter.weeksAfter(settled + rampUp, weeks, minOf(afterEnd, lastDay))
 
-        val spanStart = before.firstOrNull()?.first ?: c
+        val spanStart = before.firstOrNull()?.first ?: usual
         val spanEnd = minOf(afterEnd, lastDay)
         val sameEvenings = sameEvenings(before, after)
         val guesses = listOf(before, after).map { share(it, data.evening.guessed) }
@@ -111,9 +115,25 @@ class TherapyEngine(
             reactions = reactions,
             burden = burden,
             energy = energy,
-            confounders = answers + confounders(change, before, after, spanStart, spanEnd, reactions.comparison, energy.comparison),
-            weeks = weekly(c, rampUp, spanEnd),
+            confounders = answers + confounders(change, usual until settled, before, after, spanStart, spanEnd, reactions.comparison, energy.comparison),
+            weeks = weekly(settled, usual, rampUp, spanEnd),
         )
+    }
+
+    /**
+     * The trials with the same medication (ADR 0025) that lead right into the [change], or go on at that time: it was as usual
+     * until the first of them began. Their days are neither what was before the change nor what came after: whoever keeps what
+     * they have tried would compare it with itself.
+     */
+    private fun leadingTo(change: TherapyChange): List<TrialObs> {
+        val leading = ArrayList<TrialObs>()
+        var day = change.day
+        while (true) {
+            val tried = data.trials.filter { it.medicationId == change.medicationId && it.startDay < day && day - it.endDay <= TRIED_BEFORE_DAYS && it !in leading }
+            if (tried.isEmpty()) return leading
+            leading += tried
+            day = tried.minOf { it.startDay }
+        }
     }
 
     /** Share of the days of [blocks] that are [marked]. */
@@ -176,6 +196,8 @@ class TherapyEngine(
 
     private fun confounders(
         change: TherapyChange,
+        /** The days on which it was tried right before, or still. */
+        tryOut: IntRange,
         before: List<IntRange>,
         after: List<IntRange>,
         spanStart: Int,
@@ -186,7 +208,7 @@ class TherapyEngine(
         val out = mutableListOf<TherapyConfounder>()
         val span = spanStart..spanEnd
         for (other in changes) {
-            if (other.medicationId == change.medicationId || other.kind == ChangeKind.RAMPED) continue
+            if (other.medicationId == change.medicationId || other.kind == ChangeKind.RAMPED || other.trial != null) continue
             val rampOverlaps = other.kind != ChangeKind.STOP && other.rampUpDays > 0 &&
                 other.day <= spanEnd && other.day + other.rampUpDays > spanStart
             if (other.day in span || rampOverlaps) {
@@ -195,6 +217,11 @@ class TherapyEngine(
         }
         challengeExposures.filter { data.dayOf(it.time) in span }.groupBy { it.challengeId }.forEach { (id, list) ->
             out += TherapyConfounder("CHALLENGE", list.minOf { data.dayOf(it.time) }, id)
+        }
+        for (tried in data.trials) {
+            if (tried.startDay > spanEnd || tried.endDay < spanStart || tried.medicationId == change.medicationId && tried.startDay !in tryOut) continue
+            val trial = tried.trial
+            out += TherapyConfounder("TRIAL", tried.startDay, trial.foodItemId ?: trial.medicationDefId, trial.stored.data["title"] as String? ?: trial.kind)
         }
         data.firstSymptomEntryDay?.let { if (it > spanStart && it <= spanEnd) out += TherapyConfounder("MEASUREMENT_CHANGE", it) }
 
@@ -247,14 +274,15 @@ class TherapyEngine(
         return sum
     }
 
-    /** Weekly means around the change for a small chart (weeks aligned to the change day). */
-    private fun weekly(c: Int, rampUp: Int, spanEnd: Int): List<TherapyWeek> {
+    /** Weekly means around day [c], since when it is taken as planned now, for a small chart (weeks aligned to it); from [usual] on it was tried. */
+    private fun weekly(c: Int, usual: Int, rampUp: Int, spanEnd: Int): List<TherapyWeek> {
         val out = mutableListOf<TherapyWeek>()
         var start = c - BeforeAfter.WEEK * (weeks + CONTEXT_WEEKS)
         while (start <= spanEnd) {
             val segment = when {
-                start + BeforeAfter.WEEK <= c - BeforeAfter.WEEK * weeks -> "EARLIER"
-                start < c -> "BEFORE"
+                start + BeforeAfter.WEEK <= usual - BeforeAfter.WEEK * weeks -> "EARLIER"
+                start + BeforeAfter.WEEK <= usual -> "BEFORE"
+                start < c -> "TRIAL"
                 start < c + rampUp -> "RAMP_UP"
                 else -> "AFTER"
             }
@@ -289,6 +317,9 @@ class TherapyEngine(
         const val REACTION_SCALE = 30.0
         private const val CONTEXT_WEEKS = 8
         private const val HISTORY_DAYS = 84
+
+        /** With at most one day between them, a trial and the change after it belong together. */
+        private const val TRIED_BEFORE_DAYS = 2
         private const val MIN_COVERAGE = 0.6
         private const val MAX_COVERAGE_GAP = 0.2
         private const val TAKEN_BEFORE_SHARE = 0.5

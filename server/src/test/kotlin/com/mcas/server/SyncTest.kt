@@ -103,7 +103,7 @@ class SyncTest {
         private val db = MemoryDatabase()
         private val store = RowStore(clock::now)
         private val entries = EntryService(db, store)
-        val sync = PhoneSync(db, store)
+        val sync = PhoneSync(db, store) { }
 
         init {
             db.write { Seeds.ensure(it, store) }
