@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Box, Button, Group, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Box, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Switch, Text, Textarea, Tooltip } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
 import { IconAlertTriangle, IconCalendar, IconPlus, IconX } from '@tabler/icons-react';
 import dayjs from 'dayjs';
@@ -14,6 +14,7 @@ import { defaultRampUp } from '../../lib/challenges';
 import { formatDateShort, ISO, shiftDate, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
 import { broughtAlong, canCount, cleanTimes, countsSince, nextTime } from '../../lib/standing';
+import type { useModalItem } from '../../lib/useModalItem';
 
 /**
  * What the form is about: a new medication, a correction of a phase (from its first day on), or a change from a day on,
@@ -24,9 +25,42 @@ export type PhaseTarget =
   | { mode: 'edit'; phase: ScheduleDto; count?: boolean }
   | { mode: 'change'; phase: ScheduleDto };
 
+const FORM_TITLES = { new: 'therapy.newPhase', edit: 'therapy.editPhase', change: 'therapy.changeTitle' };
+
+/** The form of a phase in its dialog, from the medication's page or from the day. */
+export function PhaseModal({
+  editing,
+  catalog,
+  adherence,
+}: {
+  editing: ReturnType<typeof useModalItem<PhaseTarget>>;
+  catalog: CatalogDto;
+  adherence?: Map<string, AdherenceDto>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Modal
+      opened={editing.opened}
+      onClose={editing.close}
+      onExitTransitionEnd={editing.onExitTransitionEnd}
+      title={<Text fw={700}>{t(editing.item ? FORM_TITLES[editing.item.mode] : 'therapy.tabs.phases')}</Text>}
+      size="lg"
+    >
+      {editing.item !== null && (
+        <PhaseForm
+          target={editing.item}
+          catalog={catalog}
+          adherence={editing.item.mode === 'edit' ? adherence?.get(editing.item.phase.id) : undefined}
+          onClose={editing.close}
+        />
+      )}
+    </Modal>
+  );
+}
+
 const numberOrNull = (value: number | string) => (value === '' ? null : Number(value));
 
-export function PhaseForm({
+function PhaseForm({
   target,
   catalog,
   adherence,

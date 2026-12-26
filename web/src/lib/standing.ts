@@ -57,6 +57,15 @@ export function regularMedications(schedules: ScheduleDto[], today: string, name
     .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || name(a.medicationId).localeCompare(name(b.medicationId)));
 }
 
+/**
+ * What is taken on [date] but counts with entries only and is not [known] to that day: without a word about it, it would look as if it had
+ * never been set up.
+ */
+export function withoutEntry(items: RegularMedication[], date: string, known: Set<string | null>): RegularMedication[] {
+  const due = (phase: ScheduleDto) => dayjs(date).diff(phase.startDate, 'day') % (phase.everyDays ?? 1) === 0;
+  return items.filter((item) => item.state === 'RUNNING' && !item.phase.countsFrom && !known.has(item.medicationId) && due(item.phase));
+}
+
 type Plan = Pick<ScheduleDto, 'dose' | 'timesPerDay'> & { times?: string[]; everyDays?: number };
 
 /** Whether two phases mean the same for the person taking it. */
@@ -90,6 +99,13 @@ export function byMedication(intakes: StandingIntakeDto[]): { medicationId: stri
     lines.set(intake.medicationDefId, [...(lines.get(intake.medicationDefId) ?? []), intake]);
   }
   return [...lines.entries()].map(([medicationId, list]) => ({ medicationId, intakes: list }));
+}
+
+/** The planned intakes of a day by the time at which they are due, the earliest first. */
+export function byTime(intakes: StandingIntakeDto[]): { time: string; timestamp: number; intakes: StandingIntakeDto[] }[] {
+  const rows = new Map<string, StandingIntakeDto[]>();
+  for (const intake of [...intakes].sort((a, b) => a.timestamp - b.timestamp)) rows.set(intake.time, [...(rows.get(intake.time) ?? []), intake]);
+  return [...rows.entries()].map(([time, list]) => ({ time, timestamp: list[0].timestamp, intakes: list }));
 }
 
 /**

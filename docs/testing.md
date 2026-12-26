@@ -244,7 +244,8 @@ zusammen in etwa 13 Sekunden.
      „verträglich“ abschließen → Status übernehmen → Lebensmittel-Tabelle zeigt „verträglich“; Sicherheitshinweis
      bei Lachs (Grad-3-Reaktion aus dem ersten Test), Starten erst mit Häkchen; Therapiephase für Cromoglicinsäure
      aus den Vorschlägen übernehmen → Zeitleiste und Vorher/Nachher; Trends mit Phasen und Austest
-  6. Dritter Test (Dauermedikation): einrichten (ohne Uhrzeit geht es nicht), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
+  6. Dritter Test: Was nur mit Eintrag zählt, steht heute im Tagesverlauf und zählt nach einem Klick von selbst; an der Einnahme pausieren und
+     zurücknehmen. Dann die Dauermedikation im Ganzen: einrichten (ohne Uhrzeit geht es nicht; heute steht es sofort da), aus, aus bis zu einem Tag, wieder an, andere Dosis für eine
      Weile, Hinweis auf Geplantes vor dem Ausschalten; im Tagebuch „ausgelassen“ per Klick, Hinweis beim Eintragen von etwas, das
      schon zählt; beenden; eine längst beendete berichtigen, ohne dass sie ihre Einnahmen verliert
   7. Vierter und fünfter Test (Abendfrage): Eine offen gelassene Seite fragt ab 17 Uhr. Dann für gestern: übliche Mahlzeit anlegen (ohne

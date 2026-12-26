@@ -91,10 +91,19 @@ Beenden steht „Änderungen mit Ärztin/Arzt besprechen“, ohne zu sperren.
 - Handy und Server können in verschiedenen Zeitzonen stehen. Uhrzeiten gelten dort, wo gerechnet wird; an einem Reisetag kann eine
   Einnahme deshalb auf beiden Seiten zu verschiedenen Zeitpunkten stehen.
 
-## Nachtrag (26.12.2026): Einrichten zählt ab heute, nicht ab jetzt
+## Nachtrag (26.12.2026): Der Tag zeigt, was von selbst zählt
 
-Zuerst galt auch das Einrichten ab dem Augenblick. Wer nachmittags etwas für morgens einrichtete, sah es deshalb im heutigen
-Tagesverlauf nicht und hielt es für verloren. Jetzt setzen Web und App `countsFrom` auf den Beginn des Tages. Steht das Mittel heute
-schon als Eintrag da, zählt es erst zwei Stunden nach dem letzten: So lange kann ein Eintrag für eine geplante Einnahme stehen
-(dieselbe Grenze wie beim Hinweis „zählt schon als genommen“). War heute etwas anders, genügt ein Tipp auf die Uhrzeit.
-Ausschalten und wieder Einschalten gelten weiter ab jetzt.
+Wer etwas einrichtet, sucht es danach im heutigen Tagesverlauf und soll dort sehen, dass es von selbst zählt. Beides war nicht so:
+
+![Tagesverlauf mit Einnahmen: gezählt, ausgelassen, noch nicht so weit](../screenshots/standing-day.png)
+
+- **Jede Einnahme steht an ihrer Uhrzeit,** zwischen Getränken und Mahlzeiten, statt gesammelt darüber: eine Zeile je Uhrzeit mit den
+  Mitteln, die dann fällig sind. Was noch kommt, ist grau, und darunter steht, dass es dann von selbst als genommen zählt. Gespeichert wird
+  weiter keine einzige.
+- **Eingerichtet zählt ab heute, nicht ab jetzt.** Nachmittags für morgens eingerichtet, fehlte es sonst im heutigen Tag. Web und App setzen
+  `countsFrom` auf den Beginn des Tages. Steht das Mittel heute schon als Eintrag da, zählt es erst zwei Stunden nach dem letzten: So lange
+  kann ein Eintrag für eine geplante Einnahme stehen (dieselbe Grenze wie beim Hinweis „zählt schon als genommen“). Ausschalten und wieder
+  Einschalten gelten weiter ab jetzt.
+- **Was nur mit Eintrag zählt, steht heute mit da,** bis etwas eingetragen ist, mit „Ohne Eintragen zählen …“. Das sind vor allem Phasen von
+  vor der Dauermedikation. Von selbst umgestellt werden sie nicht: Ihnen fehlen die Uhrzeiten, und die kennt nur die Person.
+- **Pausieren geht an der Einnahme von heute.** Danach sagt der Tag, bis wann, und nimmt es auf Wunsch zurück.

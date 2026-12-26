@@ -6,6 +6,7 @@ import {
   broughtAlong,
   byMedication,
   byPlan,
+  byTime,
   canCount,
   cleanTimes,
   countsAlready,
@@ -18,6 +19,7 @@ import {
   regularMedication,
   regularMedications,
   samePlan,
+  withoutEntry,
 } from './standing';
 
 const phase = (changes: Partial<ScheduleDto> = {}): ScheduleDto => ({
@@ -107,6 +109,14 @@ describe('plan and intakes', () => {
   });
   const hour = 3_600_000;
 
+  it('puts what is due at the same time into one row, the earliest first', () => {
+    const rows = byTime([intake('b', 22 * hour, { time: '22:00' }), intake('a', 8 * hour, { time: '08:00' }), intake('a', 22 * hour, { time: '22:00' }), intake('b', 8 * hour, { time: '08:00' })]);
+    expect(rows.map((row) => [row.time, row.timestamp, row.intakes.map((item) => item.medicationDefId)])).toEqual([
+      ['08:00', 8 * hour, ['a', 'b']],
+      ['22:00', 22 * hour, ['b', 'a']],
+    ]);
+  });
+
   it('has one line per medication', () => {
     const lines = byMedication([intake('b', 3 * hour), intake('a', 2 * hour), intake('b', hour)]);
     expect(lines.map((line) => [line.medicationId, line.intakes.map((item) => item.timestamp / hour)])).toEqual([
@@ -176,5 +186,24 @@ describe('countsSince', () => {
     // Taken late, or early: it is that intake all the same.
     expect(counting(['08:00', '22:00'], ['11:00'])).toEqual(['22:00']);
     expect(counting(['08:00', '18:00'], ['16:00'])).toEqual([]);
+  });
+});
+
+describe('withoutEntry', () => {
+  const entries = (changes: Partial<ScheduleDto> = {}) => phase({ countsFrom: 0, times: [], ...changes });
+  const missing = (phases: ScheduleDto[], known: string[] = []) =>
+    withoutEntry(regularMedications(phases, '2026-11-20', (id) => id), '2026-11-20', new Set(known)).map((item) => item.medicationId);
+
+  it('names what is taken but counts with entries only, until it is entered', () => {
+    expect(missing([entries(), phase({ id: 'p2', medicationDefId: 'm2' })])).toEqual(['m1']);
+    expect(missing([entries()], ['m1'])).toEqual([]);
+  });
+
+  it('says nothing about what is over, off or not due that day', () => {
+    expect(missing([entries({ endDate: '2026-11-19' })])).toEqual([]);
+    expect(missing([entries({ countsUntil: 5, paused: true })])).toEqual([]);
+    expect(missing([entries({ startDate: '2026-11-21' })])).toEqual([]);
+    expect(missing([entries({ startDate: '2026-11-19', everyDays: 2 })])).toEqual([]);
+    expect(missing([entries({ startDate: '2026-11-18', everyDays: 2 })])).toEqual(['m1']);
   });
 });
