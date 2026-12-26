@@ -96,7 +96,7 @@ drei Handys auf echten Datenbanken, verbunden über ein Netz, das der Test steue
 
 - `SyncContract.cases`: jeder Fall aus dem Plan einzeln – einseitige Änderungen, Listen, Fragen und Antworten,
   Löschungen, `in_use`, archivierte Rückkehr, gleiche Namen, Reihenfolge, verlorene und verspätete Nachrichten, offene Formulare, erster
-  Kontakt, Wiederherstellung (auch einer Datei von außen), neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
+  Kontakt, Wiederherstellung (auch einer Datei von außen), ein am Handy zurückgeholter Stand, neue App-Version, falsche Handy-Uhr, Ablehnungen, Seiten,
   Dauermedikation (Phasen, die sich gegenseitig Platz machen, überlappende Pläne, Notizen zu Einnahmen, die mit ihrem Medikament
   umziehen, mit ihm gelöscht werden oder mit der Phase gehen), dieselbe übliche Mahlzeit auf beiden Seiten eingetragen, Versuche (auf
   einer Seite zurückgehalten, auf der anderen neu geplant, abgesagt, von Hand begonnen oder etwas anderes geworden; Bestätigungen von beiden
