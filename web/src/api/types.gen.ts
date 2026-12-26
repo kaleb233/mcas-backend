@@ -962,6 +962,7 @@ export interface DayFeatureDto {
   z: number;
   category: string;
   excessRiskUpper: number | null;
+  severe?: boolean;
 }
 
 export interface CorrelationReportDto {

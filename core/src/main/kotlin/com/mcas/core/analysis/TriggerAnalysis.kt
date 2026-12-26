@@ -448,8 +448,6 @@ class TriggerEngine(
         val latency = Window.LATENCY.associateWith { evaluate(context(it), realOutcomes) }
         val categories = candidates.associateWith { categorize(real.getValue(it), threshold) }
         val signal = candidates.filter { categories[it] == Category.SUSPICIOUS || categories[it] == Category.WATCH }
-        val safetyReactions = data.reactions(ReactionSource.entries.toSet(), 1)
-        val safety = Outcomes.of(LongArray(safetyReactions.size) { safetyReactions[it].start }, LongArray(safetyReactions.size))
         val rescueTimes = data.meds.filter { data.medications[it.medicationId]?.asNeeded == true }.map { it.time }.sorted().toLongArray()
 
         val details = signal.associateWith { details(it) }
@@ -467,7 +465,7 @@ class TriggerEngine(
                 sameMeal = if (candidate.kind == CandidateKind.FOOD && candidate in details) sameMeal(candidate) else emptyList(),
                 before = before[candidate].orEmpty(),
                 without = if (candidate in details) without(candidate, ctx, real, categories, before[candidate].orEmpty()) else null,
-                severe = severe(candidate, safety, safetyReactions),
+                severe = severe(candidate),
                 masked = exposureTimes.getValue(candidate.key).count { hasTimeIn(rescueTimes, it - RESCUE_MS, it + RESCUE_MS) },
                 lastSeenDay = candidate.exposures.maxOfOrNull { exposureDay(candidate, it) },
                 medianLatencyMin = candidateDetails
@@ -552,17 +550,12 @@ class TriggerEngine(
         return other.key to evaluate(ctx, realOutcomes, listOf(candidate), population).getValue(candidate)
     }
 
-    /** Any reaction of grade ≥ 3 or with airway/circulation symptoms in a window after the candidate. */
-    private fun severe(candidate: Candidate, safety: Outcomes, safetyReactions: List<Reaction>): Boolean =
-        exposureTimes.getValue(candidate.key).any { time ->
-            var index = safety.first(time + window.fromMs, time + window.toMs)
-            while (index >= 0 && index < safety.onsets.size && safety.onsets[index] <= time + window.toMs) {
-                val reaction = safetyReactions[safety.reactionIndex[index]]
-                if (Rules.discussWithDoctor(reaction.grade, reaction.organSystems)) return@any true
-                index++
-            }
-            false
-        }
+    /** Also the reactions as they are counted and listed here: with fewer symptoms in them they may begin later. */
+    private val critical: List<Safety.Moment> by lazy { data.critical + reactions.mapNotNull { Safety.Moment.beginning(it) } }
+
+    /** Something severe, or of the airways or the circulation, in a window after the candidate, or a reaction with any of it that began there. */
+    private fun severe(candidate: Candidate): Boolean =
+        exposureTimes.getValue(candidate.key).any { time -> critical.any { it.follows(time + window.fromMs, time + window.toMs) } }
 
     companion object {
         const val SLOTS = 4

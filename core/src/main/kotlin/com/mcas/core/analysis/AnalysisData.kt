@@ -139,6 +139,8 @@ class AnalysisData(
     val trials: List<TrialObs> = emptyList(),
     /** Foods eaten as part of a trial on a day of which the time is not known. */
     val untimedFoods: List<Pair<Int, String>> = emptyList(),
+    /** Tags of the airways and the circulation that were not logged live; like all such tags, they only count at day level. */
+    val untimedCritical: List<Safety.Moment> = emptyList(),
 ) {
     val days: Int get() = dayStart.size - 1
 
@@ -177,6 +179,17 @@ class AnalysisData(
     /** Days with a reaction that has no clock time: a SYMPTOM tag entered later, or more complaints than usual. */
     val untimedReactionDays: BooleanArray = BooleanArray(days) { untimedSymptomDays[it] || evening.worse[it] }
 
+    /** Reactions of grade ≥ 3 as long as they lasted, whatever sources are chosen (ADR 0008). */
+    val severe: List<Safety.Moment> by lazy { episodes.mapNotNull { Safety.Moment.of(it) } }
+
+    /**
+     * [severe], everything of the airways and the circulation, and when the reactions began that had any of it. Both matter: one may begin with
+     * something mild before a meal and get severe after it, another begin within a time window and get severe only when that is over.
+     */
+    val critical: List<Safety.Moment> by lazy {
+        severe + events.mapNotNull { Safety.Moment.of(it) } + Reactions.cluster(events, episodes).mapNotNull { Safety.Moment.beginning(it) }
+    }
+
     /** Reactions from the chosen sources; symptoms count from [minSeverity]. */
     fun reactions(sources: Set<ReactionSource>, minSeverity: Int): List<Reaction> {
         val chosen = events.filter { event ->
@@ -211,7 +224,7 @@ class AnalysisData(
     fun withEvents(events: List<ReactionEvent>, episodes: List<EpisodeSpan> = this.episodes) = AnalysisData(
         zone, from, to, now, dayStart, foods, tags, medications, meals, tagObs, meds, logs, fluid, nightWakes,
         events, episodes, untimedSymptomDays, observed, burden, firstSymptomEntryDay, schedules, intakes,
-        vitalsPosition, restingHr, restingSystolic, evening, trials, untimedFoods,
+        vitalsPosition, restingHr, restingSystolic, evening, trials, untimedFoods, untimedCritical,
     )
 
     companion object {
@@ -417,6 +430,9 @@ class AnalysisData(
                 evening = evening,
                 trials = Trials.all(conn).filterNot { it.isHeld }.map { TrialObs(it, dayIndex(it.start.toString()), dayIndex(it.end.toString())) },
                 untimedFoods = tried.filter { it.timestamp == null }.map { dayIndex(it.date.toString()) to it.foodItemId },
+                untimedCritical = inputs.untimedSymptoms.filter { it.organSystem in Safety.CRITICAL_ORGANS }.map { tag ->
+                    dayIndex(tag.date).let { Safety.Moment.sometime(dayStart[it], dayStart[it + 1] - 1, tag.time, tag.createdAt, tag.id) }
+                },
             )
         }
 

@@ -129,12 +129,12 @@ export function LatencyBars({ bins }: { bins: LatencyBinDto[] }) {
   );
 }
 
-/** "Talk to a doctor first": a severe reaction or airway/circulation symptoms followed this candidate. */
+/** "Talk to a doctor first": a severe reaction or airway/circulation symptoms followed this candidate. Never cut off: a table column makes room for it. */
 export function SevereBadge() {
   const { t } = useTranslation();
   return (
     <Tooltip label={t('analysis.severe')} multiline w={280} withArrow>
-      <Badge size="xs" color="red" variant="outline" leftSection={<IconStethoscope size={12} />} style={{ flexShrink: 0 }}>
+      <Badge size="xs" color="red" variant="outline" leftSection={<IconStethoscope size={12} />} miw="max-content" style={{ flexShrink: 0 }}>
         {t('analysis.severeShort')}
       </Badge>
     </Tooltip>

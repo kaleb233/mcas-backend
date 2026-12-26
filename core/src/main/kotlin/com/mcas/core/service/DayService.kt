@@ -27,15 +27,20 @@ import com.mcas.core.api.TimelineDto
 import com.mcas.core.analysis.Safety
 import com.mcas.core.Rules
 
+/** A SYMPTOM tag that was not logged live: it has no [time], or one that was entered later. */
+data class UntimedSymptom(val id: String, val date: String, val organSystem: String, val time: Long?, val createdAt: Long)
+
 /** What the reaction logic needs for a date range, loaded in one go. */
 data class ReactionInputs(
     val events: List<ReactionEvent>,
     val episodes: List<EpisodeSpan>,
     /** Day-level symptom observations: entries of any severity and all SYMPTOM tags (timed or not). */
     val symptomsByDate: Map<String, List<Pair<String, Int>>>,
+    val untimedSymptoms: List<UntimedSymptom>,
+) {
     /** Dates that have a SYMPTOM tag without time (only usable at day level). */
-    val untimedSymptomDates: Set<String>,
-)
+    val untimedSymptomDates: Set<String> = untimedSymptoms.map { it.date }.toSet()
+}
 
 /**
  * Days, episodes and the timeline as the journal shows them. [fileExists] tells whether an attachment's file (by
@@ -282,7 +287,7 @@ class DayService(
         fun reactionInputs(conn: Sql, from: String, to: String, minSeverity: Int = 2): ReactionInputs {
             val events = mutableListOf<ReactionEvent>()
             val symptomsByDate = HashMap<String, MutableList<Pair<String, Int>>>()
-            val untimed = HashSet<String>()
+            val untimed = mutableListOf<UntimedSymptom>()
 
             conn.query(
                 """
@@ -329,7 +334,7 @@ class DayService(
                 if (timestamp != null && kotlin.math.abs(timestamp - createdAt) <= 2 * 60 * 1000) {
                     events += ReactionEvent(timestamp, date, ReactionSource.TAG, 2, organ, rs.string(1), approximate = true)
                 } else {
-                    untimed += date
+                    untimed += UntimedSymptom(rs.string(1), date, organ, timestamp, createdAt)
                 }
             }
 

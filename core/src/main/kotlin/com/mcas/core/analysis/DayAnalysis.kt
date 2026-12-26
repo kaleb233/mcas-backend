@@ -18,7 +18,7 @@ class DayFeature(val key: String, val kind: DayFeatureKind, val refId: String, v
     }
 }
 
-class DayResult(val feature: DayFeature, val tally: Tally, val category: Category) {
+class DayResult(val feature: DayFeature, val tally: Tally, val category: Category, val severe: Boolean) {
     val ratio: Double? = if (tally.expected > 0) tally.observed / tally.expected else null
 
     /** Worked out once: the results are sorted by it. */
@@ -149,6 +149,29 @@ class DayEngine(
         return result
     }
 
+    /**
+     * Foods, preparations and tags that something severe came after, or something of the airways or the circulation (ADR 0008): within 24 hours, and
+     * a reaction of grade ≥ 3 until the end of the next day, as far as the day before counts here. What has no time may have been at any time of
+     * its day. Nights, bedtimes and fluids are nothing to try once more.
+     */
+    private val severe: Set<String> by lazy {
+        val critical = data.critical + data.untimedCritical + data.reactions(sources, minSeverity).mapNotNull { Safety.Moment.beginning(it) }
+        val keys = HashSet<String>()
+        fun check(key: String, day: Int, from: Long, until: Long = from) {
+            if (key in keys) return
+            val nextDayEnds = data.dayStart[minOf(day + 2, days)] - 1
+            if (critical.any { it.follows(from, until + Safety.CRITICAL_WINDOW_MS) } || data.severe.any { it.follows(from, nextDayEnds) }) keys += key
+        }
+        fun check(key: String, day: Int) = check(key, day, data.dayStart[day], data.dayStart[day + 1] - 1)
+        for (meal in data.meals) {
+            meal.foods.forEach { check("food:$it", meal.day, meal.time) }
+            meal.preparation?.let { check("prep:$it", meal.day, meal.time) }
+        }
+        for ((day, food) in data.untimedFoods) check("food:$food", day)
+        for (tag in data.tagObs) if (tag.time != null) check("tag:${tag.tagId}", tag.day, tag.time) else check("tag:${tag.tagId}", tag.day)
+        keys
+    }
+
     private fun exposed(feature: DayFeature, day: Int, cut: Long): Boolean? {
         if (feature.lag == 1) {
             if (day == 0 || !data.observed[day - 1]) return null
@@ -261,7 +284,7 @@ class DayEngine(
         }
         val results = features.map { feature ->
             val tally = real.getValue(feature)
-            DayResult(feature, tally, categorize(tally, threshold))
+            DayResult(feature, tally, categorize(tally, threshold), feature.key in severe)
         }.sortedWith(
             compareBy<DayResult> { it.category.ordinal }
                 .thenByDescending { it.ratioInterval?.first ?: -1.0 }
