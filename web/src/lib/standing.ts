@@ -66,6 +66,11 @@ export function withoutEntry(items: RegularMedication[], date: string, known: Se
   return items.filter((item) => item.state === 'RUNNING' && !item.phase.countsFrom && !known.has(item.medicationId) && due(item.phase));
 }
 
+/** What was switched off on [date]: from then on its intakes are missing, and nothing else in the day would say why. */
+export function switchedOff(items: RegularMedication[], date: string): RegularMedication[] {
+  return items.filter((item) => item.state === 'PAUSED' && Boolean(item.phase.countsUntil) && dateOf(item.phase.countsUntil!) === date);
+}
+
 type Plan = Pick<ScheduleDto, 'dose' | 'timesPerDay'> & { times?: string[]; everyDays?: number };
 
 /** Whether two phases mean the same for the person taking it. */

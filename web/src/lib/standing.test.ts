@@ -19,6 +19,7 @@ import {
   regularMedication,
   regularMedications,
   samePlan,
+  switchedOff,
   withoutEntry,
 } from './standing';
 
@@ -205,5 +206,21 @@ describe('withoutEntry', () => {
     expect(missing([entries({ startDate: '2026-11-21' })])).toEqual([]);
     expect(missing([entries({ startDate: '2026-11-19', everyDays: 2 })])).toEqual([]);
     expect(missing([entries({ startDate: '2026-11-18', everyDays: 2 })])).toEqual(['m1']);
+  });
+});
+
+describe('switchedOff', () => {
+  const at = (day: string) => dayjs(`${day}T09:00`).valueOf();
+  const off = (phases: ScheduleDto[]) => switchedOff(regularMedications(phases, '2026-11-20', (id) => id), '2026-11-20').map((item) => item.medicationId);
+
+  it('names what was paused that day, with or without a day to come back', () => {
+    expect(off([phase({ endDate: '2026-11-20', countsUntil: at('2026-11-20'), paused: true })])).toEqual(['m1']);
+    expect(off([phase({ endDate: '2026-11-20', countsUntil: at('2026-11-20') }), phase({ id: 'p2', startDate: '2026-11-27' })])).toEqual(['m1']);
+  });
+
+  it('says nothing about an earlier pause, about what has ended and about what is taken', () => {
+    expect(off([phase({ endDate: '2026-11-12', countsUntil: at('2026-11-12'), paused: true })])).toEqual([]);
+    expect(off([phase({ endDate: '2026-11-20', countsUntil: at('2026-11-20') })])).toEqual([]);
+    expect(off([phase()])).toEqual([]);
   });
 });

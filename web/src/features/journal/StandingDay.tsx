@@ -7,7 +7,7 @@ import type { CatalogDto, DayDetailDto, MedicationDefDto, StandingIntakeDto } fr
 import { currentLocale } from '../../i18n';
 import { formatDateShort, today } from '../../lib/dates';
 import { notifyError } from '../../lib/notify';
-import { byTime, isDifferent, regularMedications, withoutEntry, type RegularMedication } from '../../lib/standing';
+import { byTime, isDifferent, regularMedications, switchedOff, withoutEntry, type RegularMedication } from '../../lib/standing';
 import { useModalItem } from '../../lib/useModalItem';
 import { useNow } from '../../lib/useNow';
 import { AskModal, type Ask } from '../catalog/AskModal';
@@ -46,7 +46,7 @@ export function useStandingDay(day: DayDetailDto, catalog: CatalogDto): { rows: 
   const items = isToday ? regularMedications(schedules.data ?? [], day.date, named) : [];
   const state = new Map(items.map((item) => [item.medicationId, item]));
   const known = new Set([...intakes, ...day.medications].map((item) => item.medicationDefId));
-  const paused = items.filter((item) => item.state === 'PAUSED' && intakes.some((intake) => intake.medicationDefId === item.medicationId));
+  const paused = switchedOff(items, day.date);
   const silent = withoutEntry(items, day.date, known);
   return {
     rows: byTime(intakes).map(({ time: clock, timestamp, intakes: due }) => {
@@ -110,7 +110,7 @@ export function useStandingDay(day: DayDetailDto, catalog: CatalogDto): { rows: 
   };
 }
 
-/** Switched off today: what was due before that still counts, so the line alone would not tell. */
+/** Until when it is switched off, and the way back. */
 function Off({ item }: { item: RegularMedication }) {
   const { t } = useTranslation();
   const resume = useResumeMedication();
