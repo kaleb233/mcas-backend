@@ -164,8 +164,8 @@ Eine neue Regel kommt dorthin, wo sie gebraucht wird, und nur dann hierher, wenn
 - [x] Phase 3f – Einfacher erfassen (ADR 0023–0025): 3f-1 App: Energie jeden Tag (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in
   Server und Web (#19), 3f-3 in der App (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web (#21), 3f-5 in der App
   (kaleb233/mcas-app-android#11), 3f-6 Versuche in Server und Web (#22), 3f-7 in der App (kaleb233/mcas-app-android#12)
-- [ ] **Phase 3g – Sehen, was war, und festhalten, wann es losgeht** (Plan freigegeben 26.12.2026): 3g-1 Kurven in der App
-  (kaleb233/mcas-app-android#14), 3g-2 Reaktion mit einem Tipp in der App, 3g-3 Auslöser-Analyse in `core` ✓ (#24, ADR 0026), 3g-4 Auslöser-Hinweise in
-  der App – Stand in `docs/roadmap.md`
+- [ ] **Phase 3g – Sehen, was war, und festhalten, wann es losgeht** (Plan freigegeben 26.12.2026): 3g-1 Kurven in der App ✓
+  (kaleb233/mcas-app-android#14), 3g-2 Reaktion mit einem Tipp in der App (kaleb233/mcas-app-android#15, ADR 0027), 3g-3 Auslöser-Analyse in
+  `core` ✓ (#24, ADR 0026), 3g-4 Auslöser-Hinweise in der App – Stand in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle

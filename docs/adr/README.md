@@ -31,6 +31,7 @@ der nächsten Nummer; eine überholte Entscheidung bekommt den Status „ersetzt
 | 0024 | [Alles wie immer: die Abendantwort und übliche Mahlzeiten](0024-evening-answer-usual-meals.md) | 25.12.2026 |
 | 0025 | [Versuche: ein paar Tage anders, verglichen mit den Tagen davor und danach](0025-trials.md) | 25.12.2026 |
 | 0026 | [Auslöser-Analyse im gemeinsamen Kern](0026-analysis-in-core.md) | 26.12.2026 |
+| 0027 | [Reaktion mit einem Tipp: erst festhalten, dann zuordnen](0027-one-tap-reaction.md) | 26.12.2026 |
 
 Vorlage:
 
