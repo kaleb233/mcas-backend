@@ -76,9 +76,9 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3c-0 | Server-Vorbereitung für den Client-Modus: Protokoll in `core`, API-Revision, Verdacht als Verwendung, Arzt-Hinweis je Reaktion | ✓ [#13](https://github.com/kaleb233/mcas-backend/pull/13) |
 | 3c | App: Client-Modus v1 – 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge | ✓ [kaleb233/mcas-app-android#2](https://github.com/kaleb233/mcas-app-android/pull/2), [#3](https://github.com/kaleb233/mcas-app-android/pull/3) |
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
-| **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | 3e-1 ✓ [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 ✓ [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 nach 3f |
-| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web ([ADR 0025](adr/0025-trials.md)), 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 ✓ [#21](https://github.com/kaleb233/mcas-backend/pull/21), 3f-5 ✓ [kaleb233/mcas-app-android#11](https://github.com/kaleb233/mcas-app-android/pull/11), 3f-6 [#22](https://github.com/kaleb233/mcas-backend/pull/22), **nächster Schritt: 3f-7** |
-| 3g ff. | Weitere Funktionen in der App | Skizze |
+| **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | ✓ 3e-1 [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 [#23](https://github.com/kaleb233/mcas-backend/pull/23) und [kaleb233/mcas-app-android#13](https://github.com/kaleb233/mcas-app-android/pull/13) |
+| **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web ([ADR 0025](adr/0025-trials.md)), 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 ✓ [#21](https://github.com/kaleb233/mcas-backend/pull/21), 3f-5 ✓ [kaleb233/mcas-app-android#11](https://github.com/kaleb233/mcas-app-android/pull/11), 3f-6 ✓ [#22](https://github.com/kaleb233/mcas-backend/pull/22), 3f-7 ✓ [kaleb233/mcas-app-android#12](https://github.com/kaleb233/mcas-app-android/pull/12) |
+| 3g ff. | Weitere Funktionen in der App | Skizze, **als Nächstes zu planen** |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
 
@@ -189,8 +189,8 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3b ✓ | `mcas-app-android` | Gerüst, CI (Vorschau-APK, Release), Design-System, Muster-Ansichten, Screenshot-Tests → **Design-Freigabe** |
 | 3c ✓ | beide | 3c-0 Server-Vorbereitung, 3c-1 Verbinden und Erfassen, 3c-2 Ansehen und Kataloge → Test durch den Nutzer |
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
-| 3e | beide | Abgleich: 3e-1 Server und `core` ✓, 3e-2 App mit Daten vom Server ✓, 3e-3 Standalone-Daten mitnehmen |
-| 3f | beide | Einfacher erfassen: 3f-1 Energie jeden Tag ✓, 3f-2 Dauermedikation in Server und Web ✓, 3f-3 in der App ✓, 3f-4 „Alles wie immer“ in Server und Web ✓, 3f-5 in der App ✓, 3f-6 Versuche in Server und Web, 3f-7 in der App |
+| 3e ✓ | beide | Abgleich: 3e-1 Server und `core`, 3e-2 App mit Daten vom Server, 3e-3 Standalone-Daten mitnehmen |
+| 3f ✓ | beide | Einfacher erfassen: 3f-1 Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 in der App, 3f-4 „Alles wie immer“ in Server und Web, 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App |
 | 3g ff. | beide | Fotos, Vitals & Stehtest, Übersicht & Trends, Labor, Austesten, Analyse auf dem Gerät, Druck |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
@@ -403,13 +403,19 @@ in der App, je mit Kontaktbögen zur Freigabe.
 - *Tests:* `SyncContract` auf dem gebündelten SQLite, `:local:integrationTest` gegen den echten Server (zwei Handys und
   Web, Abbruch beim Senden, Wiederherstellung), Moduswechsel samt Abbruch, Screenshot-Matrix, Emulator mit Android 10.
 
-**3e-3 – App: Standalone-Daten mitnehmen** (nach 3f):
-- „Mehr“ → „Mit Server abgleichen“ oder der Link `mcas://pair`, der im Standalone-Modus bisher nur einen Hinweis zeigt.
-- Vor dem Start zeigt eine Seite, was passiert: Einträge auf dem Handy und auf dem Server, beide werden vereint, gleich
-  benannte Katalog-Einträge zusammengelegt. Erst das Tippen startet. Der Stand davor bleibt als „vorheriger Stand“.
+**3e-3 – App: Standalone-Daten mitnehmen** ✓ (kaleb233/mcas-app-android#13, Kern: #23):
+- „Mehr“ → „Mit Server abgleichen“ oder der Link `mcas://pair`. Koppeln allein ändert nichts, auch nicht nach einem Neustart.
+- Eine Seite zeigt, was zusammenkommt: Tage mit Einträgen auf dem Handy und auf dem Server, und an wie vielen beide welche haben. Erst
+  „Jetzt vereinen“ startet. Der Stand davor bleibt als „vorheriger Stand“, der Server legt vor dem ersten Senden selbst ein Backup an.
 - Bricht der Vorgang ab, macht der nächste Durchgang weiter, ohne Doppel.
-- *Tests:* ein Standalone-Bestand gegen einen gefüllten Server, Abbruch nach jeder Seite, Wiederverbinden mit demselben
-  und mit einem anderen Server, Screenshots.
+- *Tests:* ein Standalone-Bestand gegen einen gefüllten Server, Abbruch nach jeder Nachricht, Wiederverbinden mit demselben
+  und mit einem anderen Server, ein dazwischen eingespieltes Backup, die ganze App vom Koppeln bis „Ohne Server weiter“.
+
+**Abweichungen vom Plan (3e-3):**
+- Gezeigt werden Tage statt einzelner Einträge: Ob etwas doppelt wird, hängt daran, ob beide am selben Tag etwas haben.
+- Einträge werden nicht verglichen. Was in App und Web getrennt erfasst wurde, steht danach zweimal da; die Seite sagt das vorher.
+- Ein Stand, den die Person ohne Server zurückholt, kennt keinen Server mehr ([ADR 0022](adr/0022-sync.md)). Der unabhängige Prüfdurchgang fand,
+  dass der nächste Abgleich sonst still rückgängig machte, was sie zurückgeholt hatte.
 
 ### Erledigt: Phase 3d – Standalone ([#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5))
 

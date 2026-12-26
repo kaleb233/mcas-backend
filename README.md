@@ -171,8 +171,9 @@ Weitere Dokumentation:
   - [x] 3b – App-Gerüst und Design-System (Freigabe per Screenshots)
   - [x] 3c – Client-Modus: erfassen, ansehen, Kataloge, Notfallausweis
   - [x] 3d – Standalone: eigene Datenbank auf dem Handy mit Backups, ohne Server
-  - [ ] 3e – Abgleich zwischen Handy und Server (fertig bis auf das Mitnehmen von Standalone-Daten)
-  - [ ] 3f – Einfacher erfassen: Energie jeden Tag mit Erinnerung, Dauermedikation und „Alles wie immer“ mit üblichen Mahlzeiten (fertig), Versuche (in Server und Web fertig); danach weitere Funktionen
+  - [x] 3e – Abgleich zwischen Handy und Server, auch mit Daten, die bisher nur auf dem Handy waren
+  - [x] 3f – Einfacher erfassen: Energie jeden Tag mit Erinnerung, Dauermedikation, „Alles wie immer“ mit üblichen Mahlzeiten und Versuche
+  - [ ] danach weitere Funktionen
 - [x] **Phase 4a** – Austesten und Therapiephasen: Assistent mit Sicherheitsregeln, Adhärenz, Vorher/Nachher, Phasen als Vergleichsblöcke der Analyse
 - [x] **Phase 4b** – Labor & Dokumente: Laborwerte wie im Befund, Tryptase-Regel, PDFs und Fotos mit Vorschaubildern
 - [x] **Phase 4c** – Vitals & Stehtest: Ruhewerte nach Körperlage, geführter oder nachgetragener Stehtest mit Puls- und Blutdruck-Befund

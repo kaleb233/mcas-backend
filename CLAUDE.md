@@ -286,6 +286,8 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   `WriteContext.revive` zurück. `mark` (Epoche + höchste `rev`) erkennt auch von außen zurückgesetzte Dateien. Ein Push schreibt
   oder löscht genau seine Zeilen, nie weitere: Was am Handy mitging, schickt es selbst (sonst verschwindet eine Notiz, die schon
   zur neu angelegten Phase gehört). Abgelehntes versucht `SyncRun` noch einmal, wenn danach etwas anderes durchging.
+  Ein Stand, den die Person am Handy ohne Server zurückholt, kennt keinen Server mehr (`PhoneSync.forget`): Sonst machte der nächste
+  Abgleich ihn still wieder rückgängig.
 - **Live-Ereignisse:** `RowStore.put` → `ChangeRecorder.record` (Server: `ChangeBus`), `Database.write` meldet nach COMMIT; `/api/events` streamt
   `ready`/`change`/`reset`/`ping`, von der Kompression ausgenommen, prüft vor jedem Ereignis Session/Gerät
   (`Caller.stillValid`); die Web-App lädt per `useLiveUpdates` neu und schließt den Stream in versteckten Tabs.
@@ -420,11 +422,11 @@ fixtures/make_fixture.py  erzeugt app-backup-v1.db + app-export-v1.zip (Room-Sch
   (kaleb233/mcas-app-android#2), 3c-2 Ansehen und Kataloge (kaleb233/mcas-app-android#3)
 - [x] Phase 3d – Standalone: 3d-0 Profilregeln in `core` (#15), 3d-1 Profil in der App (kaleb233/mcas-app-android#4),
   3d-2 Kern für Standalone (#16, ADR 0021), 3d-3 Standalone mit Backups (kaleb233/mcas-app-android#5)
-- [ ] **Phase 3e – Abgleich** (ADR 0022): 3e-1 Server und `core` ✓ (#18), 3e-2 App ✓ (kaleb233/mcas-app-android#8), 3e-3
-  Standalone-Daten mitnehmen (nach 3f)
-- [ ] **Phase 3f – Einfacher erfassen** (Pläne freigegeben 25.12.2026, ADR 0023–0025): 3f-1 App: Energie jeden Tag ✓
-  (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in Server und Web ✓ (#19), 3f-3 in der App ✓
-  (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web ✓ (#21), 3f-5 in der App ✓
-  (kaleb233/mcas-app-android#11), 3f-6 Versuche in Server und Web (#22), dann 3f-7 in der App – Stand in `docs/roadmap.md`
+- [x] Phase 3e – Abgleich (ADR 0022): 3e-1 Server und `core` (#18), 3e-2 App (kaleb233/mcas-app-android#8), 3e-3
+  Standalone-Daten mitnehmen (#23, kaleb233/mcas-app-android#13)
+- [x] Phase 3f – Einfacher erfassen (ADR 0023–0025): 3f-1 App: Energie jeden Tag (kaleb233/mcas-app-android#9), 3f-2 Dauermedikation in
+  Server und Web (#19), 3f-3 in der App (kaleb233/mcas-app-android#10), 3f-4 „Alles wie immer“ in Server und Web (#21), 3f-5 in der App
+  (kaleb233/mcas-app-android#11), 3f-6 Versuche in Server und Web (#22), 3f-7 in der App (kaleb233/mcas-app-android#12)
+- [ ] **Phase 3g ff. – weitere Funktionen in der App:** als Nächstes mit dem Nutzer zu planen, Skizze in `docs/roadmap.md`
 - [ ] Phase 2c – KI-Auswertung, optional (`docs/ai.md`)
 - [ ] Phase 5 – Health Connect, Erinnerungen, multivariate Modelle
