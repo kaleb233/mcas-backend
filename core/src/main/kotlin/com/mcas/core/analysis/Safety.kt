@@ -29,8 +29,10 @@ import kotlinx.serialization.json.jsonPrimitive
  * When something is only to be tried after talking to a doctor (ADR 0008): after it was eaten there was a reaction of grade
  * ≥ 3 (within 72 h) or an airway/circulation symptom of any severity (within 24 h), a grade ≥ 3 reaction names it as a
  * suspect, a challenge step with it was confirmed as severe, or something of the kind happened while it was tried (ADR
- * 0025). The windows cover every analysis window up to 24 h, so neither challenges nor trials are ever laxer than the "talk
- * to a doctor" badge of the analysis. Cheap: no permutation test involved.
+ * 0025). The windows cover every analysis window up to 24 h, and what counts is the same ([Moment]), so neither challenges nor
+ * trials are laxer than the "talk to a doctor" badge of the analysis. That one only says so more often where it is coarser: it
+ * also goes by when a reaction began, however much later the critical part of it came; it takes a food of a trial for part of a
+ * meal up to two hours away, and knows nothing but the day of one without a time. Cheap: no permutation test involved.
  *
  * The reactions are read once, so one instance answers many questions – within one transaction, it never reads them again.
  */
@@ -52,6 +54,28 @@ class Safety(private val conn: Sql, own: ZoneId) {
     data class Moment(val from: Long, val until: Long, val entry: String, val severity: Int) {
         /** Whether it may have been in the time from [start] up to [end]. */
         fun within(start: Long, end: Long): Boolean = from < end && (from >= start || until > start)
+
+        /** Whether it may have come later than [after], and [upTo] at the latest: what was there with a meal does not follow it. */
+        fun follows(after: Long, upTo: Long): Boolean = from <= upTo && until > after
+
+        companion object {
+            /** A reaction of grade ≥ 3; null if it was milder. */
+            fun of(episode: EpisodeSpan): Moment? =
+                if (Rules.discussWithDoctor(episode.grade, emptyList())) Moment(episode.start, episode.end ?: (episode.start + Reactions.OPEN_EPISODE_MS), episode.id, episode.grade) else null
+
+            /** A symptom of the airways or the circulation, however severe; null for any other. */
+            fun of(event: ReactionEvent): Moment? = if (critical(event)) Moment(event.time, event.time, event.refId, event.severity) else null
+
+            /** The beginning of a reaction with anything critical in it, however mildly it began; null for any other. */
+            fun beginning(reaction: Reaction): Moment? =
+                if (critical(reaction)) Moment(reaction.start, reaction.start, reaction.episodeId ?: reaction.events.first().refId, reaction.maxSeverity) else null
+
+            /** What a tag tells that was not logged live: some time of its day ([first] to [last]), up to the [time] it has or the moment it was [entered]. */
+            fun sometime(first: Long, last: Long, time: Long?, entered: Long, entry: String): Moment {
+                val latest = time ?: entered.takeIf { it in first..last } ?: last
+                return Moment(minOf(first, latest), latest, entry, 0)
+            }
+        }
     }
 
     /**
@@ -112,8 +136,8 @@ class Safety(private val conn: Sql, own: ZoneId) {
     }
 
     private class Critical(val reaction: Reaction, episode: EpisodeSpan?) {
-        val severe: Moment? = episode?.takeIf { it.grade >= 3 }?.let { Moment(it.start, it.end ?: (it.start + Reactions.OPEN_EPISODE_MS), it.id, it.grade) }
-        val symptoms: List<Moment> = reaction.events.filter { critical(it) }.map { Moment(it.time, it.time, it.refId, it.severity) }.sortedBy { it.from }
+        val severe: Moment? = episode?.let { Moment.of(it) }
+        val symptoms: List<Moment> = reaction.events.mapNotNull { Moment.of(it) }.sortedBy { it.from }
     }
 
     /** Every critical reaction there is. */
@@ -183,10 +207,7 @@ class Safety(private val conn: Sql, own: ZoneId) {
 
     /** What there is to say where the clocks go by [zone]: when a day begins, and which moment "at eight" is. */
     private inner class Clock(val zone: ZoneId) {
-        /**
-         * The days with a tag for airways or circulation that was not logged live, so that it belongs to no reaction: at some
-         * time of the day, up to the time it has or the moment it was entered.
-         */
+        /** The days with a tag for airways or circulation that was not logged live, so that it belongs to no reaction. */
         private val untimed: Map<LocalDate, List<Moment>> by lazy {
             conn.query(
                 """
@@ -197,9 +218,7 @@ class Safety(private val conn: Sql, own: ZoneId) {
                 """.trimIndent(),
             ) {
                 val date = LocalDate.parse(it.string(1))
-                val (first, last) = midnight(date) to midnight(date.plusDays(1)) - 1
-                val latest = it.longOrNull(2) ?: it.getLong(3).takeIf { entered -> entered in first..last } ?: last
-                date to Moment(minOf(first, latest), latest, it.string(4), 0)
+                date to Moment.sometime(midnight(date), midnight(date.plusDays(1)) - 1, it.longOrNull(2), it.getLong(3), it.string(4))
             }.groupBy({ it.first }, { it.second })
         }
 
@@ -244,7 +263,7 @@ class Safety(private val conn: Sql, own: ZoneId) {
             }
             exposures.sortBy { it.from }
             // While something went on it may have been eaten just before that got severe.
-            fun latest(moment: Moment, window: Long): Exposure? = exposures.lastOrNull { it.from < moment.until && moment.from - it.until <= window }
+            fun latest(moment: Moment, window: Long): Exposure? = exposures.lastOrNull { moment.follows(it.from, it.until + window) }
             fun delay(exposure: Exposure, moment: Moment): Int? =
                 if (exposure.from == exposure.until && exposure.from <= moment.from) ((moment.from - exposure.from) / 60_000).toInt() else null
 

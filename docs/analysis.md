@@ -106,7 +106,11 @@ Ende zurück, nie vor den ersten Tag mit Daten).
   Eigenschaften das stärkste Lebensmittel mit dieser Eigenschaft („histaminreich ohne Tomate“).
 - **Bedarfsmedikation**: Anzahl Expositionen mit Bei-Bedarf-Medikament ±2 h (eine Reaktion kann unterdrückt sein).
 - **Sicherheit**: Lag im Fenster eine Reaktion ab Grad 3 oder mit Atemwegs-/Herz-Kreislauf-Symptomen (egal welche
-  Quellen gewählt sind), heißt es statt „austesten“: *mit Arzt besprechen – Re-Test nur unter ärztlicher Aufsicht*.
+  Quellen gewählt sind), heißt es statt „austesten“: *mit Arzt besprechen – Re-Test nur unter ärztlicher Aufsicht*. Es zählt beides, wann das
+  Schwere selbst war (`Safety.Moment`) und wann die Reaktion anfing. Der Hinweis steht also auch da, wenn sie schon vor dem Essen mit etwas
+  Leichtem begann und im Fenster schwer wurde, oder wenn sie im Fenster begann und erst nach dessen Ende schwer wurde. Eine Reaktion ab
+  Grad 3 zählt, solange sie lief, denn wann sie schwer wurde, sagt niemand. Was unter den Vorkommen mit etwas Schwerem steht, hat immer den
+  Hinweis.
 - Die Analyse setzt **nie** automatisch den Verträglichkeits-Status eines Lebensmittels; „schützend“-Listen gibt es
   bewusst nicht.
 
@@ -124,6 +128,11 @@ Beschwerden“ angibt – alternativ bei Energie ≤ −1. Merkmale: Lebensmitte
   Datumsfehler der App werden dabei korrigiert. Sagt die Person nur „schlechtere Nacht“, ohne Aufwachzeiten, ist unbekannt, wie
   oft sie wach war.
 - Entschieden wird wie bei den Triggern: schlechte Tage werden um k beobachtete Tage verschoben.
+- **Sicherheit** wie bei den Triggern: Kamen innerhalb von 24 h nach einem Lebensmittel, einer Zubereitung oder einem Tag Symptome von Atemwegen
+  oder Kreislauf, begann bis dahin eine Reaktion mit solchen Symptomen oder war bis zum Ende des nächsten Tages eine ab Grad 3, steht „mit
+  Arzt besprechen“ dabei, bei beiden Lags. Dafür zählen hier auch SYMPTOM-Tags, die nicht live erfasst wurden: irgendwann an ihrem Tag,
+  höchstens bis zu ihrer Uhrzeit oder bis sie eingetragen wurden. Nächte, Schlafbeginn und Trinkmenge bekommen den Hinweis nicht, da gibt es
+  nichts erneut zu versuchen.
 
 ## Korrelationen
 

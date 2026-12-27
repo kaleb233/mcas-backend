@@ -6,7 +6,7 @@ import { useCatalog, useDayAnalysis, type AnalysisQuery } from '../../api/hooks'
 import type { DayFeatureDto } from '../../api/types.gen';
 import { currentLocale } from '../../i18n';
 import { formatNumber, formatPercent, keyLabel } from '../../lib/analysis';
-import { EvidenceBadge, RatioScale } from './parts';
+import { EvidenceBadge, RatioScale, SevereBadge } from './parts';
 
 const SIGNAL = new Set(['SUSPICIOUS', 'WATCH']);
 
@@ -90,7 +90,10 @@ export function DaysTab({ query }: { query: AnalysisQuery }) {
                       </Group>
                     </Table.Td>
                     <Table.Td w={150}>
-                      <EvidenceBadge category={feature.category} size="xs" />
+                      <Stack gap={4} align="flex-start">
+                        <EvidenceBadge category={feature.category} size="xs" />
+                        {feature.severe && <SevereBadge />}
+                      </Stack>
                     </Table.Td>
                     <Table.Td>
                       {feature.category === 'NO_SIGNAL' && feature.z < 1 ? (

@@ -43,7 +43,8 @@ im Protokoll steht. Er läuft auf der Datenbank des Servers und auf der des Hand
 
 - Server und Handy sagen bei gleichen Daten dasselbe. Unterschiede gibt es nur, solange etwas noch nicht abgeglichen ist oder das Handy eine andere
   Zeitzone hat.
-- Die API bleibt, wie sie ist (Revision 6). Im Client-Modus zeigt die App die Hinweise auch mit einem älteren Server.
+- Die API bleibt, wie sie ist (Revision 6). Im Client-Modus zeigt die App die Hinweise auch mit einem älteren Server. **Nachtrag vom 26.12.2026:**
+  Sie verlangt dafür Revision 7. Davor fehlte „mit Arzt besprechen“, wenn eine Reaktion vor dem Essen mild begann und danach schwer wurde.
 - Beim Umzug änderte sich keine Zahl: 292 Antworten zu zwei Tagebüchern (4 Monate und 2 Jahre) waren vorher und nachher Byte für Byte gleich.
 - Eine Änderung an der Methode wirkt jetzt an beiden Orten. Die Null-Kalibrierung bleibt die Prüfung, die sie bestehen muss
   ([analysis.md](../analysis.md)); danach wird das Protokoll des Vertrags neu geschrieben, und der Unterschied gehört in den PR.

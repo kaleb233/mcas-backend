@@ -79,7 +79,7 @@ gegessene Lebensmittel). Die Analyse liefert deshalb Kandidaten mit ehrlicher Ev
 | 3d | Standalone – 3d-0 Profilregeln in `core`, 3d-1 Profil in der App, 3d-2 Kern für Standalone ([ADR 0021](adr/0021-standalone-core.md)), 3d-3 Standalone mit Backups | ✓ [#15](https://github.com/kaleb233/mcas-backend/pull/15), [#16](https://github.com/kaleb233/mcas-backend/pull/16), [kaleb233/mcas-app-android#4](https://github.com/kaleb233/mcas-app-android/pull/4), [#5](https://github.com/kaleb233/mcas-app-android/pull/5) |
 | **3e** | **Abgleich** ([ADR 0022](adr/0022-sync.md)) – 3e-1 Server und `core`, 3e-2 App: Abgleich mit Daten vom Server, 3e-3 App: Standalone-Daten mitnehmen | ✓ 3e-1 [#18](https://github.com/kaleb233/mcas-backend/pull/18), 3e-2 [kaleb233/mcas-app-android#8](https://github.com/kaleb233/mcas-app-android/pull/8), 3e-3 [#23](https://github.com/kaleb233/mcas-backend/pull/23) und [kaleb233/mcas-app-android#13](https://github.com/kaleb233/mcas-app-android/pull/13) |
 | **3f** | **Einfacher erfassen** ([ADR 0023](adr/0023-standing-medication.md)) – 3f-1 App: Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 Dauermedikation in der App, 3f-4 „Alles wie immer“ in Server und Web ([ADR 0024](adr/0024-evening-answer-usual-meals.md)), 3f-5 in der App, 3f-6 Versuche in Server und Web ([ADR 0025](adr/0025-trials.md)), 3f-7 in der App | 3f-1 ✓ [kaleb233/mcas-app-android#9](https://github.com/kaleb233/mcas-app-android/pull/9), 3f-2 ✓ [#19](https://github.com/kaleb233/mcas-backend/pull/19), 3f-3 ✓ [kaleb233/mcas-app-android#10](https://github.com/kaleb233/mcas-app-android/pull/10), 3f-4 ✓ [#21](https://github.com/kaleb233/mcas-backend/pull/21), 3f-5 ✓ [kaleb233/mcas-app-android#11](https://github.com/kaleb233/mcas-app-android/pull/11), 3f-6 ✓ [#22](https://github.com/kaleb233/mcas-backend/pull/22), 3f-7 ✓ [kaleb233/mcas-app-android#12](https://github.com/kaleb233/mcas-app-android/pull/12) |
-| **3g** | **Sehen, was war, und festhalten, wann es losgeht** – 3g-1 App: Kurven im Verlauf, 3g-2 App: Reaktion mit einem Tipp, 3g-3 Auslöser-Analyse in `core` ([ADR 0026](adr/0026-analysis-in-core.md)), 3g-4 App: was auffällt | 3g-1 [kaleb233/mcas-app-android#14](https://github.com/kaleb233/mcas-app-android/pull/14), 3g-3 ✓ [#24](https://github.com/kaleb233/mcas-backend/pull/24), dann 3g-2 und 3g-4 |
+| **3g** | **Sehen, was war, und festhalten, wann es losgeht** – 3g-1 App: Kurven im Verlauf, 3g-2 App: Reaktion mit einem Tipp ([ADR 0027](adr/0027-one-tap-reaction.md)), 3g-3 Auslöser-Analyse in `core` ([ADR 0026](adr/0026-analysis-in-core.md)), 3g-4 App: was auffällt | 3g-1 ✓ [kaleb233/mcas-app-android#14](https://github.com/kaleb233/mcas-app-android/pull/14), 3g-2 [kaleb233/mcas-app-android#15](https://github.com/kaleb233/mcas-app-android/pull/15), 3g-3 ✓ [#24](https://github.com/kaleb233/mcas-backend/pull/24), dann 3g-4 |
 | 3h ff. | Weitere Funktionen in der App | nach Bedarf |
 | 2c | KI-Auswertung (optional) | geplant, [ai.md](ai.md) |
 | 5 | Ausbau | später |
@@ -193,7 +193,7 @@ Schritt über das gemeinsame Modul `core` in die App. Vertrag ist die REST-API (
 | 3d ✓ | beide | 3d-0 Profilregeln in `core`, 3d-1 Profil bearbeiten, 3d-2 Kern für Standalone (Logik und Migrationen in `core`), 3d-3 Standalone mit Backups |
 | 3e ✓ | beide | Abgleich: 3e-1 Server und `core`, 3e-2 App mit Daten vom Server, 3e-3 Standalone-Daten mitnehmen |
 | 3f ✓ | beide | Einfacher erfassen: 3f-1 Energie jeden Tag, 3f-2 Dauermedikation in Server und Web, 3f-3 in der App, 3f-4 „Alles wie immer“ in Server und Web, 3f-5 in der App, 3f-6 Versuche in Server und Web, 3f-7 in der App |
-| 3g | beide | Sehen, was war, und festhalten, wann es losgeht: 3g-1 Kurven im Verlauf, 3g-2 Reaktion mit einem Tipp, 3g-3 Auslöser-Analyse in `core` ✓, 3g-4 Auslöser-Hinweise |
+| 3g | beide | Sehen, was war, und festhalten, wann es losgeht: 3g-1 Kurven im Verlauf ✓, 3g-2 Reaktion mit einem Tipp, 3g-3 Auslöser-Analyse in `core` ✓, 3g-4 Auslöser-Hinweise |
 | 3h ff. | beide | nach Bedarf; Fotos, Stehtest, Labor, Austeste in Stufen und Druck bleiben vorerst im Web |
 
 **Schnitt:** Die Server-Grundlagen kommen zuerst, weil sie den Vertrag festlegen, gegen den die App gebaut wird; die
@@ -274,21 +274,24 @@ App-Repo.
 Ziel: Die App zeigt zurück, was die Einträge ergeben, und hält den Beginn einer Reaktion mit einem Tipp fest. Plan mit drei Entwürfen
 freigegeben am 26.12.2026; je Schritt ein PR. **Alles funktioniert in allen drei Modi, auch ganz ohne Server.**
 
-**3g-1 – App: Kurven** (kaleb233/mcas-app-android#14): „Verlauf“ → „Kurven“ für 4 Wochen, 3 Monate oder 1 Jahr. Eine Karte je Thema, nur wenn es
+**Umgesetzt (3g-1 – App: Kurven, kaleb233/mcas-app-android#14):** „Verlauf“ → „Kurven“ für 4 Wochen, 3 Monate oder 1 Jahr. Eine Karte je Thema, nur wenn es
 eingetragen ist; darüber, was anders war (Versuche, geänderte Medikamente). Ein Tag lässt sich in allen Kurven markieren. Die App zeigt nur und
 deutet nichts, Lücken bleiben Lücken.
 
-**3g-2 – App: Reaktion mit einem Tipp:**
+**3g-2 – App: Reaktion mit einem Tipp** (kaleb233/mcas-app-android#15, [ADR 0027](adr/0027-one-tap-reaction.md)):
 - Kachel in den Schnelleinstellungen, Knopf auf dem Startbildschirm, langer Druck aufs App-Symbol. Der Beginn ist sofort festgehalten, auch ohne
   Verbindung.
 - Ein kleines Fenster fragt „Wie stark?“, auch bei gesperrtem Handy, wo Android es erlaubt. „Ging es schon früher los?“ verschiebt den Beginn,
   „War ein Versehen“ verwirft alles. Bei Grad 4 steht dort sofort „Notfall: 112 anrufen“ mit dem Weg zum Notfallausweis.
 - Solange sie läuft, bleibt eine Benachrichtigung mit „Vorbei“ und „Was war dabei?“ (öffnet das Blatt „Symptom“, die häufigsten zuerst).
 - Ohne Grad kein Eintrag: „Heute“ fragt noch drei Tage lang. Die App nimmt nie selbst einen Grad an.
+- Weiß das Handy noch nicht, was im Web inzwischen war, ordnet es den Tipp später der richtigen Reaktion zu.
+- Dazu die Dauermedikation im Tagesverlauf der App, wie im Web.
 
 **Umgesetzt (3g-3 – Auslöser-Analyse in `core`):** Auslöser und gute und schlechte Tage rechnet jetzt der gemeinsame Kern
 ([ADR 0026](adr/0026-analysis-in-core.md)). Im Web ändert sich keine Zahl, die API bleibt bei Revision 6. Nebenbei berichtigt: Die
-API-Beschreibung nannte ein Zeitfenster (8–24 h), das der Server nie annahm.
+API-Beschreibung nannte ein Zeitfenster (8–24 h), das der Server nie annahm. Danach berichtigt (API-Revision 7): „Mit Arzt besprechen“ fehlte,
+wenn eine Reaktion vor dem Essen mild begann und danach schwer wurde; bei guten und schlechten Tagen stand der Hinweis nie.
 
 **3g-4 – App: Was auffällt:**
 - Karte im Reiter „Reaktionen“, dahinter zwei Listen: nach dem Essen (Lebensmittel, Zubereitung, Tags) und gute und schlechte Tage (zählt auch ohne

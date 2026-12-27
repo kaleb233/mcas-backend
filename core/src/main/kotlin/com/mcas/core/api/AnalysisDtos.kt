@@ -116,6 +116,11 @@ data class DayFeatureDto(
     val z: Double,
     val category: String,
     val excessRiskUpper: Double?,
+    /**
+     * Re-test only with a doctor: airway/circulation symptoms came within 24 h after it, or a reaction with any of them began by then, or one of
+     * grade ≥ 3 was there until the end of the next day. Never for nights, bedtimes and fluids. Servers before [API_REVISION] 7 do not send it.
+     */
+    val severe: Boolean = false,
 )
 
 @Serializable

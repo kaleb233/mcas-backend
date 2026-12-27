@@ -10,9 +10,10 @@ const val API_VERSION = 1
  * older server lacks. 1 = phase 3a; 2 = protocol constants, `critical` on reactions, suspects count as use;
  * 3 = sync for phones with their own database (`/api/sync`), when a device last synced; 4 = standing medication:
  * phases with clock times that count without an entry, switching them off and on, exceptions, energy in before/after;
- * 5 = the evening answer (how a day compares with usual ones) and usual meals; 6 = trials.
+ * 5 = the evening answer (how a day compares with usual ones) and usual meals; 6 = trials; 7 = `severe` in the analysis of
+ * days, and for triggers also if a reaction had begun before the meal and got severe after it.
  */
-const val API_REVISION = 6
+const val API_REVISION = 7
 
 enum class Method { GET, POST, PUT, PATCH, DELETE }
 

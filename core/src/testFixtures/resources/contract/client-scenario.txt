@@ -1569,12 +1569,12 @@
   "shifts": 0,
   "chanceWatch": 0.0,
   "features": [
-    {"key":"food:00000000-0000-4000-8000-000000000002","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000002","lag":0,"n":0,"notAssessable":0,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null},
-    {"key":"food:00000000-0000-4000-8000-000000000002","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000002","lag":1,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null},
-    {"key":"food:00000000-0000-4000-8000-000000000003","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000003","lag":0,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null},
-    {"key":"food:00000000-0000-4000-8000-000000000003","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000003","lag":1,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null},
-    {"key":"prep:LEFTOVER","kind":"PREPARATION","refId":"LEFTOVER","lag":0,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null},
-    {"key":"prep:LEFTOVER","kind":"PREPARATION","refId":"LEFTOVER","lag":1,"n":0,"notAssessable":0,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null}
+    {"key":"food:00000000-0000-4000-8000-000000000002","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000002","lag":0,"n":0,"notAssessable":0,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":false},
+    {"key":"food:00000000-0000-4000-8000-000000000002","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000002","lag":1,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":false},
+    {"key":"food:00000000-0000-4000-8000-000000000003","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000003","lag":0,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":true},
+    {"key":"food:00000000-0000-4000-8000-000000000003","kind":"FOOD","refId":"00000000-0000-4000-8000-000000000003","lag":1,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":true},
+    {"key":"prep:LEFTOVER","kind":"PREPARATION","refId":"LEFTOVER","lag":0,"n":0,"notAssessable":1,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":true},
+    {"key":"prep:LEFTOVER","kind":"PREPARATION","refId":"LEFTOVER","lag":1,"n":0,"notAssessable":0,"observed":0,"expected":0.0,"ratio":null,"ratioLow":null,"ratioHigh":null,"z":0.0,"category":"TOO_LITTLE_DATA","excessRiskUpper":null,"severe":true}
   ]
 }
 

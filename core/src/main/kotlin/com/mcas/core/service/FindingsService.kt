@@ -223,6 +223,7 @@ class FindingsService(
                     z = Stats.round(result.tally.z, 2),
                     category = result.category.name,
                     excessRiskUpper = result.excessRiskUpper?.let { Stats.round(it, 3) },
+                    severe = result.severe,
                 )
             },
         )
